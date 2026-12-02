@@ -674,8 +674,67 @@ scope, and the preserved failed run ``1274824``. That earlier run stopped
 because its precision-comparison endpoint rounded beyond the tighter
 history's endpoint. The correction compares matching endpoint fractions;
 the evolution method and physical interval did not change. Source and
-artifact checksum files accompany the report, and the current numerical
-source files match the successful frozen Grammar snapshot.
+artifact checksum files identify the successful frozen Grammar snapshot.
+
+Principal tensor and vector checks on the archived history
+-----------------------------------------------------------
+
+``positive_eh_tensor_vector`` evaluates the principal coefficients of the
+:math:`\alpha=\beta=1` candidate with :math:`f=1`. The positive twin
+Einstein--Hilbert coefficient supplies the :math:`t` and :math:`t/s`
+terms. The interaction contraction is the same as in the tensor derivation
+above, giving
+
+.. math::
+
+   K=\begin{pmatrix}1-m&ms\\ms&t+m(1-2s)\end{pmatrix},\qquad
+   G_T=\begin{pmatrix}1-m&m\\m&t/s-m\end{pmatrix}.
+
+The vector coefficient is :math:`C_V` from the reduced action above. Its
+evaluation returns ``None`` when :math:`s=1` or the shift determinant
+:math:`t(1-m)-m` vanishes.
+
+The checkpoint verifier checks the archived input SHA256, reconstructs the
+tensor quadratic forms from the separate action terms, and solves the two
+vector shift equations directly. The largest absolute discrepancy with the
+diagnostic coefficients was :math:`4.22\times10^{-81}` at 80 working digits.
+This measures algebraic agreement at the stored backgrounds. Each range
+below spans the three checkpoints at :math:`\tau=0,0.0005,0.001`.
+
+.. list-table:: Principal coefficients at the archived checkpoints
+   :header-rows: 1
+
+   * - Quantity
+     - :math:`Z>0`
+     - :math:`Z<0`
+   * - Smaller tensor kinetic eigenvalue
+     - 0.364327 to 0.364858
+     - 0.364858 to 0.365820
+   * - Smaller tensor gradient eigenvalue
+     - 0.499192 to 0.500000
+     - 0.498291 to 0.500000
+   * - Relative-vector kinetic coefficient :math:`C_V`
+     - 0.421875 to 0.425183
+     - 0.403597 to 0.421875
+   * - Negative scalar kinetic directions per checkpoint
+     - 2
+     - 2
+
+These samples pass the principal tensor positivity and vector kinetic checks.
+The vector sector has zero principal spatial speed. Its finite-frequency
+evolution requires lower-order terms. The two negative scalar kinetic
+directions at every checkpoint prevent using either history as a stable
+cosmological background for physical transfer functions.
+
+The verification reads the existing checkpoints without evolving them.
+
+.. code-block:: bash
+
+   python fortran/tests/verify_bimond_tensor_vector_checkpoints.py \
+       --output NEW_TENSOR_VECTOR_CHECKPOINTS.json
+
+The measured output is
+``fortran/tests/bimond_validation_2026-11-07/tensor_vector_checkpoints.json``.
 
 .. automodule:: camb.bimond_history
-   :members: BackgroundHistory, ScalarHistory, SignedRationalInteraction, shift_second_derivative, reconstruction_residuals
+   :members: BackgroundHistory, ScalarHistory, SignedRationalInteraction, positive_eh_tensor_vector, shift_second_derivative, reconstruction_residuals

@@ -1,0 +1,135 @@
+{
+  "scope": "Principal TT and transverse-vector terms, alpha=beta=1, f=1, ordinary inverse-metric Z",
+  "input": "fortran/tests/bimond_validation_2026-11-07/scalar_history.json",
+  "input_sha256": "83f6af82de1e7441043aa3134ba88ffd4ae4632ceac4f4c8a536f157bf514ebf",
+  "working_digits": 80,
+  "action_reconstruction_tolerance": "1e-70",
+  "coincident_vector_guard_passed": true,
+  "physical_transfer_functions": false,
+  "cases": [
+    {
+      "Z_sign": 1,
+      "samples": [
+        {
+          "tau": "0.0",
+          "Z": "2.74516600406095843834596",
+          "s": "0.25",
+          "t": "0.25",
+          "m": "0.25",
+          "tensor_kinetic_eigenvalues": [
+            "0.364857646239476291750069",
+            "0.760142353760523708249931"
+          ],
+          "tensor_gradient_eigenvalues": [
+            "0.5",
+            "1.0"
+          ],
+          "vector_shift_determinant": "-0.0625",
+          "vector_relative_kinetic": "0.421875",
+          "scalar_negative_kinetic_directions": 2,
+          "maximum_action_reconstruction_error": "5.27109897161526161217429e-82"
+        },
+        {
+          "tau": "0.0005",
+          "Z": "2.74204932970362938170241",
+          "s": "0.25063783293789542221875",
+          "t": "0.25019349178516432442431",
+          "m": "0.249757350922858490770627",
+          "tensor_kinetic_eigenvalues": [
+            "0.364592562015473883077848",
+            "0.760403647378460986415316"
+          ],
+          "tensor_gradient_eigenvalues": [
+            "0.499597304396927007128411",
+            "0.999115152253251563668895"
+          ],
+          "vector_shift_determinant": "-0.0620515228640967655585628",
+          "vector_relative_kinetic": "0.423515578051973010477928",
+          "scalar_negative_kinetic_directions": 2,
+          "maximum_action_reconstruction_error": "4.21687917729220928973943e-81"
+        },
+        {
+          "tau": "0.001",
+          "Z": "2.73893015078863560998502",
+          "s": "0.251277857822639783370005",
+          "t": "0.25038722797289379266877",
+          "m": "0.249514675068511668982083",
+          "tensor_kinetic_eigenvalues": [
+            "0.364327166746963996942924",
+            "0.760665035132874518511228"
+          ],
+          "tensor_gradient_eigenvalues": [
+            "0.499192155115519586300107",
+            "0.998234092317957590413169"
+          ],
+          "vector_shift_determinant": "-0.0616027349245798266807988",
+          "vector_relative_kinetic": "0.425182862547936075224285",
+          "scalar_negative_kinetic_directions": 2,
+          "maximum_action_reconstruction_error": "2.10843958864610464486971e-81"
+        }
+      ]
+    },
+    {
+      "Z_sign": -1,
+      "samples": [
+        {
+          "tau": "0.0",
+          "Z": "-2.74516600406095843834596",
+          "s": "0.25",
+          "t": "0.25",
+          "m": "0.25",
+          "tensor_kinetic_eigenvalues": [
+            "0.364857646239476291750069",
+            "0.760142353760523708249931"
+          ],
+          "tensor_gradient_eigenvalues": [
+            "0.5",
+            "1.0"
+          ],
+          "vector_shift_determinant": "-0.0625",
+          "vector_relative_kinetic": "0.421875",
+          "scalar_negative_kinetic_directions": 2,
+          "maximum_action_reconstruction_error": "5.27109897161526161217429e-82"
+        },
+        {
+          "tau": "0.0005",
+          "Z": "-2.68148566476819502726116",
+          "s": "0.248210626632160384434407",
+          "t": "0.248978661966880279282124",
+          "m": "0.251181947400093455692701",
+          "tensor_kinetic_eigenvalues": [
+            "0.365332505887264823849681",
+            "0.758954098953888364377614"
+          ],
+          "tensor_gradient_eigenvalues": [
+            "0.499178484805642644344339",
+            "1.00155190908414702939805"
+          ],
+          "vector_shift_determinant": "-0.0647422306071237477366382",
+          "vector_relative_kinetic": "0.412437227827496387802256",
+          "scalar_negative_kinetic_directions": 2,
+          "maximum_action_reconstruction_error": "1.05421979432305232243486e-81"
+        },
+        {
+          "tau": "0.001",
+          "Z": "-2.61722245966545211171833",
+          "s": "0.246449075844690215378153",
+          "t": "0.247967997708701108502644",
+          "m": "0.252386000154673964485405",
+          "tensor_kinetic_eigenvalues": [
+            "0.365819990547361004957637",
+            "0.757747414172825622938822"
+          ],
+          "tensor_gradient_eigenvalues": [
+            "0.498290801293137359428131",
+            "1.00310042647538384002839"
+          ],
+          "vector_shift_determinant": "-0.0670016535540352872244219",
+          "vector_relative_kinetic": "0.403596730998955217175249",
+          "scalar_negative_kinetic_directions": 2,
+          "maximum_action_reconstruction_error": "4.21687917729220928973943e-81"
+        }
+      ]
+    }
+  ]
+}

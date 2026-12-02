@@ -61,6 +61,45 @@ class SignedRationalInteraction:
         )
 
 
+@dataclass(frozen=True)
+class TensorVectorPrincipal:
+    """Principal matrices and the constrained relative-vector kinetic term."""
+
+    s: mp.mpf
+    t: mp.mpf
+    m: mp.mpf
+    tensor_kinetic: mp.matrix
+    tensor_gradient: mp.matrix
+    vector_shift_determinant: mp.mpf
+    vector_relative_kinetic: mp.mpf | None
+
+
+def positive_eh_tensor_vector(log_metric, interaction_derivative) -> TensorVectorPrincipal:
+    """Evaluate principal tensor and vector coefficients for alpha=beta=1, f=1.
+
+    log_metric contains ln(a), ln(b), ln(X) for the two flat homogeneous
+    metrics. The scalar Z contracts with the ordinary inverse metric. A
+    vanishing vector shift determinant or s=1 needs a separate constrained
+    calculation and returns None for the relative-vector kinetic coefficient.
+    """
+    if len(log_metric) != 3:
+        raise ValueError("Expected ln(a), ln(b), and ln(X)")
+    log_a, log_b, log_x = (mp.mpf(value) for value in log_metric)
+    mprime = mp.mpf(interaction_derivative)
+    if not all(mp.isfinite(value) for value in (log_a, log_b, log_x, mprime)) or mprime <= 0:
+        raise ValueError("Metric logarithms and positive Mprime must be finite")
+
+    log_r = log_b - log_a
+    s = mp.exp(2 * (log_r - log_x))
+    t = mp.exp(3 * log_r - log_x)
+    m = mp.exp((log_x + 3 * log_r) / 2) * mprime
+    kinetic = mp.matrix([[1 - m, m * s], [m * s, t + m * (1 - 2 * s)]])
+    gradient = mp.matrix([[1 - m, m], [m, t / s - m]])
+    determinant = t * (1 - m) - m
+    vector = None if s == 1 or determinant == 0 else -(m * (1 - s)) ** 2 * (1 - m) / determinant
+    return TensorVectorPrincipal(s, t, m, kinetic, gradient, determinant, vector)
+
+
 class BackgroundHistory:
     """Dense unprojected six-variable background in tau=H_ref*t.
 

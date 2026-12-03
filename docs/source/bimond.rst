@@ -727,6 +727,7 @@ directions at every checkpoint prevent using either history as a stable
 cosmological background for physical transfer functions.
 
 The verification reads the existing checkpoints without evolving them.
+Use Python 3.10 or later with ``mpmath`` installed.
 
 .. code-block:: bash
 
@@ -735,6 +736,9 @@ The verification reads the existing checkpoints without evolving them.
 
 The measured output is
 ``fortran/tests/bimond_validation_2026-11-07/tensor_vector_checkpoints.json``.
+An archive replay with Python 3.13.11 and mpmath 1.3.0 reproduced this file
+byte for byte. Its SHA256 is
+``b211d3f6dfde4080036a3912e04a136759e1aa9b8479c60cacf3ccc9f3144f47``.
 
 .. automodule:: camb.bimond_history
    :members: BackgroundHistory, ScalarHistory, SignedRationalInteraction, positive_eh_tensor_vector, shift_second_derivative, reconstruction_residuals

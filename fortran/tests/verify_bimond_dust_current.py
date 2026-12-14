@@ -3,11 +3,15 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import mpmath as mp
 
 from verify_bimond_scalar_history import serialized
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
+from bimond_test_current import response
 
 ARCHIVE = Path("fortran/tests/bimond_validation_2026-11-07")
 SOURCE = ARCHIVE / "scalar_history.json"
@@ -70,6 +74,7 @@ def current(samples, k):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--passive-twin", action="store_true", help="Also evolve test dust without metric feedback")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     data = (repo / SOURCE).read_bytes()
@@ -78,6 +83,8 @@ def main():
     if digest != {path: key for key, path in (line.split() for line in manifest)}[SOURCE.as_posix()]:
         raise ValueError("History digest mismatch")
     history = json.loads(data)
+    if history["time_unit"] != "tau=H_ref*t":
+        raise ValueError("Unexpected time coordinate")
     cases = history["cases"]
     if len(cases) != 2 or {case["Z_sign"] for case in cases} != {-1, 1} or history["variable_order"][0] != "zeta":
         raise ValueError("Unexpected branches or scalar convention")
@@ -87,6 +94,8 @@ def main():
             if case["k"] != 10 or any(s["negative_kinetic_directions"] != 2 for s in case["samples"]):
                 raise ValueError("Expected ghost-bearing basis histories at k=10")
             result = current(case["samples"], case["k"])
+            if args.passive_twin:
+                result["passive_twin"] = response(case["samples"], case["k"], history["variable_order"])
             report["cases"].append({"Z_sign": case["Z_sign"], "k": case["k"], **result})
         with args.output.open("x") as stream:
             json.dump(serialized(report, 35), stream, indent=2)

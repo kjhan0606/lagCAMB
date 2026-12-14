@@ -120,6 +120,36 @@ def positive_eh_tensor_vector(log_metric, interaction_derivative) -> TensorVecto
     return TensorVectorPrincipal(s, t, m, kinetic, gradient, determinant, vector)
 
 
+def tensor_vector_window(log_metric) -> tuple[mp.mpf, mp.mpf] | None:
+    """Open interval in sqrt(abs(Z)) for the signed rational positive EH candidate.
+
+    Require positive tensor kinetic and gradient forms and a positive reduced
+    relative-vector kinetic coefficient. Exclude singular shift constraints.
+    None denotes an empty regular interval. Coincident cones need a separate
+    constraint analysis. This test cannot admit scalar modes or physical ICs.
+    """
+    if len(log_metric) != 3:
+        raise ValueError("Expected ln(a), ln(b), and ln(X)")
+    log_a, log_b, log_x = (mp.mpf(value) for value in log_metric)
+    if not all(mp.isfinite(value) for value in (log_a, log_b, log_x)):
+        raise ValueError("Metric logarithms must be finite")
+    log_r = log_b - log_a
+    log_s = 2 * (log_r - log_x)
+    if log_s == 0:
+        raise HistoryDomainError("Coincident cones require a separate vector constraint analysis")
+    if log_s > 0:
+        return None
+    # t/m = s**(3/4)/Mprime. Use expm1 near equal metrics.
+    shift = -3 * log_s / 4
+    upper = 2 * (mp.expm1(shift) + mp.expm1(2 * log_r - log_s / 4))
+    if upper <= 0:
+        return None
+    lower = 2 * (4 * mp.sinh(log_s / 8)**2 + mp.exp(-log_s / 4) * mp.expm1(2 * log_r))
+    if lower >= upper:
+        raise HistoryDomainError("Unresolved interval endpoints. Increase working precision.")
+    return max(mp.mpf(0), lower), upper
+
+
 class BackgroundHistory:
     """Dense unprojected six-variable background in tau=H_ref*t.
 

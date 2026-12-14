@@ -780,3 +780,46 @@ The default report retains the original archive format.
 
 .. automodule:: camb.bimond_history
    :members: BackgroundHistory, ScalarHistory, SignedRationalInteraction, positive_eh_tensor_vector, shift_second_derivative, reconstruction_residuals
+
+Metric dependence of the tensor and vector conditions
+------------------------------------------------------
+
+For the positive Einstein--Hilbert candidate with the signed rational
+interaction, one can test the tensor and vector conditions before
+integrating a background. Write :math:`r=b/a`, :math:`y=\sqrt{|Z|}`,
+:math:`s=r^2/X^2` and :math:`t=r^2\sqrt{s}`. Then
+:math:`m=r^2s^{-1/4}2/(4+y)`. Away from coincident cones and singular
+shift constraints, positivity of the tensor gradient form and the
+relative-vector kinetic coefficient requires
+
+.. math::
+
+   ms<t(1-m)<m.
+
+These inequalities imply :math:`s<1` and :math:`m<1`. They also suffice
+for the principal tensor kinetic test because
+
+.. math::
+
+   \det K = t(1-m)-ms + m(1-s)[1-m(1-s)] > 0.
+
+Since :math:`t/m=s^{3/4}(4+y)/2`, the open interval for :math:`y` is
+
+.. math::
+
+   \max\{0,2(s+t)s^{-3/4}-4\}< y < 2(1+t)s^{-3/4}-4.
+
+The lower boundary at positive :math:`y` has a singular gradient form.
+The upper boundary has a singular shift system. The interval is empty
+if the upper limit is nonpositive. For :math:`r=1` and
+:math:`\ln X=\epsilon\to0^+`, the lower and upper limits scale as
+:math:`\epsilon^2/2` and :math:`4\epsilon`, respectively. Thus a fixed
+nonzero :math:`Z` cannot remain in this window along that path.
+The exactly coincident case requires a separate constraint analysis.
+
+``camb.bimond_history.tensor_vector_window`` returns these endpoints
+for the supplied metric logarithms. The window places no constraint on
+the sign of :math:`Z`. The background equations must still realize the
+specified metrics and interaction argument together. The test leaves
+the scalar kinetic instability of the sampled histories unresolved and
+does not authorize density or velocity transfers to lagRamses.

@@ -31,3 +31,38 @@ class CharacteristicTest(unittest.TestCase):
         p = history.positive_eh_tensor_vector((0, 0, 0), "0.75")
         with self.assertRaises(history.HistoryDomainError):
             history.tensor_characteristics(p)
+
+    def test_window_against_unreduced_tensors_and_shift(self):
+        with mp.workdps(60):
+            interaction = history.SignedRationalInteraction()
+            for r, s in (("1", ".25"), ("1.5", ".8"), (".85", ".6"), (".5", ".9"), ("1", "2")):
+                q = (0, mp.log(r), mp.log(r) - mp.log(s) / 2)
+                window = history.tensor_vector_window(q)
+                for y in map(mp.mpf, (".01", ".1", ".5", "1", "2", "4", "6", "9")):
+                    for sign in (-1, 1):
+                        derivative = interaction.jet(sign * y**2)[1]
+                        p = history.positive_eh_tensor_vector(q, derivative)
+                        k, g = p.tensor_kinetic, p.tensor_gradient
+                        direct = (k[0, 0] > 0 and mp.det(k) > 0 and mp.det(g) > 0
+                                  and p.vector_relative_kinetic is not None and p.vector_relative_kinetic > 0)
+                        self.assertEqual(window is not None and window[0] < y < window[1], direct)
+
+    def test_open_boundaries(self):
+        with mp.workdps(60):
+            q = (0, mp.log(2), mp.log(4))
+            lo, hi = history.tensor_vector_window(q)
+            self.assertTrue(0 < lo < hi)
+            for y, attr in ((lo, "gradient"), (hi, "shift")):
+                p = history.positive_eh_tensor_vector(q, 2 / (4 + y))
+                value = mp.det(p.tensor_gradient) if attr == "gradient" else p.vector_shift_determinant
+                self.assertLess(abs(value), mp.mpf("1e-55"))
+
+    def test_equal_metric_limit(self):
+        with self.assertRaises(history.HistoryDomainError):
+            history.tensor_vector_window((0, 0, 0))
+        with mp.workdps(60):
+            step = mp.mpf("1e-80")
+            lo, hi = history.tensor_vector_window((0, 0, step))
+            self.assertLess(abs(lo / step**2 - mp.mpf(".5")), mp.mpf("1e-23"))
+            self.assertAlmostEqual(float(hi / step), 4.)
+            self.assertIsNone(history.tensor_vector_window((0, 0, -step)))

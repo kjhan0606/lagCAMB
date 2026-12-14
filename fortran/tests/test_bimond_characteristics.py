@@ -21,9 +21,28 @@ class CharacteristicTest(unittest.TestCase):
             for root in (slow, fast):
                 self.assertLess(abs(mp.det(g - root * k)), mp.mpf("1e-55"))
 
+    def test_ordinary_propagator(self):
+        with mp.workdps(70):
+            p = history.positive_eh_tensor_vector((0, -mp.log(2) / 2, mp.log(2) / 2), 1 / mp.sqrt(8))
+            poles = history.ordinary_tensor_poles(p)
+            k, g = p.tensor_kinetic, p.tensor_gradient
+            self.assertEqual(len(poles), 2)
+            for speed, weight in poles:
+                self.assertGreater(weight, 0)
+                other = sum(u for u, _ in poles) - speed
+                cofactor = (g[1, 1] - speed * k[1, 1]) / (mp.det(k) * (other - speed))
+                self.assertLess(abs(weight - cofactor), mp.mpf("1e-60"))
+            self.assertLess(abs(sum(w for _, w in poles) - (k**-1)[0, 0]), mp.mpf("1e-60"))
+            for u in (-1, 0, 1, 1 / p.s):
+                value = sum(w / (speed - u) for speed, w in poles)
+                self.assertLess(abs(value - ((g - u * k)**-1)[0, 0]), mp.mpf("1e-60"))
+
     def test_coincident_cones(self):
         p = history.positive_eh_tensor_vector((0, 0, 0), "0.25")
         self.assertIsNone(p.vector_relative_kinetic)
+        (speed, weight), = history.ordinary_tensor_poles(p)
+        self.assertEqual(speed, 1)
+        self.assertAlmostEqual(float(weight), 1.5)
         for root in history.tensor_characteristics(p):
             self.assertAlmostEqual(float(root), 1)
 

@@ -42,6 +42,9 @@ result = json.loads(Path("speeds.json").read_text())
 for case in result["cases"]:
     for sample in case["samples"]:
         slow, fast = map(Decimal, sample.pop("tensor_speed_squared_ordinary_units"))
+        wslow, wfast = map(Decimal, sample.pop("ordinary_tensor_weights"))
+        if not wslow > 0 or not wfast > 0:
+            raise ValueError("Nonpositive serialized tensor response")
         twin = Decimal(sample.pop("twin_light_speed_squared_ordinary_units"))
         if not 0 < slow < 1 < fast < twin:
             raise ValueError("Serialized characteristic ordering failed")

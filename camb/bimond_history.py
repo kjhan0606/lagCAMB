@@ -94,6 +94,32 @@ def tensor_characteristics(principal: TensorVectorPrincipal) -> tuple[mp.mpf, mp
     return roots[0], roots[1]
 
 
+def ordinary_tensor_poles(principal: TensorVectorPrincipal) -> tuple[tuple[mp.mpf, mp.mpf], ...]:
+    """Poles (squared speed, weight) for a unit ordinary TT source and readout.
+
+    The response is sum(weight / (speed_squared - u)). Merge coincident
+    cones because separate eigenvectors are then basis dependent.
+    """
+    slow, fast = tensor_characteristics(principal)
+    kinetic, gradient = principal.tensor_kinetic, principal.tensor_gradient
+    if principal.s == 1:
+        if kinetic != gradient:
+            raise HistoryDomainError("Inconsistent coincident tensor forms")
+        return ((mp.mpf(1), kinetic[1, 1] / mp.det(kinetic)),)
+    if not slow < 1 < fast:
+        raise HistoryDomainError("Unresolved ordinary tensor poles. Increase precision")
+    # For K = L L^T, project L^-1 e_ordinary onto both eigenvectors.
+    # Squaring avoids cancellation in the cofactor of a weakly coupled pole.
+    inverse = mp.cholesky(kinetic)**-1
+    reduced = inverse * gradient * inverse.T
+    _, vectors = mp.eigsy((reduced + reduced.T) / 2)
+    amplitudes = vectors.T * inverse[:, 0]
+    weights = [a**2 for a in amplitudes]
+    if not all(mp.isfinite(w) and w > 0 for w in weights):
+        raise HistoryDomainError("Unresolved ordinary tensor weights")
+    return ((slow, weights[0]), (fast, weights[1]))
+
+
 def positive_eh_tensor_vector(log_metric, interaction_derivative) -> TensorVectorPrincipal:
     """Evaluate principal tensor and vector coefficients for alpha=beta=1, f=1.
 

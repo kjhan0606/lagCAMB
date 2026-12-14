@@ -769,8 +769,41 @@ describes the principal part alone. A prediction for arrival times also
 needs source coupling, propagation over the cosmological background,
 and detector response. The scalar kinetic instability persists.
 
+Ordinary tensor source and readout
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A speed alone does not determine whether a mode couples to ordinary
+matter. Freeze the background coefficients and let :math:`e=(1,0)^T`
+select the ordinary transverse traceless metric for both a unit source
+and a readout. Suppressing the common action normalization and spatial
+wavenumber factor gives
+
+.. math::
+
+   D_{oo}(u)=e^T(G_T-uK)^{-1}e
+       =\frac{(G_T)_{22}-uK_{22}}{P(u)}
+       =\frac{w_-}{u_--u}+\frac{w_+}{u_+-u}.
+
+With :math:`K=LL^T`, let :math:`q_i` be orthonormal eigenvectors of
+:math:`L^{-1}G_T L^{-T}`. The weights are
+:math:`w_i=(q_i^T L^{-1}e)^2` and their sum equals
+:math:`(K^{-1})_{11}`. A vanishing weight at a simple root would
+require the numerator to vanish. At that root the determinant would
+then equal :math:`-m^2(1-su)^2`, which cannot vanish for either of
+the two roots in the interval above. Thus both modes enter the
+ordinary response. This result gives no lower bound on their
+relative strengths. At coincident cones only the combined weight at
+:math:`u=1` is basis independent.
+
+This calculation assumes minimal coupling to the ordinary metric.
+It leaves out cosmological evolution, source spectra and detector
+geometry. It neither removes the negative scalar kinetic directions
+nor supplies initial conditions for the two-sector gravity solver.
+
 The optional checkpoint diagnostic solves the symmetric generalized
 eigenproblem by Cholesky reduction and checks both polynomial residuals.
+It also checks the weighted response against direct solves at
+:math:`u=-1,0,1`.
 The default report retains the original archive format.
 
 .. code-block:: bash
@@ -779,7 +812,7 @@ The default report retains the original archive format.
        --characteristics --output NEW_TENSOR_SPEEDS.json
 
 .. automodule:: camb.bimond_history
-   :members: BackgroundHistory, ScalarHistory, SignedRationalInteraction, positive_eh_tensor_vector, shift_second_derivative, reconstruction_residuals
+   :members: BackgroundHistory, ScalarHistory, SignedRationalInteraction, positive_eh_tensor_vector, ordinary_tensor_poles, shift_second_derivative, reconstruction_residuals
 
 Metric dependence of the tensor and vector conditions
 ------------------------------------------------------

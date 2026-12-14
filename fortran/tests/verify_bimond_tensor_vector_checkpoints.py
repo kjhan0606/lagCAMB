@@ -122,6 +122,13 @@ def main():
                     for root in (slow, fast):
                         residual = mp.det(principal.tensor_gradient - root * principal.tensor_kinetic)
                         require(abs(residual), TOLERANCE, "Tensor characteristic polynomial")
+                    poles = implementation.ordinary_tensor_poles(principal)
+                    for u in (-1, 0, 1):
+                        matrix = principal.tensor_gradient - u * principal.tensor_kinetic
+                        direct = mp.lu_solve(matrix, mp.matrix([1, 0]))[0]
+                        expansion = mp.fsum(w / (speed - u) for speed, w in poles)
+                        require(abs(direct - expansion), TOLERANCE, "Ordinary tensor response")
+                    record["ordinary_tensor_weights"] = [weight for _, weight in poles]
                     record["tensor_speed_squared_ordinary_units"] = [slow, fast]
                     record["twin_light_speed_squared_ordinary_units"] = 1 / principal.s
             if [mp.mpf(sample["tau"]) for sample in samples] != [mp.mpf(tau) for tau in ("0", "0.0005", "0.001")]:

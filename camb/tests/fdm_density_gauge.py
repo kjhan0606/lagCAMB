@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .fdm_continuity import CENTRES, REDSHIFTS
+from .fdm_continuity import CENTRES, REDSHIFTS, STEP
 
 
 def zero_shear(k, hconf, db, dw, vb, vb_sync, vc):
@@ -23,13 +23,18 @@ def zero_shear(k, hconf, db, dw, vb, vb_sync, vc):
     return db + shift, dw + shift, shift, np.divide(error, scale, where=scale > 0, out=np.zeros_like(error))
 
 
-def reader_density_frames(result, table):
+def reader_geometry(result):
     if (result.Params.DarkMatter.f_axion, result.Params.DarkMatter.m_axion, result.Params.H0,
             result.Params.omk) != (1, 1.e-22, 67, 0):
         raise ValueError("Expected the flat pure FDM reader fixture")
-    k = np.asarray(table.q, float)
     vectors = np.array([[1, 0, 0], [0, 0, 8], [2, -3, 6]])
     target = 2 * np.pi * np.linalg.norm(vectors, axis=1) * .67 / 25
+    return vectors, target
+
+
+def reader_density_frames(result, table):
+    vectors, target = reader_geometry(result)
+    k = np.asarray(table.q, float)
     if (k.ndim != 1 or k.size < 2 or not np.all(np.diff(k) > 0)
             or k[0] > target.min() or k[-1] < target.max()):
         raise ValueError("Unbracketed reader modes")
@@ -63,4 +68,55 @@ def reader_density_frames(result, table):
                              newtonian_fdm=float(w + correction[i]),
                              native_first_shift=float(interp(shift)[i]),
                              native_first_baryon=float(interp(nb)[i]), native_first_fdm=float(interp(nw)[i])))
+    return rows
+
+
+def reader_counts(result):
+    """Test continuity per species at fixed coordinates using direct evolution, without table k² rescaling."""
+    vectors, target = reader_geometry(result)
+    names = ["a", "H", "etak", "delta_baryon", "delta_fdm",
+             "v_newtonian_cdm", "v_newtonian_baryon", "v_newtonian_fdm"]
+    output = np.asarray(result.get_redshift_evolution(target, REDSHIFTS, vars=names), float)
+    if output.shape != (len(target), len(REDSHIFTS), len(names)) or not np.isfinite(output).all():
+        raise ValueError("Invalid evolution axes or fields")
+    fields = dict(zip(names, output.transpose(2, 0, 1)))
+    if np.any(fields["H"] <= 0) or not np.allclose(fields["a"] * (1 + REDSHIFTS), 1, rtol=2e-5, atol=0):
+        raise ValueError("Invalid expansion or time ordering")
+    k = target[:, None]
+    curvature = fields["etak"] / k
+    shift = (fields["H"] / k)**2 * fields["v_newtonian_cdm"]
+    phi = curvature + shift
+    weights = np.array([1., -8., 0., 8., -1.]) / (12 * STEP)
+    rows = []
+    for species in ("baryon", "fdm"):
+        sync = fields["delta_" + species]
+        newtonian = sync + 3 * shift
+        count = sync - 3 * curvature
+        scale = abs(sync) + 3 * (abs(curvature) + abs(shift))
+        if np.any(abs(newtonian - 3 * phi - count) > 16 * np.finfo(float).eps * scale):
+            raise ValueError("Inconsistent coordinate volume conversion")
+        for i, vector in enumerate(vectors):
+            for j, z in enumerate(CENTRES):
+                t = 5 * j + 2
+                window = slice(t - 2, t + 3)
+                v = float(fields["v_newtonian_" + species][i, t])
+                block = count[i, window]
+                growth = float(weights @ block)
+                change = abs(growth - (block[3] - block[1]) / (2 * STEP))
+                # Direct transfer columns pass through single precision Arr in camb_python.f90.
+                noise = np.finfo(np.float32).eps * (abs(weights) @ scale[i, window] + abs(v))
+                if max(abs(v), abs(growth)) <= noise:
+                    status = "unresolved_precision"
+                elif change > 0.05 * abs(v) + noise:
+                    status = "unresolved_time_step"
+                elif abs(growth - v) > 0.05 * abs(v) + noise:
+                    status = "mismatch"
+                else:
+                    status = "consistent"
+                rows.append(dict(species=species, vector=vector.tolist(), z=z, k_Mpc_inv=float(target[i]),
+                                 synchronous=float(sync[i, t]), newtonian=float(newtonian[i, t]),
+                                 volume_shift=float(-3 * phi[i, t]), count=float(count[i, t]),
+                                 growth=growth, velocity=v, residual=growth - v,
+                                 synchronous_residual=float(weights @ sync[i, window] - v),
+                                 time_step_change=float(change), storage_scale=float(noise), status=status))
     return rows

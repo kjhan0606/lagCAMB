@@ -74,6 +74,25 @@ densities. A transformation of density alone does not establish
 the volume convention of a Newtonian simulation or the validity
 of a primordial mode through the oscillation transition.
 
+The file ``coordinate_counts.json`` tests each species separately.
+The direct evolution routine returns dimensionless density and velocity
+columns without the transfer table division by :math:`k^2`. In a flat
+background the Newtonian spatial volume perturbation is :math:`-3\Phi`.
+For the pressureless background after oscillations begin,
+
+.. math::
+
+   \Phi = {\rm etak}/k + (\mathcal H/k)^2 V_c,\qquad
+   \Delta_i = \delta_i^{\rm N}-3\Phi = \delta_i^{\rm syn}-3\,{\rm etak}/k,
+   \qquad \frac{d\Delta_i}{d\ln a}=V_i .
+
+A five-point derivative with spacing 0.04 in log scale factor probes
+the common metric term lost in the relative continuity test. The report
+compares the derivative with a three-point estimate and records a
+single-precision storage scale. The five per cent tolerance is diagnostic.
+Continuity alone cannot identify the gravitational source for a Newtonian
+Poisson solver. The export retains the original density columns.
+
 So for example, requesting var1='delta_b', var2='Weyl' or alternatively var1=model.Transfer_b, var2=model.Transfer_Weyl
 would get the power spectrum for the cross-correlation of the baryon density with the Weyl potential.
 All density variables :math:`\Delta_i` here are synchronous gauge.

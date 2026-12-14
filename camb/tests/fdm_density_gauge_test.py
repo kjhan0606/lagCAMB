@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from .fdm_density_gauge import reader_density_frames, zero_shear
+from .fdm_density_gauge import reader_counts, reader_density_frames, zero_shear
 
 
 class FrameTest(unittest.TestCase):
@@ -39,3 +39,40 @@ class FrameTest(unittest.TestCase):
             self.assertAlmostEqual(row["common_shift"], 6.e-6 / row["k_Mpc_inv"]**2)
             self.assertGreater(row["native_first_shift"], row["common_shift"])
             self.assertAlmostEqual(row["newtonian_baryon"]-row["newtonian_fdm"], 2.)
+
+    def test_coordinate_counts(self):
+        params = SimpleNamespace(DarkMatter=SimpleNamespace(f_axion=1, m_axion=1.e-22), H0=67, omk=0)
+
+        def evolve(k, z, vars):
+            a = np.ones_like(k[:, None]) / (1 + z)
+            curvature = .3 * a
+            b = np.arange(1, 4)[:, None] * a**2
+            w = -2 * b
+            data = dict(a=a, H=.001 * np.ones_like(a), etak=sign * curvature * k[:, None],
+                        delta_baryon=b + 3 * curvature, delta_fdm=w + 3 * curvature,
+                        v_newtonian_cdm=10 * a, v_newtonian_baryon=2 * b, v_newtonian_fdm=2 * w)
+            return np.stack([data[name] for name in vars], axis=-1)
+
+        result = SimpleNamespace(Params=params, get_redshift_evolution=evolve)
+        sign = 1
+        rows = reader_counts(result)
+        self.assertEqual(len(rows), 18)
+        for row in rows:
+            self.assertEqual(row["status"], "consistent")
+            self.assertAlmostEqual(row["growth"] / row["velocity"], 1, delta=2e-6)
+            self.assertAlmostEqual(row["count"], row["velocity"] / 2)
+            self.assertAlmostEqual(row["newtonian"] + row["volume_shift"], row["count"])
+            self.assertGreater(abs(row["synchronous_residual"]), .008)
+        sign = -1
+        wrong = reader_counts(result)
+        self.assertEqual({r["status"] for r in wrong}, {"mismatch"})
+        for j in range(9):
+            for entries in (rows, wrong):
+                b, w = entries[j], entries[j + 9]
+                self.assertAlmostEqual((b["growth"] - w["growth"]) / (b["velocity"] - w["velocity"]), 1, delta=2e-6)
+        sign = np.nan
+        with self.assertRaises(ValueError):
+            reader_counts(result)
+        params.omk = .1
+        with self.assertRaisesRegex(ValueError, "flat"):
+            reader_counts(result)

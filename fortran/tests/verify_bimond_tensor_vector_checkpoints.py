@@ -87,6 +87,7 @@ def check_sample(implementation, interaction, sample, sign):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--characteristics", action="store_true", help="Include principal tensor speeds")
     args = parser.parse_args()
 
     data = (REPO / CHECKPOINTS).read_bytes()
@@ -111,6 +112,18 @@ def main():
         for case in history["cases"]:
             sign = case["Z_sign"]
             samples = [check_sample(implementation, interaction, sample, sign) for sample in case["samples"]]
+            if args.characteristics:
+                for sample, record in zip(case["samples"], samples, strict=True):
+                    derivative = interaction.jet(mp.mpf(sample["Z"]))[1]
+                    principal = implementation.positive_eh_tensor_vector(sample["background_log_state"][:3], derivative)
+                    slow, fast = implementation.tensor_characteristics(principal)
+                    if not 0 < slow < 1 < fast < 1 / principal.s:
+                        raise AssertionError("Unexpected cone ordering for the archived positive EH candidate")
+                    for root in (slow, fast):
+                        residual = mp.det(principal.tensor_gradient - root * principal.tensor_kinetic)
+                        require(abs(residual), TOLERANCE, "Tensor characteristic polynomial")
+                    record["tensor_speed_squared_ordinary_units"] = [slow, fast]
+                    record["twin_light_speed_squared_ordinary_units"] = 1 / principal.s
             if [mp.mpf(sample["tau"]) for sample in samples] != [mp.mpf(tau) for tau in ("0", "0.0005", "0.001")]:
                 raise AssertionError("Unexpected checkpoint times")
             cases.append({"Z_sign": sign, "samples": samples})

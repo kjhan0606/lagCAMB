@@ -740,5 +740,43 @@ An archive replay with Python 3.13.11 and mpmath 1.3.0 reproduced this file
 byte for byte. Its SHA256 is
 ``b211d3f6dfde4080036a3912e04a136759e1aa9b8479c60cacf3ccc9f3144f47``.
 
+Principal tensor speeds relative to the two metrics
+---------------------------------------------------
+
+For the positive Einstein--Hilbert candidate above, let :math:`u` denote
+the squared characteristic speed in units of the ordinary light speed.
+The tensor action gives the characteristic polynomial
+
+.. math::
+
+   P(u)=\det(G_T-uK),\qquad
+   P(1)=-m^2(1-s)^2,\qquad
+   P(1/s)=m(1-m)(1-1/s)^2.
+
+Assume positive definite kinetic and gradient forms, positive coupling,
+and :math:`0<s<1`. The polynomial is positive at zero, negative at the
+ordinary light cone and positive at the twin light cone. The two roots
+therefore satisfy
+
+.. math::
+
+   0 < u_- < 1 < u_+ < 1/s .
+
+At equal cones the two matrices coincide. Both tensor speeds then equal
+the ordinary light speed, provided the kinetic form remains positive
+definite. The vector constraint analysis remains separate. The ordering
+describes the principal part alone. A prediction for arrival times also
+needs source coupling, propagation over the cosmological background,
+and detector response. The scalar kinetic instability persists.
+
+The optional checkpoint diagnostic solves the symmetric generalized
+eigenproblem by Cholesky reduction and checks both polynomial residuals.
+The default report retains the original archive format.
+
+.. code-block:: bash
+
+   python fortran/tests/verify_bimond_tensor_vector_checkpoints.py \
+       --characteristics --output NEW_TENSOR_SPEEDS.json
+
 .. automodule:: camb.bimond_history
    :members: BackgroundHistory, ScalarHistory, SignedRationalInteraction, positive_eh_tensor_vector, shift_second_derivative, reconstruction_residuals

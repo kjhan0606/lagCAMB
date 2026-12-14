@@ -74,6 +74,26 @@ class TensorVectorPrincipal:
     vector_relative_kinetic: mp.mpf | None
 
 
+def tensor_characteristics(principal: TensorVectorPrincipal) -> tuple[mp.mpf, mp.mpf]:
+    """Squared principal tensor speeds in ordinary light units on the positive EH branch.
+
+    Require positive kinetic and gradient forms. The tensor eigenproblem remains
+    defined at coincident cones, independently of the vector constraint count.
+    """
+    kinetic, gradient = principal.tensor_kinetic, principal.tensor_gradient
+    for matrix in (kinetic, gradient):
+        if matrix.rows != 2 or matrix.cols != 2 or matrix != matrix.T or not all(mp.isfinite(x) for x in matrix):
+            raise HistoryDomainError("Expected finite symmetric two-dimensional tensor forms")
+        if matrix[0, 0] <= 0 or mp.det(matrix) <= 0:
+            raise HistoryDomainError("Tensor kinetic and gradient forms must be positive definite")
+    inverse = mp.cholesky(kinetic)**-1
+    reduced = inverse * gradient * inverse.T
+    roots = mp.eigsy((reduced + reduced.T) / 2, eigvals_only=True)
+    if not (0 < roots[0] <= roots[1] and mp.isfinite(roots[1])):
+        raise HistoryDomainError("Unresolved tensor characteristics")
+    return roots[0], roots[1]
+
+
 def positive_eh_tensor_vector(log_metric, interaction_derivative) -> TensorVectorPrincipal:
     """Evaluate principal tensor and vector coefficients for alpha=beta=1, f=1.
 

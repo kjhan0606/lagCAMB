@@ -886,3 +886,36 @@ the report means the sign test was inconclusive. Mixed signs alone
 do not imply a zero. Singular shifts would require a fresh constraint
 analysis. This calculation varies the wavenumber at fixed background
 and does not establish stability or instability on other backgrounds.
+
+Ordinary dust current on the scalar checkpoints
+-----------------------------------------------
+
+In the dust time gauge the ordinary dust four-velocity is normal to the
+time slices. The contravariant shift gives the coordinate velocity
+:math:`dz/d\tau=-S\sin(kz)`. In the spatial gauge
+:math:`\ell=\zeta`, the fractional spatial volume perturbation is
+:math:`3\zeta\cos(kz)`. Write :math:`\delta=\delta\lambda/\bar\rho_d`
+using the instantaneous homogeneous dust density. Since
+:math:`a^3\bar\rho_d` is constant, current conservation requires
+
+.. math::
+
+   [\delta+3\zeta]_{\tau_0}^{\tau_2}
+      = k\int_{\tau_0}^{\tau_2} S(\tau)\,d\tau .
+
+The diagnostic in ``fortran/tests/verify_bimond_dust_current.py`` compares
+the lapse reconstruction with this integral for ten basis columns.
+It uses three equally spaced checkpoints, with endpoint shift rates
+and accelerations for successive Hermite quadratures exact through
+degrees three, five and seven. The report includes separate residuals
+for reversed flow and omitted volume. The norm scale is the largest
+of the norms of the density change, volume change and integrated inflow.
+Agreement across these rules is a sensitivity check on a single interval.
+It supplies no rigorous integration error bound.
+
+Submit ``fortran/tests/run_bimond_dust_current.sbatch FULL_REVISION``
+on Grammar to inspect the archived histories. The dust here is the
+ordinary pressureless fluid. Its coordinate velocity depends on the
+choice of slicing and spatial gauge. The history has no twin matter
+current, and the two negative scalar kinetic directions remain present.
+These quantities cannot initialize the two-sector particle solver.

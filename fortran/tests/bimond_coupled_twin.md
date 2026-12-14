@@ -365,6 +365,26 @@ between epochs, on other backgrounds, or on other BIMOND actions.
 The synthetic case K_eff,00 = 1 - k²/100 resolves the interval
 [1,9] and withholds a constant count on [1,20].
 
+When the full interval remains unresolved, the optional partition
+locates separated simple roots of the two determinant ratios.
+For 1 + bt + at² use q = −(b + sign(b) sqrt(b² − 4a))/2 with
+positive sign at b = 0. Roots are 1/q and q/a, omitting the second
+root for a linear polynomial. Convert t back to k in increasing k
+order. A bordered zero with regular shifts marks a singular reduced
+kinetic matrix. A shift zero invalidates the reduction at the pole.
+
+On each open interval count negative eigenvalues of both updated
+matrices at the midpoint in t and subtract the shift count. Verify
+the original count at the reference interval and a single change
+in the corresponding matrix index at every crossing. Withhold the
+partition for ambiguous or coincident roots, endpoint zeros and
+ill-conditioned probes. No count is assigned at a root. The full
+interval retains unresolved status even when the subintervals have
+counts. In the synthetic example above the partition splits at
+k = 10. A second example with shift coefficient 1 − k²/100 and
+coupling k/10 separates a bordered zero at sqrt(50) from a shift
+pole at 10. Both examples test the algorithm on artificial operators.
+
 ## Transport in particle and auxiliary coordinates
 
 The chart_transport record in coupled.json compares a two-step basis

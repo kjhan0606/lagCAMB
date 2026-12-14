@@ -59,3 +59,35 @@ class KineticBand(unittest.TestCase):
             self.assertEqual(out["bordered"]["status"], "possible_zero")
             self.assertEqual(out["shifts"]["status"], "positive")
             self.assertIsNone(out["negative_directions"])
+            partition = out["partition"]
+            self.assertEqual(partition["candidates"][0]["source"], "bordered")
+            self.assertLess(abs(partition["candidates"][0]["k"] - 10), mp.mpf("1e-60"))
+            for sub in partition["open_intervals"]:
+                direct = operator_inertia(system.evaluate(dict(values, k=sub["k_probe"])))
+                self.assertEqual(sub["negative_directions"], direct["reduced_negative"])
+
+    def test_shift_pole(self):
+        with mp.workdps(75):
+            system, values = fixture(True)
+            k = system.symbols["k"]
+            system.blocks["Ay"][0, 0] = 1 - k**2/100
+            system.blocks["C"][0, 0] = k/10
+            op = system.evaluate(values)
+            out = kinetic_band(op, operator_inertia(op), high=20)
+            partition = out["partition"]
+            self.assertEqual([x["source"] for x in partition["candidates"]], ["bordered", "shifts"])
+            self.assertLess(abs(partition["candidates"][1]["k"] - 10), mp.mpf("1e-60"))
+            for sub in partition["open_intervals"]:
+                direct = operator_inertia(system.evaluate(dict(values, k=sub["k_probe"])))
+                self.assertEqual(sub["negative_directions"], direct["reduced_negative"])
+            self.assertIsNone(kinetic_band(op, operator_inertia(op), high=10)["partition"])
+
+    def test_two_roots_and_degeneracy(self):
+        from bimond_kinetic_band import candidate_roots
+
+        with mp.workdps(75):
+            for diag in ((-1, -1), (-1, 0)):
+                ratio = determinant_ratio(mp.eye(2), mp.diag(diag), -1, 1)
+                self.assertIsNone(candidate_roots(ratio, -1, 1))
+            ratio = determinant_ratio(mp.eye(2), mp.diag([-1, -2]), -1, 2)
+            self.assertEqual(candidate_roots(ratio, -1, 2), [mp.mpf("0.5"), 1])

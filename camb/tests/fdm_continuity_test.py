@@ -55,3 +55,13 @@ class ReaderModes(unittest.TestCase):
         rows = self.rows(d, d*0, v, d*0)
         self.assertEqual([r["z"] for r in rows if r["status"] == "mismatch"], [99,49,19])
         self.assertTrue(all(r["vector"] == [2,-3,6] for r in rows if r["status"] == "mismatch"))
+
+    def test_common_shift_invisible_to_relative_growth(self):
+        d = self.delta
+        reference = self.rows(d, -d, 2*d, -2*d)
+        shifted = self.rows(d, -d, 2*d + 1, -2*d + 1)
+        for original, changed in zip(reference, shifted, strict=True):
+            self.assertEqual(changed["status"], "consistent")
+            self.assertAlmostEqual(original["gas_minus_wave_velocity"], changed["gas_minus_wave_velocity"])
+            for key in ("gas_velocity", "wave_velocity"):
+                self.assertAlmostEqual(changed[key] - original[key], 1.)

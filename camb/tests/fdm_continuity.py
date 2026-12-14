@@ -81,6 +81,7 @@ def reader_modes(k, delta_b, delta_w, vel_b, vel_w):
             else:
                 status = "consistent"
             rows.append(dict(vector=vector.tolist(), z=z, k_Mpc_inv=float(target[i]), status=status,
+                             gas_velocity=float(vb[i, centre]), wave_velocity=float(vw[i, centre]),
                              gas_minus_wave_growth=growth, gas_minus_wave_velocity=velocity,
                              storage_scale=noise, time_step_change=change, response=response,
                              centred_growth=response * growth, centred_velocity=response * velocity))

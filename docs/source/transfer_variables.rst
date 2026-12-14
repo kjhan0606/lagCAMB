@@ -93,6 +93,35 @@ single-precision storage scale. The five per cent tolerance is diagnostic.
 Continuity alone cannot identify the gravitational source for a Newtonian
 Poisson solver. The export retains the original density columns.
 
+The companion ``gravity_sources.json`` reports signed contributions
+to :math:`k^2\Phi` and :math:`k^2\Psi` in inverse Mpc squared.
+The flat test uses a cosmological constant, massless neutrinos and
+FDM for all dark matter. Write :math:`E={\rm etak}/k` and
+:math:`B_i=8\pi G a^2\rho_i` in units with :math:`c=1`. Then
+
+.. math::
+
+   k^2\Phi = -\tfrac12\sum_i B_i\delta_i^{\rm syn}
+              -3\mathcal H^2\,dE/d\ln a,\qquad
+   k^2\Psi = 2\,{\tt Weyl}-k^2\Phi .
+
+The density sum includes photons and massless neutrinos. The diagnostic
+checks the sum against ``delta_tot_de`` times the matter background.
+The metric derivative estimates the total momentum term. Subtracting
+:math:`\tfrac32(\mathcal H/k)^2\sum_{i=b,{\rm fdm}} B_i(V_i-V_c)`
+leaves an estimate of the radiation momentum contribution. Time sampling
+can alias rapid oscillations. Inspect the change between derivative
+stencils and the residual of the spatial potential constraint before
+interpreting the remainder. Single precision in ``Weyl`` and the velocity
+columns also limits the precision of a small inferred potential slip.
+
+The two matter-only Poisson estimates use synchronous density or coordinate
+mass contrast. Each estimate is compared with the temporal potential
+:math:`k^2\Psi` governing nonrelativistic acceleration. The comparison
+uses continuum operators and excludes mesh assignment, finite differences
+and the FDM pressure force. A simulation still requires an independent
+test of the discrete gravitational response.
+
 So for example, requesting var1='delta_b', var2='Weyl' or alternatively var1=model.Transfer_b, var2=model.Transfer_Weyl
 would get the power spectrum for the cross-correlation of the baryon density with the Weyl potential.
 All density variables :math:`\Delta_i` here are synchronous gauge.

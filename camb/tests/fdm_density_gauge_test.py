@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from .fdm_density_gauge import reader_counts, reader_density_frames, zero_shear
+from .fdm_density_gauge import reader_counts, reader_density_frames, reader_gravity, zero_shear
 
 
 class FrameTest(unittest.TestCase):
@@ -76,3 +76,43 @@ class FrameTest(unittest.TestCase):
         params.omk = .1
         with self.assertRaisesRegex(ValueError, "flat"):
             reader_counts(result)
+
+    def test_poisson_budget(self):
+        params = SimpleNamespace(DarkMatter=SimpleNamespace(f_axion=1, m_axion=1.e-22), H0=67, omk=0, num_nu_massive=0)
+
+        def evolve(k, z, vars):
+            k = k[:, None]
+            a = np.ones_like(k) / (1 + z)
+            h = .02
+            curvature = -.01 * np.log(a)
+            # Matter density source 5, radiation density source -1, both in 8 pi G a² units.
+            phi = -2 + 3 * h**2 * .01
+            vc = (phi - k**2 * curvature) / h**2
+            data = dict(a=a, H=0*a+h, etak=k*curvature, v_newtonian_cdm=vc,
+                        delta_baryon=a, delta_fdm=2*a, delta_photon=2*a**2, delta_neutrino=-a**2,
+                        v_newtonian_baryon=vc+a*k**2, v_newtonian_fdm=vc-.25*a*k**2,
+                        Weyl=0*a+phi+.125, delta_tot_de=(4+offset)*a/3)
+            return np.stack([data[name] for name in vars], axis=-1)
+
+        offset = 0
+        result = SimpleNamespace(Params=params, grhob=1., grhoc=2., grhog=1., grhornomass=3.,
+                                 get_redshift_evolution=evolve)
+        counts, rows = reader_gravity(result)
+        self.assertEqual((len(counts), len(rows)), (18, 9))
+        for row in rows:
+            self.assertAlmostEqual(row["matter_sync"], -2.5)
+            self.assertAlmostEqual(row["radiation_density"], .5)
+            self.assertAlmostEqual(row["matter_momentum"], .0003)
+            self.assertAlmostEqual(row["inferred_nonmatter_momentum"], .000012 - .0003)
+            self.assertAlmostEqual(row["slip_psi_minus_phi"], .25)
+            self.assertAlmostEqual(row["phi_constraint_residual"], 0)
+            self.assertAlmostEqual(row["momentum_step_change"], 0)
+            self.assertAlmostEqual(row["sync_minus_psi"], -.750012)
+            a = 1 / (1 + row["z"])
+            self.assertAlmostEqual(row["count_minus_psi"], -.750012 - .045*np.log(a)/a)
+        offset = 1
+        with self.assertRaisesRegex(ValueError, "Density budget"):
+            reader_gravity(result)
+        params.num_nu_massive = 1
+        with self.assertRaisesRegex(ValueError, "Massive neutrinos"):
+            reader_gravity(result)

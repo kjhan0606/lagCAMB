@@ -48,6 +48,32 @@ the dimensionless evolution variables. The velocity column encodes a scaled
 divergence, not a peculiar speed in km/s. These outputs do not validate the
 early frozen-field approximation or the transition to oscillations.
 
+The pure FuzzyDM reader test writes a separate ``density_frames.json``
+diagnostic at redshifts 99, 49, and 19. Restore the dimensionless
+transfer columns before converting frames. In the flat model define
+:math:`V_b=-k(v_b+\sigma)/\mathcal H` with :math:`k` and
+:math:`\mathcal H=aH/c` in inverse Mpc. The code stores
+:math:`V_c=-k\sigma/\mathcal H` in ``v_newtonian_cdm`` even
+when the CDM mass vanishes. The independent check uses
+:math:`V_c=V_b+k v_b/\mathcal H`, with :math:`v_b` from
+``v_baryon_cdm``. The synchronous shear transforms by adding the
+frame shift. Setting the shift to :math:`-\sigma` removes the shear.
+For each species with background density proportional to :math:`a^{-3}`,
+the resulting Newtonian gauge density contrast is
+
+.. math::
+
+   \delta_i^{\rm N}=\delta_i^{\rm syn}
+   -3\mathcal H\sigma/k
+   =\delta_i^{\rm syn}+3(\mathcal H/k)^2 V_c .
+
+The common correction cancels in the gas minus wave density.
+The diagnostic compares conversion before and after interpolation
+in log wavenumber. The signed reader files retain synchronous
+densities. A transformation of density alone does not establish
+the volume convention of a Newtonian simulation or the validity
+of a primordial mode through the oscillation transition.
+
 So for example, requesting var1='delta_b', var2='Weyl' or alternatively var1=model.Transfer_b, var2=model.Transfer_Weyl
 would get the power spectrum for the cross-correlation of the baryon density with the Weyl potential.
 All density variables :math:`\Delta_i` here are synchronous gauge.

@@ -39,9 +39,9 @@ gfortran -fcheck=all -Ifortran/Releaselib -Iforutils/Releaselib \
 grep -q 'FDM transfer checks passed' native.log
 export RAR_FDM_EXPORT="$root"
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B -m unittest -v \
-    camb.tests.fdm_continuity_test camb.tests.fdm_export_test camb.tests.fdm_transfer_test > checks.jsonl 2> tests.log
+    camb.tests.fdm_continuity_test camb.tests.fdm_density_gauge_test camb.tests.fdm_export_test camb.tests.fdm_transfer_test > checks.jsonl 2> tests.log
 grep -qx OK tests.log
 test "$(grep -c '"checks":' checks.jsonl)" -eq 8
-sha256sum revisions.txt output_policy.txt compiler.txt "$runner" camb/camblib.so native.log checks.jsonl tests.log reader_modes.json signed_z{99,49,19}.npz > artifacts.sha256
+sha256sum revisions.txt output_policy.txt compiler.txt "$runner" camb/camblib.so native.log checks.jsonl tests.log reader_modes.json density_frames.json signed_z{99,49,19}.npz > artifacts.sha256
 sha256sum -c --status artifacts.sha256
 printf 'FDM_TRANSFER_TESTS_COMPLETE\n' > COMPLETE

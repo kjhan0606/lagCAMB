@@ -11,6 +11,7 @@ import camb
 from camb.dark_matter import FuzzyDM
 
 from .fdm_continuity import REDSHIFTS, reader_modes, relative_closure
+from .fdm_density_gauge import reader_density_frames
 from .fdm_export import export_pure
 
 
@@ -68,6 +69,8 @@ class FDMTransferTest(unittest.TestCase):
                         with (directory / "reader_modes.json").open("x") as stream:
                             json.dump(rows, stream, indent=2, allow_nan=False)
                         self.assertNotIn("mismatch", [item["status"] for item in rows])
+                        with (directory / "density_frames.json").open("x") as stream:
+                            json.dump(reader_density_frames(result, table), stream, indent=2, allow_nan=False)
                         export_pure(result, table, directory)
                     if reference is None:
                         reference = table.transfer_data.copy()

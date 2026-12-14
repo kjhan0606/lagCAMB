@@ -10,7 +10,7 @@ import numpy as np
 import camb
 from camb.dark_matter import FuzzyDM
 
-from .fdm_continuity import REDSHIFTS, relative_closure
+from .fdm_continuity import REDSHIFTS, reader_modes, relative_closure
 from .fdm_export import export_pure
 
 
@@ -62,7 +62,13 @@ class FDMTransferTest(unittest.TestCase):
                         )
                         print(json.dumps(dict(fraction=fraction, absolute=absolute, checks=rows)), flush=True)
                     if fraction == 1 and not absolute and "RAR_FDM_EXPORT" in os.environ:
-                        export_pure(result, table, Path(os.environ["RAR_FDM_EXPORT"]))
+                        directory = Path(os.environ["RAR_FDM_EXPORT"])
+                        rows = reader_modes(table.q, modes("delta_baryon"), modes("delta_fdm"),
+                                            modes("v_newtonian_baryon"), modes("v_newtonian_fdm"))
+                        with (directory / "reader_modes.json").open("x") as stream:
+                            json.dump(rows, stream, indent=2, allow_nan=False)
+                        self.assertNotIn("mismatch", [item["status"] for item in rows])
+                        export_pure(result, table, directory)
                     if reference is None:
                         reference = table.transfer_data.copy()
                     else:

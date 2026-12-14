@@ -23,7 +23,7 @@ mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
 printf '%s\n' "$revision" > revision.txt
-files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
+files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 printf '%s\n' "$ramses_rev" > ramses_revision.txt
 mesh=(tests/bimond/{current_units,mesh_replay}.py)

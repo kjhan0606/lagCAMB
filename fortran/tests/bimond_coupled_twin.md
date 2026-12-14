@@ -364,3 +364,39 @@ no gradient or growth-rate test. The check gives no information
 between epochs, on other backgrounds, or on other BIMOND actions.
 The synthetic case K_eff,00 = 1 - k²/100 resolves the interval
 [1,9] and withholds a constant count on [1,20].
+
+## Transport in particle and auxiliary coordinates
+
+The chart_transport record in coupled.json compares a two-step basis
+propagation with the four-step solution at the same k and background.
+At each epoch let F and G denote the fine and coarse fundamental matrices.
+Let R contain the four fine current rows and two fine acceleration rows.
+R times inverse(F) gives the instantaneous linear readout in the original
+scalar variables. The first four rows are the two number contrasts and
+two coordinate drifts in the ordinary volume chart.
+
+At the initial epoch pivot on four independent scalar columns of the
+current rows and keep the other eight named scalar fields or rates as
+auxiliary coordinates. Use the same eight names at all three epochs.
+The resulting square chart matrix S maps scalar variables to currents
+and auxiliary coordinates. A singular or poorly conditioned chart leaves
+the comparison unresolved. Eight extra coordinates preserve the entire
+12-dimensional basis and need not be minimal for predicting forces.
+
+From sample i to j advance the state with
+
+    S_j G_j inverse(S_i G_i).
+
+Initialize once with S_0 F_0. No later reference state replaces the
+propagated solution. The last two local readout rows times inverse(S_j)
+give the two accelerations at each destination. Compare all 12 columns
+against R_j. Divide each error norm by max(1, reference row norm).
+The two maps share the instantaneous chart and background. The test
+measures propagation error under a coordinate change, without an
+independent validation of the field equations. The maps require the
+precomputed linear histories. No nonlinear particle closure follows.
+
+The synthetic test propagates an initially hidden variable, perturbs
+the coarse drift and checks the accumulated error at the second step.
+The Grammar calculation remains necessary for the coupled backgrounds.
+No branch receives a stability or physical initial-condition designation.

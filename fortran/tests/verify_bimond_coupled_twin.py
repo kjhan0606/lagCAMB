@@ -6,6 +6,7 @@ from pathlib import Path
 
 import mpmath as mp
 import sympy as sp
+from bimond_chart_step import transport as chart_transport
 from bimond_kinetic_band import kinetic_band
 from verify_bimond_scalar_history import require, serialized
 from verify_bimond_scalar_operator import established_fixture
@@ -205,6 +206,7 @@ def case(system, sign):
     transport = history.coupled_transport(fine, include_volume=True)
     samples = []
     matched = []
+    frames = []
     for index in (0, 2, 4):
         t = fine.endpoint_times[index]
         op = bg.operator(t)
@@ -229,6 +231,7 @@ def case(system, sign):
         k = op.background[system.symbols["k"]]
         chart = history.ordinary_volume_rows(matrix, ordinary, vo, vt, k)
         terms = mesh_terms(op, matrix, chart, momentum)
+        frames.append((matrix, reference, chart, terms))
         probes = {s: closure_probe(chart, row) for s, row in (
             ("ordinary", terms["ordinary"]), ("twin", terms["twin"]), ("relative", terms["ordinary"] - terms["twin"])
         )}
@@ -288,7 +291,8 @@ def case(system, sign):
     labels = names + [name + "_dot" for name in names]
     match = dict(free_columns=[labels[i] for i in free], solved_columns=[labels[i] for i in range(12) if i not in free],
                  initial_map=[list(transform[i, :]) for i in range(12)], samples=matched)
-    return dict(branch=sign, matched_currents=match, initial={key: str(value) for key, value in seed.items()},
+    return dict(branch=sign, matched_currents=match, chart_transport=chart_transport(labels, frames),
+                initial={key: str(value) for key, value in seed.items()},
                 samples=samples,
                 maximum_constraint=bg.maximum_constraint, maximum_tadpole=bg.maximum_tadpole,
                 maximum_dense_defect=fine.maximum_dense_defect_relative)

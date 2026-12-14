@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
 from bimond_history import HistoryDomainError, matched_current_basis, ordinary_volume_rows
 from bimond_history import ScalarHistory, coupled_currents, coupled_transport, reconstruction_residuals, shift_and_rate
 from bimond_scalar import ScalarReductionError, constrained_scalar_system, twin_dust_action
-from verify_bimond_coupled_twin import check_geodesic, operator_inertia, twin_inertia
+from verify_bimond_coupled_twin import canonical_drift, check_geodesic, operator_inertia, twin_inertia
 
 
 def fixture(coupled):
@@ -172,6 +172,8 @@ class CoupledTests(unittest.TestCase):
                         corrected = end[i, :] - 3 * (matrix[0, :] - e[0, :])
                         self.assertLess(mp.norm(extended[3 + i, :] - corrected), mp.mpf("1e-50"))
                     p0 = coupled_currents(op, mp.eye(12))[2]
+                    path = canonical_drift(history, p0)[-1]
+                    self.assertLess(mp.norm(extended[4, :] + 3 * mp.matrix([path["displacement"]])), mp.mpf("1e-50"))
                     self.assertLess(mp.norm(end[2, :] - momentum + p0), mp.mpf("1e-50"))
                     for bad in (dict(alpha=-1), dict(twin_mass=0), dict(twin_mass=-1)):
                         with self.assertRaises(ScalarReductionError):
@@ -181,6 +183,34 @@ class CoupledTests(unittest.TestCase):
                         coupled_currents(op, matrix)
                     with self.assertRaises(ScalarReductionError):
                         system.evaluate({**values, "twin_mass": 2})
+
+    def test_integrated_twin_drive(self):
+        with mp.workdps(60):
+            system, values = fixture(True)
+            op = system.evaluate(values, dps=60)
+            sy = system.symbols
+
+            def operator(t):
+                op.background[sy["a"]] = mp.mpf(2)
+                op.background[sy["b"]] = mp.mpf(1)
+                op.background[sy["X"]] = 1 + t
+                return op
+
+            def evaluate(t):
+                basis = mp.zeros(12, 2)
+                basis[1, 0] = 2 * t / (3 * (1 + t))
+                basis[6, 0] = t
+                return basis, None
+
+            steps = [SimpleNamespace(start=mp.mpf(i), width=mp.mpf(1), evaluate=evaluate) for i in range(2)]
+            track = SimpleNamespace(dps=60, stage_count=3, background=SimpleNamespace(operator=operator), steps=steps)
+            for i, row in enumerate(canonical_drift(track, mp.matrix([[1, 2]]))):
+                t = mp.mpf(i)
+                free = t + t**2 / 2
+                driven = t**3 / 3 + t**4 / 4
+                self.assertLess(abs(row["displacement"][0] - free - driven - t**2 / 2), mp.mpf("1e-50"))
+                self.assertLess(abs(row["displacement"][1] - 2 * free), mp.mpf("1e-50"))
+                self.assertLess(abs(row["common_clock_bias"][1] + 2 * free - t / 2), mp.mpf("1e-50"))
 
     def test_ordinary_inflow_sign_and_cumulative_time(self):
         with mp.workdps(60):

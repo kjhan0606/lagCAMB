@@ -98,6 +98,48 @@ def operator_inertia(op):
     return twin_inertia(op.blocks["Kd"], op.blocks["C"], op.blocks["Ay"], op.kinetic, k, mass * b**2 / (2 * lapse))
 
 
+def canonical_drift(track, p0):
+    """Reconstruct twin displacement without reading the twin velocity at interior nodes."""
+    with mp.workdps(track.dps):
+        nodes, weights, coeff, *_ = history.gauss_coefficients(track.stage_count)
+        kick = mp.zeros(1, p0.cols)
+        driven, shift, bias = kick.copy(), kick.copy(), kick.copy()
+        ordinary = twin = mp.mpf(0)
+
+        def snapshot():
+            return dict(ordinary_factor=ordinary, twin_factor=twin, free=list(twin * p0),
+                        driven=list(driven), chart_shift=list(shift), common_clock_bias=list(bias),
+                        displacement=list(twin * p0 + driven - shift))
+
+        out = [snapshot()]
+        for step in track.steps:
+            h = step.width
+            rates = mp.zeros(len(nodes), p0.cols)
+            geometry = []
+            for j, node in enumerate(nodes):
+                t = step.start + h * node
+                op = track.background.operator(t)
+                basis, _ = step.evaluate(t)
+                a, b, x, k = (op.background[op.system.symbols[name]] for name in ("a", "b", "X", "k"))
+                if not all(mp.isfinite(v) and v > 0 for v in (a, b, x, k)):
+                    raise ValueError("Invalid drift geometry")
+                shifts, _ = history.shift_and_rate(op, basis)
+                geometry.append((1 / a**2, x / b**2, shifts[1, :] - 3 * basis[6, :] / k))
+                rates[j, :] = k * x * basis[1, :]
+            partial = h * (coeff * rates)
+            for j, (weight, (ao, at, offset)) in enumerate(zip(weights, geometry, strict=True)):
+                dt = weight * h
+                delta = kick + partial[j, :]
+                ordinary += dt * ao
+                twin += dt * at
+                driven += dt * at * delta
+                shift += dt * offset
+                bias += dt * (ao - at) * (p0 + delta)
+            kick += h * (mp.matrix([weights]) * rates)
+            out.append(snapshot())
+        return out
+
+
 def case(system, sign):
     seed = equal_mass_seed(system, sign)
     bg = history.BackgroundHistory(system, seed, k=10, end_time="0.001")
@@ -135,6 +177,7 @@ def case(system, sign):
         require(mp.norm(ordinary - twin - number_gap - chart["proper_minus_count_difference"]),
                 "1e-40", "Relative volume correction")
         if index == 0:
+            paths = canonical_drift(fine, momentum)
             initial = [count, matrix[5, :], momentum, chart["ordinary_count"], chart["twin_count"]]
             transform, free = history.matched_current_basis(count - matrix[5, :], vo - vt)
         # Apply the initial map unchanged. Re-matching later would erase a relative response.
@@ -164,7 +207,12 @@ def case(system, sign):
             scale = max(mp.norm(change_row), mp.norm(flux), mp.mpf("1e-30"))
             if index:
                 require(mp.norm(error_row) / scale, "1e-10", name + " balance")
-        samples.append(dict(tau=t, ordinary_dz_dtau=list(vo), twin_dz_dtau=list(vt),
+        path = paths[index]
+        predicted = -k * mp.matrix([path["displacement"]])
+        discrepancy = predicted - transport[index][4, :]
+        require(mp.norm(discrepancy) / max(1, mp.norm(predicted)), "1e-10", "Canonical drift")
+        path["count_residual"] = list(discrepancy)
+        samples.append(dict(tau=t, canonical_drift=path, ordinary_dz_dtau=list(vo), twin_dz_dtau=list(vt),
                             twin_momentum=list(momentum), ordinary_count=list(count),
                             twin_count=list(matrix[5, :]), transport=balance,
                             ordinary_volume_chart={name: list(row) for name, row in chart.items()},

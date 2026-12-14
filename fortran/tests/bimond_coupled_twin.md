@@ -166,3 +166,19 @@ The calculation leaves the two metric scale factors, lapse and ordinary
 dust time intact. A spatial change alone cannot establish a Newtonian
 equation of motion, set a conversion to km/s or select physical initial
 conditions for the static lagRamses kernel.
+
+### Canonical drift check
+
+In ordinary dust time the free drift factors integrate 1/a² and X/b².
+Starting from the initial twin momentum, integrate k X phihat to each
+Gauss node, carrying completed kicks across step boundaries. Integrate
+the resulting momentum times X/b² and subtract the integrated shift
+T − 3 zeta'/k. Multiplication by −k gives the predicted change of
+twin count in the ordinary volume chart, including **−3 Δzeta**.
+Compare with the direct velocity integral at the three sampled endpoints.
+The two paths share the scalar solution and quadrature nodes.
+
+The common_clock_bias row gives the displacement change from substituting
+1/a² for X/b² at fixed kicks and shift. Ordinary comoving dust has zero
+canonical momentum. A synthetic free column with nonzero momentum tests
+the clock difference. No particle update or initial condition is exported.

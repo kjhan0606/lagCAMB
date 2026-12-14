@@ -62,6 +62,38 @@ class SignedRationalInteraction:
 
 
 @dataclass(frozen=True)
+class SphericalForces:
+    """Inward ordinary and twin accelerations in units of a0 for a regular spherical source."""
+
+    ordinary: mp.mpf
+    twin: mp.mpf
+
+
+def spherical_force_limits(ordinary_newtonian, twin_newtonian) -> tuple[SphericalForces, SphericalForces]:
+    """Return positive-EH rational and opposite-EH simple-nu local limits, in that order.
+
+    Assume nonnegative enclosed masses, common Minkowski background, no external
+    field, and regular central flux. The input accelerations are separate positive
+    Newtonian magnitudes in units of a0. These are local field checks only.
+    """
+    a = mp.mpf(ordinary_newtonian)
+    b = mp.mpf(twin_newtonian)
+    if not all(mp.isfinite(x) and x >= 0 for x in (a, b)):
+        raise ValueError("Require finite nonnegative Newtonian accelerations")
+    delta = a - b
+    x = abs(delta)
+    if not x:
+        equal = SphericalForces(a, b)
+        return equal, equal
+    # Positive EH: sum is Newtonian, y = |g - g_twin|/a0 obeys
+    # x = [1 - 2 M'(y**2)] y = y**2/(4+y). Rationalize (y-x)/2.
+    extra = mp.sign(delta) * 4 / (1 + mp.sqrt(1 + 16 / x))
+    # Opposite EH: difference is Newtonian, both sectors share the phantom force.
+    shared = mp.sign(delta) * 2 / (1 + mp.sqrt(1 + 4 / x))
+    return SphericalForces(a + extra, b - extra), SphericalForces(a + shared, b + shared)
+
+
+@dataclass(frozen=True)
 class TensorVectorPrincipal:
     """Principal matrices and the constrained relative-vector kinetic term."""
 

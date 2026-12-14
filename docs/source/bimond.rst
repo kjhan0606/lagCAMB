@@ -919,3 +919,44 @@ ordinary pressureless fluid. Its coordinate velocity depends on the
 choice of slicing and spatial gauge. The history has no twin matter
 current, and the two negative scalar kinetic directions remain present.
 These quantities cannot initialize the two-sector particle solver.
+
+Local spherical matching to lagRamses
+-------------------------------------
+
+The diagnostic ``camb.bimond_history.spherical_force_limits`` compares
+the two local field laws for a regular spherical source without an
+external field. Let :math:`a,b` denote the Newtonian inward accelerations
+from the ordinary and twin enclosed masses in units of :math:`a_0`.
+Write :math:`x=|a-b|` and :math:`s=\operatorname{sgn}(a-b)` locally.
+
+For the positive Einstein--Hilbert candidate, the weak-field action on
+a common Minkowski background gives a Newtonian sum and a nonlinear
+difference. See `Milgrom, equation 12 <https://arxiv.org/pdf/1006.3809>`_.
+Integrating the radial flux from the centre gives
+
+.. math::
+
+   g+\hat g=a+b,\qquad y=|g-\hat g|,\qquad
+   x=[1-2M'(y^2)]y=\frac{y^2}{4+y}.
+
+For :math:`x>0` the positive root gives
+
+.. math::
+
+   (g,\hat g)=(a+D,b-D),\qquad D=\frac{4s}{1+\sqrt{1+16/x}}.
+
+The current lagRamses branch instead has a Newtonian difference.
+Both sectors receive the same phantom acceleration,
+
+.. math::
+
+   (g,\hat g)=(a+P,b+P),\qquad P=\frac{2s}{1+\sqrt{1+4/x}}.
+
+Both corrections vanish continuously at equality. For :math:`(a,b)=(2,0)`
+the rational candidate gives :math:`(3,-1)`, whereas the simple QUMOND
+branch gives :math:`(1+\sqrt{3},\sqrt{3}-1)`. Even the sign of the
+twin test-particle acceleration differs. A positive rescaling of
+:math:`a_0` cannot repair the sign discrepancy. The calculation checks
+local equations only. A nonspherical source requires a field solve.
+The positive-coefficient perturbation histories cannot initialize
+the opposite-coefficient gravity solver as a matched cosmology.

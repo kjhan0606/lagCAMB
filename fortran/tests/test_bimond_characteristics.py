@@ -9,6 +9,36 @@ from verify_bimond_scalar_history import load_module
 history = load_module("test_bimond_history_module", Path(__file__).resolve().parents[2] / "camb/bimond_history.py")
 
 
+class SphericalTest(unittest.TestCase):
+    def test_fluxes_and_sector_signs(self):
+        with mp.workdps(90):
+            interaction = history.SignedRationalInteraction()
+            for a, b in (("2", "0"), ("0", "2"), ("3", "1"), ("1e-24", "0"), ("0", "1e24")):
+                a, b = mp.mpf(a), mp.mpf(b)
+                rational, simple = history.spherical_force_limits(a, b)
+                y = rational.ordinary - rational.twin
+                derivative = interaction.jet(y**2)[1]
+                self.assertTrue(mp.almosteq(rational.ordinary + rational.twin, a + b))
+                self.assertLess(abs(y * (1 - 2 * derivative) / (a - b) - 1), mp.mpf("1e-64"))
+                self.assertTrue(mp.almosteq(simple.ordinary - simple.twin, a - b))
+                expected = (a - b) * (mp.sqrt(1 + 4 / abs(a - b)) - 1) / 2
+                self.assertLess(abs((simple.twin - b) / expected - 1), mp.mpf("1e-62"))
+
+    def test_ordinary_source(self):
+        rational, simple = history.spherical_force_limits(2, 0)
+        self.assertEqual((rational.ordinary, rational.twin), (3, -1))
+        self.assertTrue(mp.almosteq(simple.ordinary, 1 + mp.sqrt(3)))
+        self.assertTrue(mp.almosteq(simple.twin, mp.sqrt(3) - 1))
+
+    def test_equal_sector_limit_and_domains(self):
+        for a in (0, 3):
+            for pair in history.spherical_force_limits(a, a):
+                self.assertEqual((pair.ordinary, pair.twin), (a, a))
+        for bad in (-1, "nan", "inf"):
+            with self.assertRaises(ValueError):
+                history.spherical_force_limits(1, bad)
+
+
 class CharacteristicTest(unittest.TestCase):
     def test_unequal_cones(self):
         with mp.workdps(60):

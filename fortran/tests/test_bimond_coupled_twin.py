@@ -9,7 +9,7 @@ import mpmath as mp
 import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
-from bimond_history import HistoryDomainError, matched_current_basis
+from bimond_history import HistoryDomainError, matched_current_basis, ordinary_volume_rows
 from bimond_history import ScalarHistory, coupled_currents, coupled_transport, reconstruction_residuals, shift_and_rate
 from bimond_scalar import ScalarReductionError, constrained_scalar_system, twin_dust_action
 from verify_bimond_coupled_twin import check_geodesic, operator_inertia, twin_inertia
@@ -46,6 +46,40 @@ def fixture(coupled):
 
 
 class CoupledTests(unittest.TestCase):
+    def test_common_chart_particle_fourier(self):
+        # Different proper volumes can conceal equal coordinate counts.
+        with mp.workdps(70):
+            basis = mp.zeros(12, 1)
+            basis[0], basis[2], basis[3], basis[5], basis[6] = 2, 1, -1, 7, 4
+            basis[8], basis[9] = 3, -1
+            vo, vt = mp.matrix([-3]), mp.matrix([2])
+            k = 5
+            chart = ordinary_volume_rows(basis, mp.matrix([1]), vo, vt, k)
+            self.assertEqual(chart["ordinary_count"], chart["twin_count"])
+            self.assertEqual(chart["proper_minus_count_difference"][0], -5)
+            self.assertEqual(chart["proper_minus_count_difference_rate"][0], -7)
+            # Push a uniform lattice through the particle displacement then the
+            # time-dependent spatial relabelling. Project onto cos and sin.
+            def project(e, velocity):
+                count, flow = 0, 0
+                for j in range(32):
+                    phase = 2 * mp.pi * j / 32
+                    x = phase - e * 7 * mp.sin(phase)
+                    dx = e * k * velocity * mp.sin(phase)
+                    y = x + e * 6 * mp.sin(x)
+                    dy = dx + e * (12 * mp.sin(x) + 6 * mp.cos(x) * dx)
+                    count += mp.cos(y)
+                    flow += mp.sin(y) * dy / k
+                return mp.matrix([count, flow]) / 16
+
+            e = mp.mpf("1e-20")
+            for name, velocity in (("ordinary", vo[0]), ("twin", vt[0])):
+                measured = (project(e, velocity) - project(-e, velocity)) / (2 * e)
+                self.assertLess(abs(measured[0] - chart[name + "_count"][0]), mp.mpf("1e-35"))
+                self.assertLess(abs(measured[1] - chart[name + "_dz_dtau"][0]), mp.mpf("1e-35"))
+            with self.assertRaises(ValueError):
+                ordinary_volume_rows(basis, mp.matrix([1]), vo, vt, 0)
+
     def test_joint_initial_match(self):
         with mp.workdps(70):
             e = mp.eye(12)
@@ -132,6 +166,11 @@ class CoupledTests(unittest.TestCase):
                     start, end = coupled_transport(history)
                     self.assertEqual(mp.norm(start), 0)
                     self.assertLess(mp.norm(end[1, :] - matrix[5, :] + mp.eye(12)[5, :]), mp.mpf("1e-50"))
+                    _, extended = coupled_transport(history, include_volume=True)
+                    self.assertEqual(extended[:3, :], end)
+                    for i in range(2):
+                        corrected = end[i, :] - 3 * (matrix[0, :] - e[0, :])
+                        self.assertLess(mp.norm(extended[3 + i, :] - corrected), mp.mpf("1e-50"))
                     p0 = coupled_currents(op, mp.eye(12))[2]
                     self.assertLess(mp.norm(end[2, :] - momentum + p0), mp.mpf("1e-50"))
                     for bad in (dict(alpha=-1), dict(twin_mass=0), dict(twin_mass=-1)):

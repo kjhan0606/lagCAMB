@@ -136,3 +136,33 @@ volume perturbations can differ. Matching counts and coordinate
 velocities specifies a diagnostic subspace on the dust slicing.
 The full kinetic audit still uses all six fields. Matching does not
 remove ghosts, select primordial modes or normalize a power spectrum.
+
+## Single spatial chart for both number currents
+
+Keep the ordinary dust slicing and introduce a common spatial coordinate
+z_new = z + J sin(kz)/k with J = 3 zeta. At linear order the coordinate
+volume changes by 1 + J cos(kz). The ordinary spatial determinant now has
+zero first-order perturbation in its square root. This condition fixes
+volume, not spatial curvature. The number contrasts and sine velocities
+become
+
+    N_o = delta_o,       N_t = D - J,
+    v_o = -S + J'/k,    v_t = -D'/k + J'/k.
+
+The two counts lose the same Jacobian. Their difference and the difference
+of the coordinate velocities are unchanged. The twin proper density
+contrast remains D - 2 zetahat - ellhat. For equal background coordinate
+masses the bias in replacing the count difference by the proper contrast
+difference is 2 zetahat + ellhat - J. With unequal masses the source
+requires separate mass weighting. The report stores the bias and its
+time derivative in ordinary_volume_chart. A matched perturbation can
+have nonzero bias even when the coordinate count difference vanishes.
+
+The verifier integrates both transformed velocity rows at the Gauss
+nodes and compares with endpoint count changes. The synthetic test
+pushes a uniform lattice through a displacement and a time-dependent
+coordinate transformation, then projects the number and velocity modes.
+The calculation leaves the two metric scale factors, lapse and ordinary
+dust time intact. A spatial change alone cannot establish a Newtonian
+equation of motion, set a conversion to km/s or select physical initial
+conditions for the static lagRamses kernel.

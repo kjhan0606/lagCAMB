@@ -104,7 +104,7 @@ def case(system, sign):
     if bg.branch != sign:
         raise ValueError("Wrong interaction branch")
     coarse, fine = [history.ScalarHistory(bg, steps=count, stages=6) for count in (2, 4)]
-    transport = history.coupled_transport(fine)
+    transport = history.coupled_transport(fine, include_volume=True)
     samples = []
     matched = []
     for index in (0, 2, 4):
@@ -128,14 +128,19 @@ def case(system, sign):
         ordinary /= op.background[system.symbols["dust_density"]]
         vo, vt, momentum = history.coupled_currents(op, matrix)
         count = ordinary + 3 * matrix[0, :]
+        k = op.background[system.symbols["k"]]
+        chart = history.ordinary_volume_rows(matrix, ordinary, vo, vt, k)
+        number_gap = chart["ordinary_count"] - chart["twin_count"]
+        require(mp.norm(number_gap - (count - matrix[5, :])), "1e-40", "Common count difference")
+        require(mp.norm(ordinary - twin - number_gap - chart["proper_minus_count_difference"]),
+                "1e-40", "Relative volume correction")
         if index == 0:
-            initial = [count, matrix[5, :], momentum]
+            initial = [count, matrix[5, :], momentum, chart["ordinary_count"], chart["twin_count"]]
             transform, free = history.matched_current_basis(count - matrix[5, :], vo - vt)
         # Apply the initial map unchanged. Re-matching later would erase a relative response.
         difference = (count - matrix[5, :]) * transform
         drift = (vo - vt) * transform
         _, shift_rate = history.shift_and_rate(op, matrix)
-        k = op.background[system.symbols["k"]]
         acceleration = op.acceleration(matrix[:6, :], matrix[6:, :])
         drift_rate = (-shift_rate[0, :] + acceleration[5, :] / k) * transform
         inflow = (transport[index][0, :] - transport[index][1, :]) * transform
@@ -145,10 +150,12 @@ def case(system, sign):
                             relative_count_rate=list(-k * drift), relative_velocity_rate=list(drift_rate),
                             relative_count_acceleration=list(-k * drift_rate),
                             relative_density_contrast=list((ordinary - twin) * transform),
+                            proper_minus_count_difference=list(chart["proper_minus_count_difference"] * transform),
                             integrated_relative_inflow=list(inflow), continuity_residual=list(residual_count)))
         balance = {}
         for i, (name, value) in enumerate(zip(
-            ("ordinary_count", "twin_count", "twin_momentum"), (count, matrix[5, :], momentum), strict=True
+            ("ordinary_count", "twin_count", "twin_momentum", "volume_ordinary_count", "volume_twin_count"),
+            (count, matrix[5, :], momentum, chart["ordinary_count"], chart["twin_count"]), strict=True
         )):
             change_row = value - initial[i]
             flux = transport[index][i, :]
@@ -160,6 +167,7 @@ def case(system, sign):
         samples.append(dict(tau=t, ordinary_dz_dtau=list(vo), twin_dz_dtau=list(vt),
                             twin_momentum=list(momentum), ordinary_count=list(count),
                             twin_count=list(matrix[5, :]), transport=balance,
+                            ordinary_volume_chart={name: list(row) for name, row in chart.items()},
                             inertia=inertia, kinetic=eig, negative_directions=sum(x < 0 for x in eig),
                             geodesic_residual=residual, refinement=change, reconstruction=raw,
                             ordinary_delta=list(ordinary), twin_delta=list(twin),

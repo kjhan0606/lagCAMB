@@ -615,11 +615,35 @@ def coupled_currents(operator, basis):
     return ordinary_velocity, twin_velocity, momentum
 
 
-def coupled_transport(history):
+def ordinary_volume_rows(basis, ordinary_delta, vo, vt, k):
+    """Common spatial chart at fixed ordinary dust time. No metric or physical velocity conversion."""
+    if basis.rows != 12 or not basis.cols or not mp.isfinite(k) or k <= 0:
+        raise ValueError("Invalid coupled basis or wavenumber")
+    for row in (ordinary_delta, vo, vt):
+        if (row.rows, row.cols) != (1, basis.cols) or not all(mp.isfinite(x) for x in row):
+            raise ValueError("Expected finite rows on the same basis")
+    if not all(mp.isfinite(x) for x in basis):
+        raise ValueError("Nonfinite coupled basis")
+    # z_new = z + J sin(k z)/k. Both number contrasts lose the SAME Jacobian.
+    jac = 3 * basis[0, :]
+    shift = 3 * basis[6, :] / k
+    twin_volume = 2 * basis[2, :] + basis[3, :] - jac
+    twin_volume_rate = 2 * basis[8, :] + basis[9, :] - k * shift
+    return dict(
+        ordinary_count=ordinary_delta,
+        twin_count=basis[5, :] - jac,
+        ordinary_dz_dtau=vo + shift,
+        twin_dz_dtau=vt + shift,
+        proper_minus_count_difference=twin_volume,
+        proper_minus_count_difference_rate=twin_volume_rate,
+    )
+
+
+def coupled_transport(history, *, include_volume=False):
     """Integrate two coordinate inflows and the twin lapse drive over every accepted step."""
     with mp.workdps(history.dps):
         nodes, weights, *_ = gauss_coefficients(history.stage_count)
-        integrated = mp.zeros(3, 12)
+        integrated = mp.zeros(5 if include_volume else 3, 12)
         endpoints = [integrated.copy()]
         for step in history.steps:
             for node, weight in zip(nodes, weights, strict=True):
@@ -628,7 +652,12 @@ def coupled_transport(history):
                 basis, _ = step.evaluate(time)
                 ordinary, twin, _ = coupled_currents(operator, basis)
                 k, lapse = (operator.background[operator.system.symbols[name]] for name in ("k", "X"))
-                for i, rate in enumerate((-k * ordinary, -k * twin, k * lapse * basis[1, :])):
+                rates = [-k * ordinary, -k * twin, k * lapse * basis[1, :]]
+                if include_volume:
+                    # Integrate transformed fluxes at the Gauss nodes, independently of endpoint densities.
+                    correction = 3 * basis[6, :] / k
+                    rates.extend([-k * (ordinary + correction), -k * (twin + correction)])
+                for i, rate in enumerate(rates):
                     integrated[i, :] = integrated[i, :] + weight * step.width * rate
             endpoints.append(integrated.copy())
         return endpoints

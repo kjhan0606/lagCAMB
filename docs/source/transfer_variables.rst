@@ -26,13 +26,27 @@ v_newtonian_cdm         11     :math:`-v_{N,c}\, k/{\cal H}` (where :math:`v_{N,
                                Newtonian-gauge CDM velocity)
 v_newtonian_baryon      12     :math:`-v_{N,b}\,k/{\cal H}` (Newtonian-gauge baryon velocity :math:`v_{N,b}`)
 v_baryon_cdm            13     :math:`v_b-v_c`, relative baryon-CDM velocity
+delta_dm_dr             14     Interacting DM density (also populated by the legacy FDM path)
+delta_dark_rad          15     Dark radiation density
+delta_fdm               16     Effective-fluid FDM synchronous density contrast
+v_newtonian_fdm         17     :math:`-k(v_{\rm fdm}+\sigma)/\mathcal H` for the FDM fluid
 =====================  ======  =====================================================================
 
 The number here corresponds to a corresponding numerical index, in Fortran these are the same as *model.name*,
 where *name* are the Transfer_xxx variable names:
 Transfer_kh=1,Transfer_cdm=2, Transfer_b=3, Transfer_g=4, Transfer_r=5, Transfer_nu=6, Transfer_tot=7,
 Transfer_nonu=8, Transfer_tot_de=9, Transfer_Weyl=10, Transfer_Newt_vel_cdm=11, Transfer_Newt_vel_baryon=12,
-Transfer_vel_baryon_cdm = 13.
+Transfer_vel_baryon_cdm = 13, Transfer_dm_dr = 14, Transfer_dark_rad = 15,
+Transfer_fdm = 16, Transfer_Newt_vel_fdm = 17.
+
+Rebuild the Fortran library with the Python wrapper. The two appended columns
+are zero outside the active FuzzyDM fluid. Neither column includes a mass
+fraction weight. The CDM velocity omits the fluid velocity in synchronous
+gauge. For a matter transfer table multiply both FDM entries by the square
+of the comoving wavenumber in inverse Mpc (use :math:`k=h(k/h)`) to recover
+the dimensionless evolution variables. The velocity column encodes a scaled
+divergence, not a peculiar speed in km/s. These outputs do not validate the
+early frozen-field approximation or the transition to oscillations.
 
 So for example, requesting var1='delta_b', var2='Weyl' or alternatively var1=model.Transfer_b, var2=model.Transfer_Weyl
 would get the power spectrum for the cross-correlation of the baryon density with the Weyl potential.

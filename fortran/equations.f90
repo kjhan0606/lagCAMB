@@ -2260,6 +2260,26 @@
     end subroutine initialv
 
 
+    subroutine OutputFDMTransfers(EV, dm, ay, k, sigma, adotoa)
+    use FuzzyDM, only: TFuzzyDM
+    type(EvolutionVars), intent(inout) :: EV
+    class(TDarkMatterModel), allocatable, intent(in) :: dm
+    real(dl), intent(in) :: ay(:), k, sigma, adotoa
+
+    ! The FDM fluid shares state indices with DM-DR, but has an independent velocity.
+    EV%OutputTransfer(Transfer_fdm) = 0
+    EV%OutputTransfer(Transfer_Newt_vel_fdm) = 0
+    if (.not. EV%is_standard_cdm .and. allocated(dm)) then
+        select type (fluid => dm)
+        class is (TFuzzyDM)
+            if (EV%dm_ix > 0 .and. EV%vc_ix > 0) then
+                EV%OutputTransfer(Transfer_fdm) = ay(EV%dm_ix)
+                EV%OutputTransfer(Transfer_Newt_vel_fdm) = -k*(ay(EV%vc_ix) + sigma)/adotoa
+            end if
+        end select
+    end if
+    end subroutine OutputFDMTransfers
+
     subroutine outtransf(EV, y,tau, Arr)
     !write out clxc, clxb, clxg, clxn
     use Transfer
@@ -3158,6 +3178,7 @@
             EV%OutputTransfer(Transfer_Newt_vel_cdm)=  -k*sigma/adotoa
             EV%OutputTransfer(Transfer_Newt_vel_baryon) = -k*(vb + sigma)/adotoa
             EV%OutputTransfer(Transfer_vel_baryon_cdm) = vb
+            call OutputFDMTransfers(EV, CP%DarkMatter, ay, k, sigma, adotoa)
             ! DM-DR transfer functions
             if (.not. EV%is_standard_cdm .and. EV%dm_ix > 0) then
                 EV%OutputTransfer(Transfer_dm_dr) = ay(EV%dm_ix)

@@ -56,7 +56,9 @@ Transfer_Newt_vel_baryon = 12
 Transfer_vel_baryon_cdm = 13
 Transfer_dm_dr = 14
 Transfer_dark_rad = 15
-Transfer_max = Transfer_dark_rad
+Transfer_fdm = 16
+Transfer_Newt_vel_fdm = 17
+Transfer_max = Transfer_Newt_vel_fdm
 
 # for 21cm case
 Transfer_monopole = 4
@@ -101,6 +103,8 @@ transfer_names = [
     "v_baryon_cdm",
     "delta_dm_dr",
     "delta_dark_rad",
+    "delta_fdm",
+    "v_newtonian_fdm",
 ]
 
 evolve_names = transfer_names + [

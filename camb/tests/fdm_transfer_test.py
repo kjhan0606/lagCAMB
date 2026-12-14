@@ -1,7 +1,9 @@
 """Integration test for linear FDM transfers. Run on a CPU compute node."""
 
 import json
+import os
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -9,6 +11,7 @@ import camb
 from camb.dark_matter import FuzzyDM
 
 from .fdm_continuity import REDSHIFTS, relative_closure
+from .fdm_export import export_pure
 
 
 class FDMTransferTest(unittest.TestCase):
@@ -58,6 +61,8 @@ class FDMTransferTest(unittest.TestCase):
                             other,
                         )
                         print(json.dumps(dict(fraction=fraction, absolute=absolute, checks=rows)), flush=True)
+                    if fraction == 1 and not absolute and "RAR_FDM_EXPORT" in os.environ:
+                        export_pure(result, table, Path(os.environ["RAR_FDM_EXPORT"]))
                     if reference is None:
                         reference = table.transfer_data.copy()
                     else:

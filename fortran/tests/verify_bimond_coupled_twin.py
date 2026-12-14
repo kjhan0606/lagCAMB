@@ -40,6 +40,64 @@ def check_geodesic(operator, basis):
     return mp.norm(pdot - drive) / max(1, mp.norm(pdot), mp.norm(drive))
 
 
+def negative_index(matrix, tolerance):
+    """Use a relative guard. A singular or unresolved block has no certified index."""
+    if mp.norm(matrix - matrix.T) > tolerance * mp.norm(matrix):
+        raise ValueError("Asymmetric kinetic block")
+    eigenvalues = list(mp.eigsy((matrix + matrix.T) / 2, eigvals_only=True))
+    scale = max(map(abs, eigenvalues))
+    if not all(map(mp.isfinite, eigenvalues)) or min(map(abs, eigenvalues)) <= tolerance * scale:
+        return None
+    return sum(x < 0 for x in eigenvalues)
+
+
+def twin_inertia(kd, coupling, shifts, kinetic, k, weight, tolerance="1e-35"):
+    """Remove only the explicit twin velocity square while keeping the background jet fixed."""
+    tol = mp.mpf(tolerance)
+    if not all(mp.isfinite(v) and v > 0 for v in (k, weight, tol)) or tol >= 1:
+        raise ValueError("Require positive finite wavenumber, weight and relative tolerance below one")
+    n = kd.rows - 1
+    if n < 1 or kd.cols != n + 1 or (coupling.rows, coupling.cols) != (n + 1, 2):
+        raise ValueError("Expected a final number field and two shifts")
+    if (shifts.rows, shifts.cols) != (2, 2) or (kinetic.rows, kinetic.cols) != (n + 1, n + 1):
+        raise ValueError("Unexpected shift or reduced dimensions")
+    row = mp.zeros(1, n + 1)
+    row[0, n] = weight / k**2
+    for actual, expected in (
+        (kd[n, :], row), (kd[:, n].T, row), (coupling[n, :], mp.matrix([[0, -weight / k]]))
+    ):
+        if mp.norm(actual - expected) > tol * mp.norm(expected):
+            raise ValueError("Twin number row violates the velocity square")
+    base = shifts.copy()
+    base[1, 1] -= weight
+    bordered = mp.zeros(n + 2)
+    bordered[:n, :n] = kd[:n, :n]
+    bordered[:n, n:] = coupling[:n, :]
+    bordered[n:, :n] = coupling[:n, :].T
+    bordered[n:, n:] = base
+    border_index, shift_index, measured = (negative_index(a, tol) for a in (bordered, shifts, kinetic))
+    if None in (border_index, shift_index, measured):
+        raise ValueError("Unresolved coupled inertia")
+    predicted = border_index - shift_index
+    if measured != predicted:
+        raise ValueError("Inconsistent reduced negative index")
+    # A singular stripped shift block prevents a five-field comparison only.
+    stripped = negative_index(base, tol)
+    extra = None if stripped is None else stripped - shift_index
+    if extra not in (None, 0, 1):
+        raise ValueError("Inconsistent positive rank-one update")
+    return dict(bordered_without_square=border_index, coupled_shifts=shift_index,
+                reduced_negative=measured, shifts_without_square=stripped,
+                fixed_jet_reference_negative=None if stripped is None else border_index - stripped,
+                additional_negative=extra)
+
+
+def operator_inertia(op):
+    values = op.background
+    mass, b, lapse, k = (values[op.system.symbols[name]] for name in ("twin_mass", "b", "X", "k"))
+    return twin_inertia(op.blocks["Kd"], op.blocks["C"], op.blocks["Ay"], op.kinetic, k, mass * b**2 / (2 * lapse))
+
+
 def case(system, sign):
     seed = equal_mass_seed(system, sign)
     bg = history.BackgroundHistory(system, seed, k=10, end_time="0.001")
@@ -60,9 +118,12 @@ def case(system, sign):
         raw, ordinary = history.reconstruction_residuals(fine, t, second)
         require(max(raw.values()), "1e-40", "Reconstruction")
         eig = list(mp.eigsy(op.kinetic, eigvals_only=True))
+        inertia = operator_inertia(op)
+        if inertia["reduced_negative"] != sum(x < 0 for x in eig):
+            raise ValueError("Inertia and kinetic spectrum disagree")
         twin = matrix[5, :] - 2 * matrix[2, :] - matrix[3, :]
         ordinary /= op.background[system.symbols["dust_density"]]
-        samples.append(dict(tau=t, kinetic=eig, negative_directions=sum(x < 0 for x in eig),
+        samples.append(dict(tau=t, inertia=inertia, kinetic=eig, negative_directions=sum(x < 0 for x in eig),
                             geodesic_residual=residual, refinement=change, reconstruction=raw,
                             ordinary_delta=list(ordinary), twin_delta=list(twin),
                             relative_count=list(ordinary + 3 * matrix[0, :] - matrix[5, :])))

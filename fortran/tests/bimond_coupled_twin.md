@@ -42,3 +42,44 @@ negative kinetic directions. A stability claim requires separate
 kinetic and gradient tests across the relevant range. Identity basis
 data do not select primordial modes or set a cosmological power spectrum.
 No lagRamses initial conditions are produced.
+
+## Negative kinetic directions at a fixed background
+
+At one instant hold the complete background and all derivatives fixed.
+Let x contain the five original field velocities and y the two shifts
+(S,T). For the kinetic test set field amplitudes to zero after the
+integration by parts used in the scalar reduction. Write H for the
+symmetric bordered matrix of x and y with the explicit twin velocity
+term omitted, and A for the shift block of H. The additional term is
+
+    w (T − D'/k)² / 2,     w = C b²/(2X) > 0.
+
+For k nonzero, replace D' by D' − kT as an independent variable in
+the bordered quadratic form. The change is invertible and leaves H
+plus one positive square. Thus the full bordered matrix and H have
+the same number of negative eigenvalues. The shift block at fixed
+original velocities is B = A + w e eᵀ with e = (0,1)ᵀ.
+
+Let n− count negative eigenvalues. Completing the square in the two
+shifts gives the coupled reduced count n−(H) − n−(B) for invertible B.
+For invertible A the five-field reference has count n−(H) − n−(A).
+The difference n−(A) − n−(B) is either zero or one. Positivity of the
+update prevents a new negative shift direction. Restriction to the
+line perpendicular to e leaves the shift form unchanged, so at most
+one negative shift direction can disappear. Consequently the explicit
+twin velocity term cannot remove a negative kinetic direction at
+fixed background. A singular A removes the five-field comparison
+while a singular B invalidates the coupled shift elimination.
+
+The Grammar verifier compares the bordered count with the spectrum
+of the directly reduced six-field matrix at every sampled time. The
+synthetic tests also restrict D' to k times the stationary reference
+shift T. On the resulting five-dimensional subspace the coupled
+kinetic form reproduces the reference form exactly.
+
+The reference retains the coupled background, including accelerations
+and the allocation of ordinary and twin mass. A separately evolved
+ordinary-only cosmology generally has different coefficients. No
+inequality between the two cosmological histories follows from the
+fixed-background count. Positive kinetic energy alone also leaves
+gradient stability untested.

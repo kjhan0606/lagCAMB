@@ -11,7 +11,7 @@ import sympy as sp
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
 from bimond_history import ScalarHistory, reconstruction_residuals, shift_and_rate
 from bimond_scalar import ScalarReductionError, constrained_scalar_system, twin_dust_action
-from verify_bimond_coupled_twin import check_geodesic
+from verify_bimond_coupled_twin import check_geodesic, operator_inertia, twin_inertia
 
 
 def fixture(coupled):
@@ -84,6 +84,7 @@ class CoupledTests(unittest.TestCase):
                     acc = op.acceleration(matrix[:n, :], matrix[n:, :])
                     self.assertLess(mp.norm(rate[1, :] - acc[5, :] / 3 - 3 * matrix[1, :]), mp.mpf("1e-50"))
                     self.assertLess(check_geodesic(op, matrix), mp.mpf("1e-50"))
+                    self.assertEqual(operator_inertia(op)["additional_negative"], 0)
                     self.assertGreater(abs(shift[1, 11]), 0)
                     self.assertGreater(abs(matrix[1, 5]), 0)
                     for bad in (dict(alpha=-1), dict(twin_mass=0), dict(twin_mass=-1)):
@@ -92,3 +93,51 @@ class CoupledTests(unittest.TestCase):
                 else:
                     with self.assertRaises(ScalarReductionError):
                         system.evaluate({**values, "twin_mass": 2})
+
+    def test_twin_inertia_shift_crossing(self):
+        with mp.workdps(65):
+            # The third field is D. The stripped two-field form has one negative
+            # direction. A positive update can remove one negative shift pivot.
+            k, weight = mp.mpf(3), mp.mpf(2)
+            kd = mp.diag([-2, 4, weight / k**2])
+            c = mp.matrix([[1, 0], [0, 1], [0, -weight / k]])
+            for pivot, expected in [(-3, 0), (-1, 1), (1, 0), (0, None)]:
+                shifts = mp.diag([2, pivot + weight])
+                reduced = kd - c * shifts**-1 * c.T
+                report = twin_inertia(kd, c, shifts, reduced, k, weight)
+                self.assertEqual(report["additional_negative"], expected)
+                if expected is None:
+                    self.assertIsNone(report["fixed_jet_reference_negative"])
+                else:
+                    self.assertEqual(report["fixed_jet_reference_negative"], 1)
+                    self.assertEqual(report["reduced_negative"], 1 + expected)
+            with self.assertRaisesRegex(ValueError, "velocity square"):
+                twin_inertia(kd, -c, shifts, reduced, k, weight)
+            with self.assertRaisesRegex(ValueError, "Unresolved"):
+                twin_inertia(kd, c, mp.diag([2, 0]), reduced, k, weight)
+            with self.assertRaisesRegex(ValueError, "Inconsistent"):
+                twin_inertia(kd, c, shifts, mp.eye(3), k, weight)
+
+    def test_off_diagonal_shifts(self):
+        with mp.workdps(65):
+            for k in (mp.mpf("0.01"), mp.mpf(10), mp.mpf("1e4")):
+                for weight in (mp.mpf("0.1"), mp.mpf(5), mp.mpf(20)):
+                    base = mp.matrix([[3, 2], [2, -1]])
+                    c0 = mp.matrix([[2, -1], [3, 1], [0, -2]])
+                    bare = mp.diag([-3, 2, 4])
+                    reference = bare - c0 * base**-1 * c0.T
+                    eig = list(mp.eigsy(reference, eigvals_only=True))
+                    shifts = base + mp.diag([0, weight])
+                    c = mp.zeros(4, 2)
+                    c[:3, :] = c0
+                    c[3, 1] = -weight / k
+                    kd = mp.diag([-3, 2, 4, weight / k**2])
+                    coupled = kd - c * shifts**-1 * c.T
+                    report = twin_inertia(kd, c, shifts, coupled, k, weight)
+                    self.assertEqual(report["fixed_jet_reference_negative"], sum(x < 0 for x in eig))
+                    self.assertEqual(report["additional_negative"], int(weight > mp.mpf(7) / 3))
+                    # Restrict D' to k times the unmodified stationary shift.
+                    graph = mp.zeros(4, 3)
+                    graph[:3, :] = mp.eye(3)
+                    graph[3, :] = -k * (base**-1 * c0.T)[1, :]
+                    self.assertLess(mp.norm(graph.T * coupled * graph - reference), mp.mpf("1e-55"))

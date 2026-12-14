@@ -104,3 +104,35 @@ of the twin geometry and shift.
 
 The coordinate velocities depend on gauge. They are neither velocities
 in km/s nor transfer functions for an initial-condition generator.
+
+## Initially matched coupled currents
+
+At the initial time form two rows on the complete twelve-column basis.
+The first row is ordinary count contrast minus D. The second is
+−S + D′/k, the difference of the two coordinate velocities. Both
+ordinary observables include the response to the gravitating twin
+perturbation. Solving the two conditions jointly accounts for the
+feedback missing from a passive test particle.
+
+The free coordinates form a unit basis in ten dimensions. The default
+dependent coordinates are D and D′. Each row is divided by its largest
+absolute entry. If the preferred absolute minor is at most 1e−30,
+the solver uses the largest absolute minor of the scaled rows.
+An unresolved rank or a failed residual check stops the diagnostic.
+The report records the free and dependent labels and the full 12 by 10
+map. Compare columns only after checking the labels and normalization.
+
+The initial map stays fixed at all checkpoints. For ordinary minus
+twin coordinate velocity v, the relative count obeys N′ = −k v and
+N″ = −k v′. Hence N and N′ start at zero while the leading quadratic
+coefficient is −k v′(0)/2. A nonzero row of v′(0) would show that at
+least one matched perturbation immediately separates. A vanishing row
+at one instant cannot establish preservation over a finite interval.
+The integrated relative inflow tests N independently of the initial
+cancellation in the count rows.
+
+Proper density contrasts can differ initially because the two spatial
+volume perturbations can differ. Matching counts and coordinate
+velocities specifies a diagnostic subspace on the dust slicing.
+The full kinetic audit still uses all six fields. Matching does not
+remove ghosts, select primordial modes or normalize a power spectrum.

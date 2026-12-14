@@ -106,6 +106,7 @@ def case(system, sign):
     coarse, fine = [history.ScalarHistory(bg, steps=count, stages=6) for count in (2, 4)]
     transport = history.coupled_transport(fine)
     samples = []
+    matched = []
     for index in (0, 2, 4):
         t = fine.endpoint_times[index]
         op = bg.operator(t)
@@ -129,6 +130,22 @@ def case(system, sign):
         count = ordinary + 3 * matrix[0, :]
         if index == 0:
             initial = [count, matrix[5, :], momentum]
+            transform, free = history.matched_current_basis(count - matrix[5, :], vo - vt)
+        # Apply the initial map unchanged. Re-matching later would erase a relative response.
+        difference = (count - matrix[5, :]) * transform
+        drift = (vo - vt) * transform
+        _, shift_rate = history.shift_and_rate(op, matrix)
+        k = op.background[system.symbols["k"]]
+        acceleration = op.acceleration(matrix[:6, :], matrix[6:, :])
+        drift_rate = (-shift_rate[0, :] + acceleration[5, :] / k) * transform
+        inflow = (transport[index][0, :] - transport[index][1, :]) * transform
+        residual_count = difference - inflow
+        require(mp.norm(residual_count) / max(1, mp.norm(inflow)), "1e-10", "Matched relative count")
+        matched.append(dict(tau=t, relative_count=list(difference), relative_dz_dtau=list(drift),
+                            relative_count_rate=list(-k * drift), relative_velocity_rate=list(drift_rate),
+                            relative_count_acceleration=list(-k * drift_rate),
+                            relative_density_contrast=list((ordinary - twin) * transform),
+                            integrated_relative_inflow=list(inflow), continuity_residual=list(residual_count)))
         balance = {}
         for i, (name, value) in enumerate(zip(
             ("ordinary_count", "twin_count", "twin_momentum"), (count, matrix[5, :], momentum), strict=True
@@ -147,7 +164,12 @@ def case(system, sign):
                             geodesic_residual=residual, refinement=change, reconstruction=raw,
                             ordinary_delta=list(ordinary), twin_delta=list(twin),
                             relative_count=list(count - matrix[5, :])))
-    return dict(branch=sign, initial={key: str(value) for key, value in seed.items()}, samples=samples,
+    names = list(map(str, system.dynamic_fields))
+    labels = names + [name + "_dot" for name in names]
+    match = dict(free_columns=[labels[i] for i in free], solved_columns=[labels[i] for i in range(12) if i not in free],
+                 initial_map=[list(transform[i, :]) for i in range(12)], samples=matched)
+    return dict(branch=sign, matched_currents=match, initial={key: str(value) for key, value in seed.items()},
+                samples=samples,
                 maximum_constraint=bg.maximum_constraint, maximum_tadpole=bg.maximum_tadpole,
                 maximum_dense_defect=fine.maximum_dense_defect_relative)
 

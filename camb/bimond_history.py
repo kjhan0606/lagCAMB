@@ -632,3 +632,43 @@ def coupled_transport(history):
                     integrated[i, :] = integrated[i, :] + weight * step.width * rate
             endpoints.append(integrated.copy())
         return endpoints
+
+
+def matched_current_basis(count_difference, velocity_difference, *, tolerance="1e-30"):
+    """Match two coordinate currents on a coupled identity basis, retaining ten free columns.
+
+    Prefer solving for D_twin and its rate. If the two columns cannot span the
+    constraints reliably, select the largest minor after normalizing each row.
+    """
+    tol = mp.mpf(tolerance)
+    if not 0 < tol < 1:
+        raise ValueError("Invalid relative pivot tolerance")
+    rows = mp.zeros(2, 12)
+    for i, row in enumerate((count_difference, velocity_difference)):
+        if (row.rows, row.cols) != (1, 12) or not all(mp.isfinite(x) for x in row):
+            raise ValueError("Expected a finite twelve-column row")
+        size = max(map(abs, row))
+        if not size:
+            raise HistoryDomainError("Vanishing current constraint")
+        rows[i, :] = row / size
+
+    def minor(pair):
+        i, j = pair
+        return abs(rows[0, i] * rows[1, j] - rows[1, i] * rows[0, j])
+
+    pivots = (5, 11)
+    if minor(pivots) <= tol:
+        pivots = max(((i, j) for i in range(12) for j in range(i + 1, 12)), key=minor)
+        if minor(pivots) <= tol:
+            raise HistoryDomainError("Current constraints have unresolved rank")
+    free = [i for i in range(12) if i not in pivots]
+    transform = mp.zeros(12, 10)
+    for j, i in enumerate(free):
+        transform[i, j] = 1
+    block = mp.matrix([[rows[i, j] for j in pivots] for i in range(2)])
+    solved = solve_multiple(block, -rows * transform)
+    for i, j in enumerate(pivots):
+        transform[j, :] = solved[i, :]
+    if mp.norm(rows * transform) > tol:
+        raise HistoryDomainError("Inaccurate initial current match")
+    return transform, free

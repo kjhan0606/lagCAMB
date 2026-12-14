@@ -9,6 +9,7 @@ import mpmath as mp
 import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
+from bimond_history import HistoryDomainError, matched_current_basis
 from bimond_history import ScalarHistory, coupled_currents, coupled_transport, reconstruction_residuals, shift_and_rate
 from bimond_scalar import ScalarReductionError, constrained_scalar_system, twin_dust_action
 from verify_bimond_coupled_twin import check_geodesic, operator_inertia, twin_inertia
@@ -45,6 +46,38 @@ def fixture(coupled):
 
 
 class CoupledTests(unittest.TestCase):
+    def test_joint_initial_match(self):
+        with mp.workdps(70):
+            e = mp.eye(12)
+            # Both reconstructed ordinary currents depend on both twin variables.
+            count = e[0, :] + 2 * e[5, :] + e[11, :]
+            velocity = e[1, :] + e[5, :] + 3 * e[11, :]
+            transform, free = matched_current_basis(count, velocity)
+            self.assertEqual(free, [0, 1, 2, 3, 4, 6, 7, 8, 9, 10])
+            for row in (count, velocity):
+                self.assertLess(mp.norm(row * transform), mp.mpf("1e-65"))
+            self.assertLess(abs(transform[5, 0] + mp.mpf(3) / 5), mp.mpf("1e-65"))
+            self.assertLess(abs(transform[11, 0] - mp.mpf(1) / 5), mp.mpf("1e-65"))
+            scaled, _ = matched_current_basis(count * mp.mpf("1e-45"), velocity * mp.mpf("1e35"))
+            self.assertLess(mp.norm(scaled - transform), mp.mpf("1e-65"))
+            # Later rows need not annihilate the initial map.
+            self.assertEqual(mp.norm((velocity + e[2, :]) * transform - velocity * transform), 1)
+
+    def test_alternative_match_and_rank_loss(self):
+        with mp.workdps(60):
+            e = mp.eye(12)
+            first = e[0, :] + e[5, :]
+            second = e[1, :] + e[5, :] + mp.mpf("1e-40") * e[11, :]
+            transform, free = matched_current_basis(first, second)
+            self.assertIn(11, free)
+            self.assertEqual(mp.matrix([list(transform[j, :]) for j in free]), mp.eye(10))
+            self.assertLess(mp.norm(first * transform) + mp.norm(second * transform), mp.mpf("1e-50"))
+            for other in (first, 0 * second, first + mp.mpf("1e-40") * second):
+                with self.assertRaises(HistoryDomainError):
+                    matched_current_basis(first, other)
+            with self.assertRaises(ValueError):
+                matched_current_basis(first, second[:, :10])
+
     def test_particle_expansion(self):
         # Sample the characteristic at four phases. Exact for harmonics through order two.
         e, m, b, x, k, phi, shift, number, rate = sp.symbols("e m b X k phi T D R", positive=True)
@@ -89,6 +122,11 @@ class CoupledTests(unittest.TestCase):
                     self.assertGreater(abs(matrix[1, 5]), 0)
                     vo, vt, momentum = coupled_currents(op, matrix)
                     self.assertEqual(mp.norm(vo + shift[0, :]), 0)
+                    e = mp.eye(12)
+                    vo0, vt0, _ = coupled_currents(op, e)
+                    transform, _ = matched_current_basis(density + 3 * e[0, :] - e[5, :], vo0 - vt0)
+                    self.assertEqual(mp.norm((vo0 - vt0) * transform), 0)
+                    self.assertGreater(mp.norm((vo - vt) * transform), 0)
                     self.assertLess(mp.norm(3 * vt + matrix[11, :]), mp.mpf("1e-50"))
                     self.assertEqual(mp.norm(momentum - (vt + shift[1, :])), 0)
                     start, end = coupled_transport(history)

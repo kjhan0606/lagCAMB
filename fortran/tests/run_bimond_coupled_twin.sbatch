@@ -23,7 +23,7 @@ mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
 printf '%s\n' "$revision" > revision.txt
-files=(fortran/tests/bimond_{fixed_radiation,mesh_modes}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
+files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 printf '%s\n' "$ramses_rev" > ramses_revision.txt
 mesh=(tests/bimond/{current_units,mesh_replay}.py)
@@ -34,7 +34,8 @@ srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fort
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_fixed_radiation.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/mesh_replay.py coupled.json > mesh_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_mesh_modes.py
+srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_force_memory.py
 sha256sum -c --status source.sha256
-sha256sum revision.txt ramses_revision.txt source.sha256 coupled.json fixed_radiation.json mesh_replay.json mesh_modes.json > artifacts.sha256
+sha256sum revision.txt ramses_revision.txt source.sha256 coupled.json fixed_radiation.json mesh_replay.json mesh_modes.json force_memory.json > artifacts.sha256
 sha256sum -c --status artifacts.sha256
 printf 'Coupled basis diagnostics only. No physical transfers.\n' > COMPLETE

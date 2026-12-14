@@ -267,3 +267,36 @@ in the original basis can dominate a small projected signal. The comparison
 provides no statistical significance or guarantee of convergence. The
 COMPLETE file records execution only. Neither the linear replay nor a
 nonzero relative acceleration selects a stable primordial mode.
+
+## Information needed to predict sampled accelerations
+
+The coupled runner writes force_memory.json for each interaction branch.
+Let A map the 12 initial coefficients to supplied data and B map the
+same coefficients to sampled ordinary and twin coordinate accelerations.
+The number of additional independent linear measurements required to
+recover B exactly on the full diagnostic basis is
+
+    rank([A stacked above B]) - rank(A) = rank(B restricted to ker A).
+
+Any proposed extra measurements must separate the responses on the
+kernel. A basis for the residual rows of B supplies enough measurements.
+The count concerns the sampled outputs only. It does not identify a
+minimal set of dynamical fields or establish a stable physical solution.
+
+Compare four input choices in order. Start from the two counts and two
+coordinate drifts. Add the initial radiation perturbation and rate plus
+the proper versus coordinate count difference and rate. Then supply
+both initial accelerations. Finally supply both middle accelerations
+as well. Only epochs with unsupplied accelerations enter B. Positive
+rank in fixed_initial_forces means equal initial data including forces
+can lead to different sampled future accelerations in the linear basis.
+
+Normalize nonzero rows separately. Check the stacked rank increment
+against the rank after projection. Singular values between 1e-30 and
+1e-18 trigger an unresolved result. A resolved positive increment
+retains one unit initial direction and its unnormalized force response.
+The basis and row scaling determine the direction. The calculation
+uses coordinate forces, so gauge and stability checks remain necessary
+before interpreting a direction physically. Synthetic tests cover a
+constant force, a delayed two-direction response, and ambiguous rank.
+No simulation initial conditions or physical spectra are exported.

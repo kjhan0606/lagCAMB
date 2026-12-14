@@ -40,6 +40,21 @@ class Bridge(unittest.TestCase):
             path = Path(tmp) / "coupled.json"
             path.write_text(json.dumps(data, allow_nan=False))
             raw = subprocess.check_output([sys.executable, "-B", mesh, path], cwd=tmp)
+            source = mesh.parents[2] / "patch" / "lagRamses" / "bimond_chart.f90"
+            lib = Path(tmp) / "chart.so"
+            subprocess.run(["gfortran", "-std=f2008", "-O2", "-fcheck=all", "-fPIC", "-shared", source, "-o", lib],
+                           cwd=tmp, check=True)
+            output = subprocess.check_output([sys.executable, "-B", mesh.with_name("compiled_chart.py"), path, lib],
+                                             cwd=tmp)
+        compiled = json.loads(output)
+        for case in compiled["cases"]:
+            self.assertEqual(case["status"], "compared")
+            for step in case["steps"]:
+                self.assertLess(step.pop("fortran_max_scaled_difference"), 1.e-12)
+                self.assertEqual(len(step.pop("fortran_vs_numpy_scaled_rows")), 14)
+                for got, want in zip(step.pop("fortran_endpoint_scaled_errors"), step["scaled_row_errors"], strict=True):
+                    self.assertAlmostEqual(got, want, delta=1.e-12)
+        self.assertEqual(compiled, json.loads(raw))
         for case in json.loads(raw)["cases"]:
             for i, step in enumerate(case["steps"], 1):
                 self.assertLess(step["max_abs_error_difference"], 1.e-14)

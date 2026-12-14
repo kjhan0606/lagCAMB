@@ -238,3 +238,32 @@ three tests does not establish an observable extra mode. The calculation
 includes kinetic directions with no primordial or stability selection.
 The initial projection uses the 45-digit archive. Its rank and residual
 guards are deliberately looser than the in-memory 100-digit diagnostic.
+
+### Particle replay on each fixed initial direction
+
+The coupled runner extracts the lagRamses diagnostic from revision
+e6fd79f15df66afcd806bbf8530208c13a2aaa5a. The two repositories share
+one isolated working directory. The source manifest covers both.
+No particle dump or initial-condition file is produced.
+
+The output mesh_replay.json records signed errors for all twelve basis
+columns in a periodic box of length B = 2 pi / k in chart coordinates.
+The mesh clock obeys d tau / d t_code = a squared. The replay advances
+the two displacements with prescribed acceleration samples in one or
+two steps. The second step retains the first predicted velocity.
+
+The output mesh_modes.json projects ordinary minus twin errors on the
+same unit direction selected at the initial epoch for each constraint
+set. A missing direction retains the original projection status.
+The reference count is the change in the relative coordinate count.
+The reference drift is the final relative chart velocity times a squared
+divided by B. The reference offset is the integrated relative count
+inflow divided by minus k B. Each entry compares the absolute error
+with the absolute reference. Equal magnitudes fail the strict comparison.
+A vanishing signal cannot pass even with zero error.
+
+The projection uses high precision on binary64 replay errors. Cancellation
+in the original basis can dominate a small projected signal. The comparison
+provides no statistical significance or guarantee of convergence. The
+COMPLETE file records execution only. Neither the linear replay nor a
+nonzero relative acceleration selects a stable primordial mode.

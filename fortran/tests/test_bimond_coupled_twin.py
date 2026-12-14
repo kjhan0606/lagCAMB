@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
 from bimond_history import HistoryDomainError, matched_current_basis, ordinary_volume_rows
 from bimond_history import ScalarHistory, coupled_currents, coupled_transport, reconstruction_residuals, shift_and_rate
 from bimond_scalar import ScalarReductionError, constrained_scalar_system, twin_dust_action
-from verify_bimond_coupled_twin import canonical_drift, check_geodesic, operator_inertia, twin_inertia
+from verify_bimond_coupled_twin import (
+    canonical_drift, check_geodesic, closure_probe, mesh_terms, operator_inertia, twin_inertia,
+)
 
 
 def fixture(coupled):
@@ -46,6 +48,42 @@ def fixture(coupled):
 
 
 class CoupledTests(unittest.TestCase):
+    def test_mesh_clock(self):
+        from unittest.mock import patch
+
+        with mp.workdps(70):
+            bg = dict(a=2, b=2, X=mp.mpf(3), U=1, V=2, W=5, k=3)
+            basis, acc = mp.zeros(12, 1), mp.zeros(6, 1)
+            basis[1], basis[6], acc[0] = 2, 4, 7
+            shift, rate = mp.matrix([1, 3]), mp.matrix([2, 1])
+            # p=4, p'=18, (X/b^2)'=3/4, v_t=0 and v_t'=15.5 before chart change.
+            acc[5] = mp.mpf("-46.5")
+            op = SimpleNamespace(background=bg, system=SimpleNamespace(symbols={s: s for s in bg}),
+                                 acceleration=lambda q, dq: acc)
+            chart = dict(ordinary_dz_dtau=mp.matrix([3]), twin_dz_dtau=mp.matrix([4]))
+            with patch("verify_bimond_coupled_twin.history.shift_and_rate", return_value=(shift, rate)):
+                terms = mesh_terms(op, basis, chart, mp.matrix([4]))
+                self.assertEqual(terms["ordinary"][0], 11)
+                self.assertEqual(terms["twin_clock"][0], 9)
+                self.assertEqual(terms["twin"][0], mp.mpf("30.5"))
+                with self.assertRaisesRegex(AssertionError, "Supercomoving acceleration"):
+                    mesh_terms(op, basis, chart, mp.matrix([3]))
+
+    def test_closure(self):
+        with mp.workdps(70):
+            e = mp.eye(12)
+            keys = ("ordinary_count", "twin_count", "ordinary_dz_dtau", "twin_dz_dtau")
+            chart = dict(zip(keys, (e[0, :], e[1, :], e[2, :], 5 * e[2, :]), strict=True))
+            force = e[0, :] - 3 * e[2, :]
+            self.assertEqual(closure_probe(chart, force)["status"], "consistent_with_span")
+            probe = closure_probe(chart, force + 2 * e[7, :])
+            self.assertEqual(probe["rank"], 3)
+            self.assertEqual(probe["status"], "independent_response")
+            self.assertAlmostEqual(float(probe["acceleration"]), 2.)
+            self.assertEqual(probe["witness"][7], 1)
+            chart[keys[-1]] += mp.mpf("1e-34") * e[7, :]
+            self.assertEqual(closure_probe(chart, force)["status"], "unresolved_rank")
+
     def test_common_chart_particle_fourier(self):
         # Different proper volumes can conceal equal coordinate counts.
         with mp.workdps(70):
@@ -155,6 +193,10 @@ class CoupledTests(unittest.TestCase):
                     self.assertGreater(abs(shift[1, 11]), 0)
                     self.assertGreater(abs(matrix[1, 5]), 0)
                     vo, vt, momentum = coupled_currents(op, matrix)
+                    chart = ordinary_volume_rows(matrix, density, vo, vt, 3)
+                    terms = mesh_terms(op, matrix, chart, momentum)
+                    self.assertEqual(mp.norm(terms["twin_clock"]), 0)
+                    self.assertLess(mp.norm(terms["twin_lapse"] - 3 * matrix[1, :]), mp.mpf("1e-50"))
                     self.assertEqual(mp.norm(vo + shift[0, :]), 0)
                     e = mp.eye(12)
                     vo0, vt0, _ = coupled_currents(op, e)

@@ -182,3 +182,30 @@ The common_clock_bias row gives the displacement change from substituting
 1/a² for X/b² at fixed kicks and shift. Ordinary comoving dust has zero
 canonical momentum. A synthetic free column with nonzero momentum tests
 the clock difference. No particle update or initial condition is exported.
+
+### Does the particle state determine acceleration?
+
+For the ordinary volume chart, let U, V and W denote the logarithmic
+rates of a, b and X in ordinary dust time tau. The diagnostic returns
+Z = z'' + 2 U z' for each sine mode. In the RAMSES time coordinate
+the unit-box acceleration is (Href T)^2 Z/B, with T proportional to a²
+and constant comoving box B. For the transformed shifts S and T_hat
+subtract 3 zeta'/k from each original shift. Then
+
+    Z_o = −S' − 2 U S
+    Z_t = (X/b²) [ k X phihat + (2 U + W − 2 V) p_t ] − T_hat' − 2 U T_hat.
+
+Check the sum against the direct derivative of each coordinate velocity.
+The lapse force alone misses the drift factor derivative and the chart
+terms. The output describes a coordinate acceleration.
+
+At each sampled time stack the two count and two velocity rows on the
+original twelve columns. Normalize each nonzero row. Project the ordinary,
+twin and relative acceleration rows onto the complement of the row space.
+A resolved nonzero residual supplies a unit vector in initial basis
+coordinates with vanishing particle currents and nonzero acceleration.
+Report the witness, normalized current leakage and response. The test
+applies to the full diagnostic basis, including any negative kinetic
+directions. It does not restrict to primordial modes. Residual size depends
+on the basis normalization. A null result at one time cannot prove closure
+over an interval. Ambiguous ranks or response amplitudes remain unresolved.

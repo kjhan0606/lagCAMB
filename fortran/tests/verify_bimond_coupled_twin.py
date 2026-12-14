@@ -40,6 +40,61 @@ def check_geodesic(operator, basis):
     return mp.norm(pdot - drive) / max(1, mp.norm(pdot), mp.norm(drive))
 
 
+def mesh_terms(op, basis, chart, momentum):
+    """Return z'' + 2 U z' in the common volume chart, before conversion to mesh units."""
+    a, b, lapse, u, v, w, k = (op.background[op.system.symbols[s]] for s in ("a", "b", "X", "U", "V", "W", "k"))
+    if not all(mp.isfinite(q) and q > 0 for q in (a, b, lapse, k)):
+        raise ValueError("Invalid mesh geometry")
+    shift, rate = history.shift_and_rate(op, basis)
+    acc = op.acceleration(basis[:6, :], basis[6:, :])
+    jac = 3 * basis[6, :] / k
+    jac_rate = 3 * acc[0, :] / k
+    correction = [jac_rate - rate[i, :] + 2 * u * (jac - shift[i, :]) for i in (0, 1)]
+    factor = lapse / b**2
+    drive = factor * k * lapse * basis[1, :]
+    clock = (2 * u + w - 2 * v) * factor * momentum
+    ordinary = jac_rate - rate[0, :] + 2 * u * chart["ordinary_dz_dtau"]
+    twin = jac_rate - acc[5, :] / k + 2 * u * chart["twin_dz_dtau"]
+    residual = max(mp.norm(ordinary - correction[0]), mp.norm(twin - correction[1] - drive - clock))
+    require(residual / max(1, mp.norm(ordinary), mp.norm(twin), mp.norm(drive), mp.norm(clock)),
+            "1e-38", "Supercomoving acceleration")
+    return dict(ordinary=ordinary, twin=twin, twin_lapse=drive, twin_clock=clock,
+                ordinary_shift=correction[0], twin_shift=correction[1])
+
+
+def closure_probe(chart, response):
+    """Can the two count rows and two velocity rows determine this linear response?"""
+    keys = ("ordinary_count", "twin_count", "ordinary_dz_dtau", "twin_dz_dtau")
+    rows = mp.zeros(4, 12)
+    for i, name in enumerate(keys):
+        row = chart[name]
+        if (row.rows, row.cols) != (1, 12) or not all(mp.isfinite(x) for x in row):
+            raise ValueError("Invalid current row")
+        if mp.norm(row):
+            rows[i, :] = row / mp.norm(row)
+    if (response.rows, response.cols) != (1, 12) or not all(mp.isfinite(x) for x in response):
+        raise ValueError("Invalid force row")
+    _, singular, right = mp.svd_r(rows)
+    if any(mp.mpf("1e-45") < s < mp.mpf("1e-25") for s in singular):
+        return dict(status="unresolved_rank", singular=list(singular))
+    rank = sum(s >= mp.mpf("1e-25") for s in singular)
+    hidden = response.copy()
+    if rank:
+        space = right[:rank, :]
+        hidden -= response * space.T * space
+    fraction = mp.norm(hidden) / mp.norm(response) if mp.norm(response) else mp.mpf(0)
+    result = dict(rank=rank, singular=list(singular), relative_residual=fraction)
+    if fraction <= mp.mpf("1e-35"):
+        return dict(result, status="consistent_with_span")
+    if fraction < mp.mpf("1e-15"):
+        return dict(result, status="unresolved_response")
+    witness = hidden.T / mp.norm(hidden)
+    error = mp.norm(rows * witness)
+    require(error, "1e-30", "Hidden-mode current leakage")
+    return dict(result, status="independent_response", witness=list(witness),
+                normalized_current_leakage=error, acceleration=(response * witness)[0])
+
+
 def negative_index(matrix, tolerance):
     """Use a relative guard. A singular or unresolved block has no certified index."""
     if mp.norm(matrix - matrix.T) > tolerance * mp.norm(matrix):
@@ -172,6 +227,10 @@ def case(system, sign):
         count = ordinary + 3 * matrix[0, :]
         k = op.background[system.symbols["k"]]
         chart = history.ordinary_volume_rows(matrix, ordinary, vo, vt, k)
+        terms = mesh_terms(op, matrix, chart, momentum)
+        probes = {s: closure_probe(chart, row) for s, row in (
+            ("ordinary", terms["ordinary"]), ("twin", terms["twin"]), ("relative", terms["ordinary"] - terms["twin"])
+        )}
         number_gap = chart["ordinary_count"] - chart["twin_count"]
         require(mp.norm(number_gap - (count - matrix[5, :])), "1e-40", "Common count difference")
         require(mp.norm(ordinary - twin - number_gap - chart["proper_minus_count_difference"]),
@@ -216,6 +275,8 @@ def case(system, sign):
                             twin_momentum=list(momentum), ordinary_count=list(count),
                             twin_count=list(matrix[5, :]), transport=balance,
                             ordinary_volume_chart={name: list(row) for name, row in chart.items()},
+                            mesh_acceleration={key: list(row) for key, row in terms.items()},
+                            current_closure=probes,
                             inertia=inertia, kinetic=eig, negative_directions=sum(x < 0 for x in eig),
                             geodesic_residual=residual, refinement=change, reconstruction=raw,
                             ordinary_delta=list(ordinary), twin_delta=list(twin),

@@ -46,6 +46,17 @@ class Bridge(unittest.TestCase):
                            cwd=tmp, check=True)
             output = subprocess.check_output([sys.executable, "-B", mesh.with_name("compiled_chart.py"), path, lib],
                                              cwd=tmp)
+            lattice = subprocess.check_output(
+                [sys.executable, "-B", mesh.with_name("lattice_chart.py"), path, lib], cwd=tmp
+            )
+        embeddings = json.loads(lattice)["embeddings"]
+        self.assertEqual(len(embeddings), 4)
+        for row in embeddings:
+            self.assertEqual([branch["branch"] for branch in row["branches"]], [1, -1])
+            for branch in row["branches"]:
+                self.assertEqual(branch["status"], "compared")
+                self.assertEqual(len(branch["max_scaled_errors"]), 2)
+                self.assertLess(max(branch["max_scaled_errors"]), 1.e-12)
         compiled = json.loads(output)
         for case in compiled["cases"]:
             self.assertEqual(case["status"], "compared")

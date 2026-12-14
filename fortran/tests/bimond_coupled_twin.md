@@ -402,7 +402,7 @@ The Grammar calculation remains necessary for the coupled backgrounds.
 No branch receives a stability or physical initial-condition designation.
 
 The coupled Grammar runner also archives the unit-box replay from
-LagRamses a6d4c7dd73d42aee3b4b3dacc5e43ed27dc980ea. Inspect chart_replay.json
+LagRamses b0312bbdb077c10b52177b21ae59166e764a57ea. Inspect chart_replay.json
 separately from mesh_replay.json. The chart replay advances the augmented
 state through supplied linear maps. The earlier leapfrog replay instead
 uses endpoint accelerations. Only the former compares double precision
@@ -412,3 +412,21 @@ chart cannot support an inference about force accuracy.
 Set BIMOND_LAGRAMSES to the pinned source tree when running
 test_bimond_chart_bridge. The manufactured cases inject opposite
 drift errors across the two branches and exercise both endpoint clocks.
+
+### Longitudinal modes in a periodic box
+
+The compiled lattice entry point accepts an integer wave vector n,
+mesh size, comoving box length L and physical mode label k in the
+producer's dimensionless coordinates. Require k L = 2 pi |n| and
+each component strictly below the mesh Nyquist frequency in magnitude.
+The displacement amplitude is minus the number contrast divided by
+2 pi |n|. Convert coordinate rates and accelerations with a²/L
+and a⁴/L. Retain all eight auxiliary coordinates for each basis column.
+
+The runner writes lattice_chart.json for four embeddings of the same
+k = 10 transfer in different boxes. The comparison tests the norm and
+box factors in the scalar update, including nonaxial mode labels.
+Unresolved branches carry no error estimate. No vector orientation
+or force deposition is tested. Different physical wavenumbers in
+one box still require distinct producer histories. No physical initial
+spectrum or nonlinear evolution is implied.

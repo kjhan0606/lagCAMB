@@ -271,7 +271,8 @@ def case(system, sign):
         discrepancy = predicted - transport[index][4, :]
         require(mp.norm(discrepancy) / max(1, mp.norm(predicted)), "1e-10", "Canonical drift")
         path["count_residual"] = list(discrepancy)
-        samples.append(dict(tau=t, canonical_drift=path, ordinary_dz_dtau=list(vo), twin_dz_dtau=list(vt),
+        samples.append(dict(tau=t, scale_factor=op.background[op.system.symbols["a"]], canonical_drift=path,
+                            ordinary_dz_dtau=list(vo), twin_dz_dtau=list(vt),
                             twin_momentum=list(momentum), ordinary_count=list(count),
                             twin_count=list(matrix[5, :]), transport=balance,
                             ordinary_volume_chart={name: list(row) for name, row in chart.items()},

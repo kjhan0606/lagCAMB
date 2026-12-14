@@ -945,7 +945,7 @@ For :math:`x>0` the positive root gives
 
    (g,\hat g)=(a+D,b-D),\qquad D=\frac{4s}{1+\sqrt{1+16/x}}.
 
-The current lagRamses branch instead has a Newtonian difference.
+The original opposite-sign lagRamses branch has a Newtonian difference.
 Both sectors receive the same phantom acceleration,
 
 .. math::
@@ -960,3 +960,19 @@ twin test-particle acceleration differs. A positive rescaling of
 local equations only. A nonspherical source requires a field solve.
 The positive-coefficient perturbation histories cannot initialize
 the opposite-coefficient gravity solver as a matched cosmology.
+
+The experimental lagRamses option ``bimond_rational=.true.`` implements
+the positive-coefficient static law on a uniform periodic CPU mesh.
+At lagRamses revision e22e68e, the optional cross-check in
+``tests/bimond/test_rational_fortran.py`` compares the two Fortran
+potential gradients with the local limits above. Antisymmetric periodic
+plane sources fix the integration constant. Substitution of the measured
+difference gradient into the interaction derivative independently
+checks the input flux. The test pins the lagCAMB history module from
+revision d098c4f.
+
+Static force agreement leaves the cosmological matching problem open.
+The ordinary dust response lacks an independent twin density and
+velocity. The scalar kinetic problem and the choice of primordial
+modes also remain unresolved. Neither lagRamses branch receives
+particle initial conditions from the archived scalar histories.

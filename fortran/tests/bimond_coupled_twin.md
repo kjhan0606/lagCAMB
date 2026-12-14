@@ -400,3 +400,15 @@ The synthetic test propagates an initially hidden variable, perturbs
 the coarse drift and checks the accumulated error at the second step.
 The Grammar calculation remains necessary for the coupled backgrounds.
 No branch receives a stability or physical initial-condition designation.
+
+The coupled Grammar runner also archives the unit-box replay from
+LagRamses a6d4c7dd73d42aee3b4b3dacc5e43ed27dc980ea. Inspect chart_replay.json
+separately from mesh_replay.json. The chart replay advances the augmented
+state through supplied linear maps. The earlier leapfrog replay instead
+uses endpoint accelerations. Only the former compares double precision
+row errors with the high precision propagation. A missing or unresolved
+chart cannot support an inference about force accuracy.
+
+Set BIMOND_LAGRAMSES to the pinned source tree when running
+test_bimond_chart_bridge. The manufactured cases inject opposite
+drift errors across the two branches and exercise both endpoint clocks.

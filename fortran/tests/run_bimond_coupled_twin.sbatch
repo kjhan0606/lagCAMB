@@ -12,7 +12,7 @@ set -Eeuo pipefail
 umask 077
 repo=/home/kjhan/BackUP/rar/code/lagCAMB
 ramses=/home/kjhan/BackUP/rar/build/rar_qumond_amr_history_20261107
-ramses_rev=e6fd79f15df66afcd806bbf8530208c13a2aaa5a
+ramses_rev=a6d4c7dd73d42aee3b4b3dacc5e43ed27dc980ea
 revision=${1:?full Git revision}
 runner=fortran/tests/run_bimond_coupled_twin.sbatch
 test "$#" = 1
@@ -26,16 +26,17 @@ printf '%s\n' "$revision" > revision.txt
 files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 printf '%s\n' "$ramses_rev" > ramses_revision.txt
-mesh=(tests/bimond/{current_units,mesh_replay}.py)
+mesh=(tests/bimond/{current_units,mesh_replay,chart_replay}.py)
 git -C "$ramses" archive "$ramses_rev" "${mesh[@]}" | tar -xf -
 sha256sum "${files[@]}" "${mesh[@]}" > source.sha256
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/verify_bimond_coupled_twin.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_fixed_radiation.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/mesh_replay.py coupled.json > mesh_replay.json
+srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_replay.py coupled.json > chart_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_mesh_modes.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_force_memory.py
 sha256sum -c --status source.sha256
-sha256sum revision.txt ramses_revision.txt source.sha256 coupled.json fixed_radiation.json mesh_replay.json mesh_modes.json force_memory.json > artifacts.sha256
+sha256sum revision.txt ramses_revision.txt source.sha256 coupled.json fixed_radiation.json mesh_replay.json chart_replay.json mesh_modes.json force_memory.json > artifacts.sha256
 sha256sum -c --status artifacts.sha256
 printf 'Coupled basis diagnostics only. No physical transfers.\n' > COMPLETE

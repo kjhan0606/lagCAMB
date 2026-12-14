@@ -128,7 +128,15 @@
     class(TCAMBdata), intent(in), target :: State
     real(dl) :: h2, hbar_eV_s, eV_per_Mpc
 
-    this%is_standard_cdm = (this%m_axion <= 0._dl .and. this%f_axion <= 0._dl)
+    if (this%omega_axion_h2 < 0._dl .or. this%f_axion < 0._dl .or. this%f_axion > 1._dl) then
+        call GlobalError('FuzzyDM: invalid density or fraction', error_unsupported_params)
+        return
+    end if
+    this%is_standard_cdm = this%omega_axion_h2 == 0._dl .and. this%f_axion == 0._dl
+    if (.not. this%is_standard_cdm .and. this%m_axion <= 0._dl) then
+        call GlobalError('FuzzyDM: active fluid requires positive mass', error_unsupported_params)
+        return
+    end if
 
     if (.not. this%is_standard_cdm) then
         ! Convert axion mass from eV to CAMB units [Mpc^-1]
@@ -163,6 +171,10 @@
         ! Approximate: a_osc from m = 3*H_0*sqrt(Omega_r)/a_osc^2
         select type(S => State)
         class is (CAMBdata)
+            if (S%CP%omch2 <= 0._dl .or. this%omega_axion_h2 > S%CP%omch2) then
+                call GlobalError('FuzzyDM: axion density must fit inside omch2', error_unsupported_params)
+                return
+            end if
             h2 = (S%CP%H0/100._dl)**2
             if (this%omega_axion_h2 > 0._dl) then
                 this%grho_ax0 = S%grhocrit * this%omega_axion_h2 / h2
@@ -204,7 +216,8 @@
     f_ax = this%f_axion
     if (this%omega_axion_h2 > 0._dl .and. grhoc_t > 0._dl) then
         grho_ax_t = this%grho_ax0 / a  ! axion density * a^2
-        f_ax = grho_ax_t / (grhoc_t + grho_ax_t)
+        ! grhoc_t already includes the mass replaced by the axion fluid.
+        f_ax = grho_ax_t / grhoc_t
     end if
 
     dgrhoe = 0._dl
@@ -238,7 +251,8 @@
         if (a < this%a_osc) then
             y(dm_ix) = 0._dl  ! frozen field: no density perturbation
         else
-            y(dm_ix) = -0.5_dl * (k*tau)**2  ! same as CDM adiabatic
+            ! initialv already applied the mode normalization, sign and curvature corrections.
+            y(dm_ix) = y(2)  ! ix_clxc, the synchronous CDM seed
         end if
     end if
 

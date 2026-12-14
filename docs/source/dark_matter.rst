@@ -71,6 +71,18 @@ Fuzzy Dark Matter
    :show-inheritance:
    :members:
 
+The effective fluid replaces part of the dark matter budget in ``omch2``.
+A positive ``omega_axion_h2`` takes precedence over ``f_axion`` and must
+not exceed ``omch2``. For example, ``omega_axion_h2=0.03`` and
+``f_axion=0.25`` specify equivalent replacements for ``omch2=0.12``.
+With both inputs zero, the model follows the ordinary CDM path.
+
+For adiabatic modes initialized after oscillations begin, the fluid
+inherits the synchronous CDM density seed and zero synchronous velocity.
+Modes initialized earlier start frozen. The subsequent transition remains
+an effective-fluid approximation. The ``delta_nonu`` transfer includes
+baryons, residual CDM and the replacing FDM component.
+
 .. image:: figures/fuzzy_dark_matter.png
    :alt: FuzzyDM vs LCDM
    :width: 100%

@@ -2299,6 +2299,7 @@
 
     subroutine derivs(EV,n,tau,ay,ayprime)
     !  Evaluate the time derivatives of the scalar perturbations
+    use FuzzyDM, only: TFuzzyDM
     use constants, only : barssc0, Compton_CT, line21_const
     use MassiveNu
     use Recombination, only : CB1
@@ -2329,7 +2330,7 @@
     real(dl) E2, dopacity
     integer l,i,ind, ind2, off_ix, ix
     real(dl) dgs,sigmadot,dz
-    real(dl) dgpi,dgrho_matter,grho_matter, clxnu, gpres_nu
+    real(dl) dgpi,dgrho_matter,grho_matter, clxnu, gpres_nu, dgrho_nonu
     !non-flat vars
     real(dl) cothxor !1/tau in flat case
     real(dl) xe,Trad, Delta_TM, Tmat, Delta_TCMB
@@ -2389,7 +2390,8 @@
 
     !total perturbations: matter terms first, then add massive nu, de and radiation
     !  8*pi*a*a*SUM[rho_i*clx_i]
-    dgrho_matter=grhob_t*clxb+grhoc_t*clxc
+    dgrho_nonu=grhob_t*clxb+grhoc_t*clxc
+    dgrho_matter=dgrho_nonu
     !  8*pi*a*a*SUM[(rho_i+p_i)*v_i]
     dgq=grhob_t*vb
 
@@ -2489,6 +2491,11 @@
             dgrho = dgrho + dgrho_dm
             dgq = dgq + dgq_dm
             dgrho_matter = dgrho_matter + dgrho_dm
+            ! Only the FDM correction here replaces part of the existing CDM density.
+            select type (fluid => CP%DarkMatter)
+            class is (TFuzzyDM)
+                dgrho_nonu = dgrho_nonu + dgrho_dm
+            end select
         end block
         ! Add CDM velocity contribution if DM-baryon scattering is active
         if (EV%vc_ix > 0 .and. CP%DarkMatter%num_dr_equations == 0) then
@@ -3171,7 +3178,7 @@
             EV%OutputTransfer(Transfer_r) = clxr
             EV%OutputTransfer(Transfer_nu) = clxnu
             EV%OutputTransfer(Transfer_tot) =  dgrho_matter/grho_matter !includes neutrinos
-            EV%OutputTransfer(Transfer_nonu) = (grhob_t*clxb+grhoc_t*clxc)/(grhob_t + grhoc_t)
+            EV%OutputTransfer(Transfer_nonu) = dgrho_nonu/(grhob_t + grhoc_t)
             EV%OutputTransfer(Transfer_tot_de) =  dgrho/grho_matter
             !Transfer_Weyl is k^2Phi, where Phi is the Weyl potential
             EV%OutputTransfer(Transfer_Weyl) = k2*phi

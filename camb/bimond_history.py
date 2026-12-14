@@ -272,6 +272,13 @@ class BackgroundHistory:
                 if initial[name] <= 0:
                     raise ValueError(f"Positive {name} is required")
             self.constants = {name: initial[name] for name in ("alpha", "beta", "a0bar", "radiation_kappa")}
+            if "twin_mass" in system.symbols:
+                mass = exact_number(self.initial_exact.get("twin_mass", 0), "twin_mass")
+                if mass <= 0:
+                    raise ValueError("Coupled twin dust requires positive twin_mass")
+                self.constants["twin_mass"] = mass
+            elif "twin_mass" in self.initial_exact:
+                raise ValueError("Twin mass supplied to an ordinary-only system")
             self.dust_constant = initial["dust_density"] * initial["a"] ** 3
             self.radiation_constant = initial["radiation_rate"] * initial["a"]
             self.initial_state = tuple(mp.log(initial[name]) for name in ("a", "b", "X")) + tuple(
@@ -356,15 +363,12 @@ class BackgroundHistory:
 
 
 def first_order_matrix(operator):
-    """State order (x,xdot), x=(zeta,phihat,zetahat,ellhat,chi)."""
-    result = mp.matrix(10, 10)
-    damping = -operator.kinetic_inverse * operator.damping
-    stiffness = -operator.kinetic_inverse * operator.stiffness
-    for i in range(5):
-        result[i, 5 + i] = 1
-        for j in range(5):
-            result[5 + i, j] = stiffness[i, j]
-            result[5 + i, 5 + j] = damping[i, j]
+    """State order (x,xdot), optionally including D_twin as the last field."""
+    n = operator.kinetic_inverse.rows
+    result = mp.matrix(2 * n, 2 * n)
+    result[:n, n:] = mp.eye(n)
+    result[n:, :n] = -operator.kinetic_inverse * operator.stiffness
+    result[n:, n:] = -operator.kinetic_inverse * operator.damping
     return result
 
 
@@ -432,10 +436,10 @@ class CollocationStep:
 
 
 class ScalarHistory:
-    """Gauss-Legendre history of the full ten-dimensional fundamental matrix.
+    """Gauss-Legendre history of the full scalar fundamental matrix.
 
     The initial identity is a mathematical basis-response normalization only.
-    The last five coordinates are derivatives with respect to tau=H_ref*t;
+    The last half of the coordinates are derivatives with respect to tau=H_ref*t;
     k is the constant dimensionless comoving wavenumber of cos(kz)/sin(kz).
     Endpoint order is twice the number of stages. The dense polynomial has
     lower order and its differential defect is measured separately.
@@ -456,26 +460,27 @@ class ScalarHistory:
         with mp.workdps(self.dps):
             nodes, weights, A, polynomials, integrated = gauss_coefficients(stages)
             width = background.end_time / steps
-            fundamental = mp.eye(10)
+            size = 2 * len(background.system.dynamic_fields)
+            fundamental = mp.eye(size)
             self.endpoint_times.append(mp.mpf(0))
             self.endpoint_matrices.append(fundamental.copy())
             for index in range(steps):
                 start = index * width
                 operators = [first_order_matrix(background.operator(start + node * width)) for node in nodes]
-                block = mp.eye(10 * stages)
-                rhs = mp.matrix(10 * stages, 10)
+                block = mp.eye(size * stages)
+                rhs = mp.matrix(size * stages, size)
                 for i in range(stages):
-                    for row in range(10):
-                        for column in range(10):
-                            rhs[10 * i + row, column] = fundamental[row, column]
+                    for row in range(size):
+                        for column in range(size):
+                            rhs[size * i + row, column] = fundamental[row, column]
                             for j in range(stages):
-                                block[10 * i + row, 10 * j + column] -= width * A[i, j] * operators[j][row, column]
+                                block[size * i + row, size * j + column] -= width * A[i, j] * operators[j][row, column]
                 stage_values = solve_multiple(block, rhs)
                 residual = mp.norm(block * stage_values - rhs) / max(1, mp.norm(rhs))
                 self.maximum_linear_solve_residual = max(self.maximum_linear_solve_residual, residual)
                 if residual > background.on_shell_tolerance:
                     raise HistoryDomainError("Collocation stage linear solve failed its residual tolerance")
-                derivatives = [operators[i] * stage_values[10 * i : 10 * (i + 1), :] for i in range(stages)]
+                derivatives = [operators[i] * stage_values[size * i : size * (i + 1), :] for i in range(stages)]
                 step = CollocationStep(start, width, fundamental.copy(), derivatives, polynomials, integrated)
                 self.steps.append(step)
                 for weight, derivative in zip(weights, derivatives):
@@ -504,8 +509,9 @@ class ScalarHistory:
 
 
 def shift_and_rate(operator, fundamental):
-    """All ten basis responses of the algebraic shifts and their exact ODE rates."""
-    x, xd = fundamental[:5, :], fundamental[5:, :]
+    """All basis responses of the algebraic shifts and their exact ODE rates."""
+    n = operator.kinetic_inverse.rows
+    x, xd = fundamental[:n, :], fundamental[n:, :]
     xdd = -operator.kinetic_inverse * (operator.damping * xd + operator.stiffness * x)
     C, E = operator.blocks["C"], operator.blocks["E"]
     shift = -operator.auxiliary_inverse * (C.T * xd + E.T * x)
@@ -568,10 +574,11 @@ def reconstruction_residuals(history, time, shift_acceleration):
         system = operator.system
         maximum_retained = mp.mpf(0)
         maximum_lapse = mp.mpf(0)
-        density = mp.matrix(1, 10)
-        for column in range(10):
+        n = len(system.dynamic_fields)
+        density = mp.matrix(1, fundamental.cols)
+        for column in range(fundamental.cols):
             reconstruction = operator.reconstruct(
-                fundamental[:5, column], fundamental[5:, column], shift_acceleration=shift_acceleration[:, column]
+                fundamental[:n, column], fundamental[n:, column], shift_acceleration=shift_acceleration[:, column]
             )
             terms = (
                 operator.raw["K"] * reconstruction.raw_acceleration,

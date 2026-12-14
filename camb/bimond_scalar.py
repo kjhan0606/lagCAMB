@@ -33,6 +33,7 @@ class ScalarSystem:
     (zeta,phihat,zetahat,ellhat,chi); algebraic order is (S,T). Fourier scalars
     use cos(kz), shifts sin(kz), and the action is spatially averaged, giving
     the usual factor one half. k is constant comoving wavenumber.
+    Coupled twin dust appends D_twin to both raw and dynamical field lists.
     """
 
     symbols: dict
@@ -134,7 +135,9 @@ class ScalarSystem:
                 "k is nonzero and constant; shifts have no velocity Hessian or antisymmetric symplectic pair",
                 "background energy, tadpole, and invertibility gates are mandatory",
                 "Mbar through Mfourth specify a consistent local interaction-function jet",
-                "dust and P(Y) radiation only; no twin matter or Boltzmann hierarchy",
+                "ordinary dust, P(Y) radiation and coupled twin dust, alpha=beta=1, no Boltzmann hierarchy"
+                if "twin_mass" in self.symbols
+                else "dust and P(Y) radiation only; no twin matter or Boltzmann hierarchy",
             ],
         }
 
@@ -166,6 +169,13 @@ class ScalarSystem:
             for name in ("a", "b", "X", "a0bar", "dust_density", "radiation_rate", "radiation_kappa", "k"):
                 if self.symbols[name] not in local or local[self.symbols[name]] <= 0:
                     raise ScalarReductionError(f"Require a positive supplied {name}")
+            if "twin_mass" in self.symbols:
+                if local.get(self.symbols["twin_mass"], 0) <= 0:
+                    raise ScalarReductionError("Require positive conserved coordinate twin mass")
+                if any(local.get(self.symbols[key]) != 1 for key in ("alpha", "beta")):
+                    raise ScalarReductionError("Coupled twin dust requires alpha=beta=1")
+            elif "twin_mass" in supplied:
+                raise ScalarReductionError("Build a coupled operator before supplying twin_mass")
             diagnostics = {}
 
             def inverse(matrix, label):
@@ -309,7 +319,7 @@ class ScalarOperator:
             return ScalarReconstruction(y, yd, density, q, dq, ddq)
 
     def retained_residual(self, reconstruction):
-        """Original seven retained EL equations evaluated on reconstructed fields."""
+        """Original retained EL equations evaluated on reconstructed fields."""
         with mp.workdps(self.dps):
             return (
                 self.raw["K"] * reconstruction.raw_acceleration
@@ -318,10 +328,23 @@ class ScalarOperator:
             )
 
 
-def constrained_scalar_system(action) -> ScalarSystem:
+def twin_dust_action(mass, b, lapse, k, phi, shift, number, number_dot):
+    """Spatially averaged second variation for positive-mass comoving twin particles.
+
+    A sine displacement -number/k gives coordinate velocity -number_dot/k.
+    Expand -mass times proper time along the displaced trajectory, including
+    the lapse gradient sampled at the moving position. The background
+    Routhian is -mass*lapse at fixed conserved particle number.
+    """
+    relative = shift - number_dot / k
+    return mass * (b**2 * relative**2 / lapse - lapse * (phi**2 + 2 * phi * number)) / 4
+
+
+def constrained_scalar_system(action, *, twin_dust=False) -> ScalarSystem:
     """Reduce a complete ``quadratic_action('scalar', include_matter=True)`` result.
 
-    No alpha/beta or interaction-function choice is imposed here. Generate the
+    The optional coupled twin dust extension requires alpha=beta=1.
+    The original system leaves both coefficients free. Generate the
     full action separately so scientific work is explicit and schedulable.
     Only dust-clock and ordinary shear gauges are fixed. The dust multiplier
     imposes phi=0; the omitted phi equation reconstructs its density multiplier.
@@ -358,6 +381,9 @@ def constrained_scalar_system(action) -> ScalarSystem:
         )
 
     Lg = sp.expand(action.lagrangian0 - a**3 * kap * rate**4 / 4)
+    if twin_dust:
+        sy["twin_mass"] = sp.Symbol("twin_mass", positive=True)
+        Lg -= X * sy["twin_mass"]
     momenta = [derivative(Lg, velocity) for velocity in rates]
     H = sp.Matrix([[derivative(momentum, velocity) for velocity in rates] for momentum in momenta])
     rhs = sp.Matrix(
@@ -378,6 +404,9 @@ def constrained_scalar_system(action) -> ScalarSystem:
     spatial = dict(zip(action.fields, action.spatial_derivatives))
     tadpole_left = sp.Matrix([sp.diff(action.lagrangian1, item) for item in action.fields])
     tadpole_right = sp.Matrix([dt(sp.diff(action.lagrangian1, dots[item])) for item in action.fields])
+    if twin_dust:
+        # The linear term of -mass*X*exp(phihat) enters the twin lapse equation.
+        tadpole_left[action.fields.index(field_by_name["phihat"])] -= X * sy["twin_mass"]
     gauge = {}
     tau = field_by_name["tau"]
     gauge.update({tau: 0, dots[tau]: 0, spatial[tau]: 0})
@@ -424,13 +453,24 @@ def constrained_scalar_system(action) -> ScalarSystem:
     q = tuple(field_by_name[name] for name in names)
     dq = tuple(dots[item] for item in q)
     ddq = tuple(sp.Symbol(f"{item}_ddot", real=True) for item in q)
+    if twin_dust:
+        number, number_dot, number_ddot = sp.symbols("D_twin D_twin_dot D_twin_ddot", real=True)
+        L += twin_dust_action(
+            sy["twin_mass"], b, X, sy["k"], field_by_name["phihat"], field_by_name["T"], number, number_dot
+        )
+        q += (number,)
+        dq += (number_dot,)
+        ddq += (number_ddot,)
     K = sp.hessian(L, dq)
     B = sp.Matrix([[sp.diff(L, speed, item) for item in q] for speed in dq])
     D = sp.hessian(L, q)
-    dyn, aux = (0, 2, 4, 5, 6), (1, 3)
+    aux = (1, 3)
+    dyn = tuple(i for i in range(len(q)) if i not in aux)
     Baa = B.extract(aux, aux)
     gates = sp.Matrix(
-        [K[i, j] for i in aux for j in range(7)] + [K[j, i] for i in aux for j in range(7)] + list(Baa - Baa.T)
+        [K[i, j] for i in aux for j in range(len(q))]
+        + [K[j, i] for i in aux for j in range(len(q))]
+        + list(Baa - Baa.T)
     )
     blocks = {
         "Kd": K.extract(dyn, dyn),

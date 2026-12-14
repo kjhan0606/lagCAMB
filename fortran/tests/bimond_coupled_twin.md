@@ -326,3 +326,41 @@ relative inflow, and continuity residual. The proper density contrast
 difference includes the volume correction in the ordinary chart.
 The two witnesses need not coincide. Each witness tests a linear
 response on the diagnostic basis, without selecting physical modes.
+
+## Kinetic inertia between sampled wavenumbers
+
+At each of the three background times, kinetic_band tests the
+dimensionless interval 1 <= k <= 1000 around k0 = 10. Hold the
+background and all time derivatives fixed. The test checks the
+symbolic powers of k before using the following reduction. After
+removing the explicit positive twin square, the five-field velocity
+block is independent of k, the velocity-shift block is linear in k,
+and the shift block has the form A0 + k² A2. The coupled shift block
+has the same form with the twin weight added to the second diagonal
+entry of A0. Extract the constant term from the polynomial only.
+No homogeneous perturbation or inverse at k = 0 is required.
+
+Rescale both shift variables by k0/k. The stripped bordered matrix
+and the coupled shift matrix each become a rank-at-most-two update
+
+    M(t) = M(0) + t E U Eᵀ,    t = (k0/k)² - 1.
+
+Here E selects the last two coordinates and U is the appropriate
+constant shift block. The determinant ratio is exactly
+
+    1 + t tr(L) + t² det(L),    L = Eᵀ M(0)⁻¹ E U.
+
+Check both endpoints and any interior minimum. A strictly positive
+minimum for both ratios keeps both inertias fixed by continuity,
+so the reduced negative count equals the count at k0 throughout
+the interval. Checking endpoints alone can miss a double zero.
+The numerical test withholds a count for ill-conditioned reference
+matrices or marginal minima. The guards are precision diagnostics,
+not rigorous interval arithmetic.
+
+A positive negative-direction count rules out positive kinetic
+energy on the tested band at the given epoch. A zero count supplies
+no gradient or growth-rate test. The check gives no information
+between epochs, on other backgrounds, or on other BIMOND actions.
+The synthetic case K_eff,00 = 1 - k²/100 resolves the interval
+[1,9] and withholds a constant count on [1,20].

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import mpmath as mp
 import sympy as sp
+from bimond_kinetic_band import kinetic_band
 from verify_bimond_scalar_history import require, serialized
 from verify_bimond_scalar_operator import established_fixture
 
@@ -278,7 +279,8 @@ def case(system, sign):
                             ordinary_volume_chart={name: list(row) for name, row in chart.items()},
                             mesh_acceleration={key: list(row) for key, row in terms.items()},
                             current_closure=probes,
-                            inertia=inertia, kinetic=eig, negative_directions=sum(x < 0 for x in eig),
+                            inertia=inertia, kinetic_band=kinetic_band(op, inertia), kinetic=eig,
+                            negative_directions=sum(x < 0 for x in eig),
                             geodesic_residual=residual, refinement=change, reconstruction=raw,
                             ordinary_delta=list(ordinary), twin_delta=list(twin),
                             relative_count=list(count - matrix[5, :])))

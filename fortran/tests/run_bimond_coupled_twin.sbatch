@@ -12,7 +12,7 @@ set -Eeuo pipefail
 umask 077
 repo=/home/kjhan/BackUP/rar/code/lagCAMB
 ramses=/home/kjhan/BackUP/rar/build/rar_qumond_amr_history_20261107
-ramses_rev=93777f91cc218ef9cbbaa0b8dce386c6b3e6795a
+ramses_rev=df3d494cd0a8559e14c300da4c71e759635fd70c
 revision=${1:?full Git revision}
 runner=fortran/tests/run_bimond_coupled_twin.sbatch
 test "$#" = 1
@@ -41,7 +41,16 @@ srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B test
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_field_replay.py coupled.json ./chart.so > chart_field_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_mesh_modes.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_force_memory.py
+env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B - <<'PYTHON' > endpoint_status.txt
+import json
+
+with open("chart_field_replay.json") as stream:
+    status = json.load(stream)["endpoint_status"]
+if status not in ("matched", "mismatch", "unresolved"):
+    raise ValueError("Unexpected mesh endpoint status")
+print(status)
+PYTHON
 sha256sum -c --status source.sha256
-sha256sum revision.txt ramses_revision.txt source.sha256 compiler.txt chart.so compiled_chart.json lattice_chart.json chart_field_replay.json coupled.json fixed_radiation.json mesh_replay.json chart_replay.json mesh_modes.json force_memory.json > artifacts.sha256
+sha256sum revision.txt ramses_revision.txt source.sha256 compiler.txt chart.so compiled_chart.json lattice_chart.json chart_field_replay.json endpoint_status.txt coupled.json fixed_radiation.json mesh_replay.json chart_replay.json mesh_modes.json force_memory.json > artifacts.sha256
 sha256sum -c --status artifacts.sha256
-printf 'Coupled basis diagnostics only. No physical transfers.\n' > COMPLETE
+printf 'Mesh endpoint comparison %s. Coupled basis diagnostics only. No physical transfers.\n' "$(cat endpoint_status.txt)" > COMPLETE

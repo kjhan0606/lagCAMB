@@ -17,13 +17,18 @@ from verify_bimond_scalar_history import serialized
 class Bridge(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("BIMOND_LAGRAMSES"), "set BIMOND_LAGRAMSES to the pinned tree")
     def test_chart_replay(self):
+        for bias in (0., .25):
+            with self.subTest(bias=bias):
+                self.check_transport(bias)
+
+    def check_transport(self, bias):
         mesh = Path(os.environ["BIMOND_LAGRAMSES"]).resolve() / "tests" / "bimond" / "chart_replay.py"
         fields = ["zeta", "phihat", "zetahat", "ellhat", "chi", "D_twin"]
         labels = fields + [s + "_dot" for s in fields]
         cases = []
         with mp.workdps(75):
             for sign in (1, -1):
-                frames = fixture(sign * mp.mpf(".25"))
+                frames = fixture(sign * mp.mpf(bias))
                 result = transport(labels, frames)
                 samples = []
                 for i, (_, _, chart, forces) in enumerate(frames):
@@ -53,7 +58,19 @@ class Bridge(unittest.TestCase):
             fields = subprocess.check_output(
                 [sys.executable, "-B", mesh.with_name("chart_field_replay.py"), path, lib], cwd=tmp
             )
-        steps = json.loads(fields)["steps"]
+        field_report = json.loads(fields)
+        self.assertEqual(field_report["endpoint_status"], "mismatch" if bias else "matched")
+        steps = field_report["steps"]
+        for step in steps:
+            for key in ("count", "count_rate", "acceleration_divergence"):
+                row = step["endpoint"][key]["ordinary_minus_twin"]
+                a = (5 + step["epoch"]) / 10
+                error = step["branch"] * step["epoch"] * bias
+                expected = {"count": 0., "count_rate": -10 * a**2 * error,
+                            "acceleration_divergence": -10 * a**4 * error}[key]
+                self.assertAlmostEqual(row["signed_errors"][8], expected, delta=1.e-12)
+                self.assertEqual(row["status"], "mismatch" if expected else "matched")
+                self.assertEqual(len(row["signed_errors"]), 12)
         self.assertEqual([(r["branch"], r["epoch"]) for r in steps], [(1, 1), (1, 2), (-1, 1), (-1, 2)])
         for step in steps:
             for sector in step["field_errors"]:
@@ -80,4 +97,4 @@ class Bridge(unittest.TestCase):
             for i, step in enumerate(case["steps"], 1):
                 self.assertLess(step["max_abs_error_difference"], 1.e-14)
                 self.assertAlmostEqual(step["drift_error"][0][8],
-                                       case["branch"] * i * .25 * ((5 + i) / 10)**2 * 10 / (2 * float(mp.pi)))
+                                       case["branch"] * i * bias * ((5 + i) / 10)**2 * 10 / (2 * float(mp.pi)))

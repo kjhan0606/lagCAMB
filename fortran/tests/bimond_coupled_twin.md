@@ -439,3 +439,14 @@ columns per sector and component. The component order is count,
 then displacement, drift and acceleration in xyz order. The
 projection uses supplied scalar dynamics and does not evolve a live
 matter distribution.
+
+The endpoint_status.txt diagnostic records matched, mismatch or unresolved
+for the lagCAMB endpoint comparison. COMPLETE records execution and quotes
+this status even when the comparison fails. Read chart_field_replay.json
+for the signed count, count rate and acceleration divergence residuals in
+code time for both sectors and their difference. Matching requires both
+branches and a relative infinity norm error at most 1e-9 for each row.
+Cancellation below the numerical resolution of the sector amplitudes
+leaves a row unresolved. A detected mismatch takes precedence. The bridge
+test checks both unbiased propagation and the signed effects of a known
+integration bias through the second step.

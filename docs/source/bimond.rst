@@ -823,3 +823,33 @@ the sign of :math:`Z`. The background equations must still realize the
 specified metrics and interaction argument together. The test leaves
 the scalar kinetic instability of the sampled histories unresolved and
 does not authorize density or velocity transfers to lagRamses.
+
+Extending a scalar kinetic count in wavenumber
+---------------------------------------------
+
+The optional diagnostic in ``fortran/tests/verify_bimond_scalar_band.py``
+uses the same two local background solutions as the scalar constraint
+audit. Let :math:`K_d,C,A_y` be the velocity, mixed velocity--shift and
+algebraic shift blocks after integration by parts. Define
+
+.. math::
+
+   B=\begin{pmatrix}K_d&C\\ C^T&A_y\end{pmatrix},\qquad
+   K_{\rm red}=K_d-C A_y^{-1} C^T .
+
+For invertible :math:`A_y`, block elimination by congruence gives
+:math:`n_-(K_{\rm red})=n_-(B)-n_-(A_y)`. At :math:`k=10` the code
+counts negative eigenvalues of each real symmetric matrix :math:`H`
+by sign changes in the coefficients of :math:`\det(xI+H)`. All roots
+are real. The two inertia counts remain constant on a connected interval
+where both determinants stay nonzero.
+
+The diagnostic tests whether all nonzero coefficients of each
+determinant have the same sign as polynomials in :math:`k^2`, then
+in :math:`k^2-100` if needed. For the second test it also requires a
+nonzero constant. Rational bounds enclose the square root of two and
+the natural logarithm of two in the coefficients. A null interval in
+the report means the sign test was inconclusive. Mixed signs alone
+do not imply a zero. Singular shifts would require a fresh constraint
+analysis. This calculation varies the wavenumber at fixed background
+and does not establish stability or instability on other backgrounds.

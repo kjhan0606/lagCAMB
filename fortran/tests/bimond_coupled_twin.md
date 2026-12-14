@@ -209,3 +209,32 @@ applies to the full diagnostic basis, including any negative kinetic
 directions. It does not restrict to primordial modes. Residual size depends
 on the basis normalization. A null result at one time cannot prove closure
 over an interval. Ambiguous ranks or response amplitudes remain unresolved.
+
+### Initial radiation and volume controls
+
+The same Grammar job reads coupled.json and writes fixed_radiation.json.
+The initial unit basis at tau = 0 identifies columns 4 and 10 (zero-based)
+with chi and chi_dot. A perturbation invisible to the four dust currents
+may still change the radiation field. Test the relative acceleration row
+with three nested sets of zero initial changes.
+
+1. Fix both coordinate counts and both coordinate velocities.
+2. Also fix chi and chi_dot.
+3. Also fix the relative volume perturbation and its first time derivative.
+   With equal coordinate counts and velocities, the last two constraints
+   also fix the proper density contrast difference and its rate.
+
+Each test selects the unit vector maximizing the absolute relative response
+in the remaining subspace. The directions can differ across tests. Retain
+each initial vector at both later samples. Project the evolved count gap,
+velocity gap, relative acceleration and independently integrated relative
+number inflow onto that same vector. The continuity error compares the
+change since the initial sample with the projected inflow.
+
+A signal only in the first test admits an explanation through the initial
+radiation variables on the sampled basis. Fixing those variables at one
+time leaves subsequent radiation evolution free. Even a signal in all
+three tests does not establish an observable extra mode. The calculation
+includes kinetic directions with no primordial or stability selection.
+The initial projection uses the 45-digit archive. Its rank and residual
+guards are deliberately looser than the in-memory 100-digit diagnostic.

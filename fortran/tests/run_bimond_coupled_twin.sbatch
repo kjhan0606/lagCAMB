@@ -21,12 +21,13 @@ mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
 printf '%s\n' "$revision" > revision.txt
-files=(camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
+files=(fortran/tests/bimond_fixed_radiation.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 sha256sum "${files[@]}" > source.sha256
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/verify_bimond_coupled_twin.py
+srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_fixed_radiation.py
 sha256sum -c --status source.sha256
-sha256sum revision.txt source.sha256 coupled.json > artifacts.sha256
+sha256sum revision.txt source.sha256 coupled.json fixed_radiation.json > artifacts.sha256
 sha256sum -c --status artifacts.sha256
 printf 'Coupled basis diagnostics only. No physical transfers.\n' > COMPLETE

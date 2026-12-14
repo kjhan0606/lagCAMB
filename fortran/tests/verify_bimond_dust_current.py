@@ -11,7 +11,7 @@ import mpmath as mp
 from verify_bimond_scalar_history import serialized
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
-from bimond_test_current import response
+from bimond_test_current import matched_current, response
 
 ARCHIVE = Path("fortran/tests/bimond_validation_2026-11-07")
 SOURCE = ARCHIVE / "scalar_history.json"
@@ -96,6 +96,9 @@ def main():
             result = current(case["samples"], case["k"])
             if args.passive_twin:
                 result["passive_twin"] = response(case["samples"], case["k"], history["variable_order"])
+                result["initially_matched_ordinary_minus_twin"] = matched_current(
+                    case["samples"], case["k"], history["variable_order"]
+                )
             report["cases"].append({"Z_sign": case["Z_sign"], "k": case["k"], **result})
         with args.output.open("x") as stream:
             json.dump(serialized(report, 35), stream, indent=2)

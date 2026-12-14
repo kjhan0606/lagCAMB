@@ -76,3 +76,57 @@ def response(samples, k, variable_order):
         "backreaction": False,
         "physical_transfer_functions": False,
     }
+
+
+def matched_current(samples, k, variable_order):
+    """Match coordinate number and velocity initially on the ordinary dust slicing.
+
+    Return ordinary minus passive-twin responses to the ten metric columns.
+    Equal coordinate counts are a diagnostic convention, not a primordial mode.
+    """
+    test = response(samples, k, variable_order)
+
+    def endpoint(sample):
+        density = mp.mpf(sample["dust_density"])
+        row = mp.matrix(sample["dust_density_basis_response"])
+        if not mp.isfinite(density) or density <= 0 or row.rows != 1 or row.cols != 10:
+            raise ValueError("Invalid ordinary dust basis")
+        if not all(mp.isfinite(x) for x in row):
+            raise ValueError("Nonfinite ordinary density")
+        matrix = mp.matrix(sample["fundamental_matrix"])
+        shifts = mp.matrix(sample["shift"])
+        state = list(map(mp.mpf, sample["background_log_state"]))
+        mobility = mp.exp(state[2] - 2 * state[1])
+        return row / density + 3 * matrix[0, :], 2 * matrix[2, :] + matrix[3, :], shifts, mobility
+
+    start, stop = samples[0], samples[-1]
+    ordinary, volume, shifts, mobility = endpoint(start)
+    initial_delta = ordinary - volume
+    initial_p = (shifts[1, :] - shifts[0, :]) / mobility
+    # Each new column adds the two homogeneous test-current solutions.
+    def matched(key):
+        coefficients = test[key]
+        return mp.matrix([coefficients[:10]]) + coefficients[10] * initial_delta + coefficients[11] * initial_p
+
+    final_count, final_volume, final_shifts, _ = endpoint(stop)
+    difference = final_count - final_volume - matched("density_contrast")
+    drift = -final_shifts[0, :] - matched("coordinate_velocity")
+    rate = mp.matrix(start["shift_dot"])
+    if rate.rows != 2 or rate.cols != 10 or not all(mp.isfinite(x) for x in rate):
+        raise ValueError("Invalid shift derivative")
+    state = list(map(mp.mpf, start["background_log_state"]))
+    force = k * mp.exp(state[2]) * mp.matrix(start["fundamental_matrix"])[1, :]
+    acceleration = rate[1, :] - rate[0, :] - mobility * (force + (state[5] - 2 * state[4]) * initial_p)
+    return {
+        "columns": variable_order,
+        "initial_twin_density_contrast": list(initial_delta),
+        "initial_twin_covariant_momentum": list(initial_p),
+        "initial_relative_velocity_rate": list(acceleration),
+        "initial_relative_number_second_derivative": list(-k * acceleration),
+        "final_relative_coordinate_number": list(difference),
+        "final_relative_coordinate_velocity": list(drift),
+        "final_relative_number_rate": list(-k * drift),
+        "backreaction": False,
+        "physical_transfer_functions": False,
+        "primordial_initial_modes": False,
+    }

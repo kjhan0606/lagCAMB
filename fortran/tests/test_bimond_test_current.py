@@ -7,7 +7,7 @@ from pathlib import Path
 import mpmath as mp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
-from bimond_test_current import response
+from bimond_test_current import matched_current, response
 
 FIELDS = ["zeta", "phihat", "zetahat", "ellhat", "chi"]
 ORDER = FIELDS + [name + "_dot" for name in FIELDS]
@@ -75,3 +75,43 @@ class PassiveTwin(unittest.TestCase):
         rows[1]["tau"] = "nan"
         with self.assertRaisesRegex(ValueError, "Nonfinite"):
             response(rows, 1, ORDER)
+
+    def test_initial_number_and_velocity_match(self):
+        with mp.workdps(60):
+            for stop in (mp.mpf("1"), mp.mpf("0.001")):
+                rows = []
+                for t in (mp.mpf(0), stop / 2, stop):
+                    row = sample(t)
+                    row["background_log_state"][4] = -1 / (2 * (1 + t))
+                    matrix, shift = mp.zeros(10), mp.zeros(2, 10)
+                    matrix[0, 0], matrix[1, 0], matrix[2, 0], matrix[3, 0] = t + 1, mp.mpf(1) / 3, 2, 1 + t
+                    shift[0, 0], shift[1, 0] = 1 + 2 * t, 4 + 5 * t
+                    derivative, density = mp.zeros(2, 10), mp.zeros(1, 10)
+                    derivative[0, 0], derivative[1, 0] = 2, 5
+                    # Ordinary count 7+3t+3t^2. A second mode carries a common shift only.
+                    rho = 1 / (1 + t) ** 3
+                    density[0, 0] = rho * (7 + 3 * t + 3 * t**2 - 3 * matrix[0, 0])
+                    shift[0, 1] = shift[1, 1] = 2 * t
+                    derivative[0, 1] = derivative[1, 1] = 2
+                    density[0, 1] = rho * 3 * t**2
+                    row.update(fundamental_matrix=matrix.tolist(), shift=shift.tolist(), shift_dot=derivative.tolist(),
+                               dust_density=rho, dust_density_basis_response=density.tolist())
+                    rows.append(row)
+                report = matched_current(rows, 3, ORDER)
+                # p_t=3+2t, v_t=-1+2t^2. Ordinary v=-1-2t.
+                for key, expected in {
+                    "initial_twin_density_contrast": 2,
+                    "initial_twin_covariant_momentum": 3,
+                    "initial_relative_velocity_rate": -2,
+                    "initial_relative_number_second_derivative": 6,
+                    "final_relative_coordinate_number": 3 * stop**2 + 2 * stop**3,
+                    "final_relative_coordinate_velocity": -2 * stop - 2 * stop**2,
+                    "final_relative_number_rate": 6 * stop + 6 * stop**2,
+                }.items():
+                    self.assertLess(abs(report[key][0] - expected), mp.mpf("1e-50"))
+                    self.assertLess(mp.norm(report[key][1:]), mp.mpf("1e-50"))
+                self.assertFalse(report["physical_transfer_functions"])
+                self.assertFalse(report["primordial_initial_modes"])
+                rows[0]["shift_dot"][1][0] = "nan"
+                with self.assertRaisesRegex(ValueError, "shift derivative"):
+                    matched_current(rows, 3, ORDER)

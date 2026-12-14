@@ -121,3 +121,38 @@ class ExponentialTest(unittest.TestCase):
             for pair, leading in ((rational, mp.sqrt(x) / 4), (simple, x / 24)):
                 residual = pair.ordinary / target - 1
                 self.assertLess(abs(residual / leading - 1), mp.mpf("1e-18"))
+
+
+class ExteriorSpeedTest(unittest.TestCase):
+    def test_against_independent_shell_intervals(self):
+        with mp.workdps(55):
+            for radii in ((1, 2), (1, 2, 4), (".25", ".5", 1, 3, 10)):
+                rs = tuple(map(mp.mpf, radii))
+                xs = [1 / r**2 for r in rs]
+                for ratio in map(mp.mpf, (".5", 1, "1.1", 4)):
+                    target = [x / (-mp.expm1(-mp.sqrt(x / ratio))) for x in xs]
+                    for branch in (True, False):
+                        fit = shells.exterior_speed_fit(xs, ratio, positive_eh=branch)
+                        for x, g, err in zip(xs, target, fit.signed_speed_errors):
+                            pair = history.spherical_force_limits(x, x * fit.twin_fraction)[int(not branch)]
+                            self.assertLess(abs(mp.sqrt(pair.ordinary / g) - 1 - err), mp.mpf("1e-45"))
+                        for sign in (-1, 1):
+                            eps = fit.max_speed_error + sign * mp.mpf("1e-30")
+                            lower = [g * max(0, 1 - eps)**2 for g in target]
+                            upper = [g * (1 + eps)**2 for g in target]
+                            result = shells.shell_fit(rs, [1] * len(rs), lower, upper, positive_eh=branch)
+                            self.assertEqual(result.feasible, sign > 0)
+
+    def test_asymptotic_speed_error(self):
+        with mp.workdps(65):
+            x = mp.mpf("1e-36")
+            for branch, leading in ((True, mp.sqrt(x) / 32), (False, x / 128)):
+                # r_outer = 2 r_inner, hence x_outer = x_inner / 4.
+                fit = shells.exterior_speed_fit([x, x / 4], 1, positive_eh=branch)
+                self.assertLess(abs(fit.max_speed_error / leading - 1), mp.mpf("1e-16"))
+
+    def test_boundary(self):
+        self.assertEqual(shells.exterior_speed_fit([1, ".25"], 4, positive_eh=True).twin_fraction, 0)
+        for xs in ([], [1], [1, 1], [1, 2], [1, -1]):
+            with self.assertRaises(ValueError):
+                shells.exterior_speed_fit(xs, 1, positive_eh=False)

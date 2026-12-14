@@ -101,3 +101,61 @@ def empirical_twin_fraction(x, scale_ratio, *, positive_eh: bool):
             return None
         fraction = excess / (ratio + excess)
     return +fraction
+
+
+@dataclass(frozen=True)
+class ExteriorFit:
+    twin_fraction: mp.mpf
+    max_speed_error: mp.mpf
+    signed_speed_errors: tuple
+
+
+def exterior_speed_fit(accelerations, scale_ratio, *, positive_eh: bool) -> ExteriorFit:
+    """Minimum maximum fractional circular-speed error for a compact spherical source.
+
+    Supply g_bar/a0 from inside out at exterior radii, and g_dagger/a0.
+    All nonnegative twin shell masses are allowed. A constant enclosed
+    twin mass attains the minimum because the preferred fractions decrease
+    outwards. Positive residuals indicate faster rotation than the RAR.
+    """
+    if type(positive_eh) is not bool:
+        raise TypeError("Select an EH branch explicitly")
+    xs = tuple(map(mp.mpf, accelerations))
+    ratio = mp.mpf(scale_ratio)
+    if len(xs) < 2 or not all(mp.isfinite(v) and v > 0 for v in (*xs, ratio)):
+        raise ValueError("Expected at least two positive accelerations and a positive scale ratio")
+    if any(inner <= outer for inner, outer in zip(xs, xs[1:])):
+        raise ValueError("Require decreasing exterior accelerations")
+    cap = 2 if positive_eh else 1
+    # Resolve small deviations from unity in the low-acceleration limit.
+    with mp.extraprec(24 + max(0, -mp.mag(xs[-1]))):
+        factors = tuple(-mp.expm1(-mp.sqrt(x / ratio)) for x in xs)
+
+        def errors(f):
+            # The target exceeds the baryon-only Newtonian speed, so f > 1
+            # cannot improve any fit. Solve the positive excess branch.
+            residuals = []
+            for x, factor in zip(xs, factors):
+                delta = (1 - f) * x
+                e = 2 * mp.sqrt(delta) / (mp.sqrt(4 + delta / cap**2) + mp.sqrt(delta) / cap)
+                residuals.append(mp.sqrt((1 + e / x) * factor) - 1)
+            return tuple(residuals)
+
+        lo, hi = mp.mpf(0), mp.mpf(1)
+        zero = errors(lo)
+        if max(zero) + min(zero) <= 0:
+            return ExteriorFit(lo, -min(zero), zero)
+        for _ in range(mp.mp.prec + 2):
+            mid = (lo + hi) / 2
+            if mid == lo or mid == hi:
+                break
+            residuals = errors(mid)
+            if max(residuals) + min(residuals) > 0:
+                lo = mid
+            else:
+                hi = mid
+        if hi == 1:
+            raise ArithmeticError("Increase precision to resolve a twin fraction near unity")
+        f = (lo + hi) / 2
+        residuals = errors(f)
+        return ExteriorFit(f, max(map(abs, residuals)), residuals)

@@ -65,3 +65,31 @@ fractional acceleration excess over the empirical fit tends to
 zero as x/24 and sqrt(x)/4 respectively. Exact mismatch therefore
 does not imply a detectable signal. The result concerns the analytic
 fit under isolated spherical symmetry, without observational scatter.
+
+## Finite precision in circular speed
+
+At any finite set of exterior radii define the signed residual
+h_i(f) = sqrt(g_i(f)/g_RAR,i) − 1 for a twin mass fraction f.
+Each residual decreases strictly with f. Clipping f at one preserves
+shell ordering and improves all super-unit fractions with real speeds.
+The preferred fraction at each radius is the exact inverse if feasible
+and zero otherwise. The preferred fractions decrease weakly outwards.
+
+A constant enclosed twin mass minimizes the largest absolute fractional
+speed error over all nonnegative shell masses. To find a minimizer,
+bisect max_i h_i(f) + min_i h_i(f) on [0,1]. If the sum at zero is
+nonpositive, the most negative residual already limits the fit.
+Otherwise the two extreme residuals balance at the root. The positive
+extreme then occurs inside the negative extreme by the ordering of
+preferred fractions. A strict improvement would need a larger fraction
+inside and a smaller fraction outside. Shell positivity rules out the
+improvement. A constant enclosed mass does not require constant density.
+
+At equal acceleration scales the leading zero-twin speed offsets are
+x/48 and sqrt(x)/8 respectively. A small twin fraction adds −f/4 at
+leading order. For two radii differing by a factor of two, the outer
+acceleration is one quarter of the inner x. The minimax residual is half
+the difference of the zero-twin offsets to leading order, giving x/128
+and sqrt(x)/32. The independent regression checks the full nonlinear
+solution by testing squared speed intervals just above and below the
+optimum with unrestricted nonnegative shell increments.

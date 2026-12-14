@@ -402,7 +402,7 @@ The Grammar calculation remains necessary for the coupled backgrounds.
 No branch receives a stability or physical initial-condition designation.
 
 The coupled Grammar runner also archives the unit-box replay from
-LagRamses b0312bbdb077c10b52177b21ae59166e764a57ea. Inspect chart_replay.json
+LagRamses 93777f91cc218ef9cbbaa0b8dce386c6b3e6795a. Inspect chart_replay.json
 separately from mesh_replay.json. The chart replay advances the augmented
 state through supplied linear maps. The earlier leapfrog replay instead
 uses endpoint accelerations. Only the former compares double precision
@@ -430,3 +430,12 @@ Unresolved branches carry no error estimate. No vector orientation
 or force deposition is tested. Different physical wavenumbers in
 one box still require distinct producer histories. No physical initial
 spectrum or nonlinear evolution is implied.
+
+The separate chart_field_replay.json record compares native Fortran
+cell contrasts and upper face vectors to a Python finite-volume
+reconstruction for mode (-1, 2, 3). For each resolved branch and
+epoch retain the largest scaled discrepancy across all 12 basis
+columns per sector and component. The component order is count,
+then displacement, drift and acceleration in xyz order. The
+projection uses supplied scalar dynamics and does not evolve a live
+matter distribution.

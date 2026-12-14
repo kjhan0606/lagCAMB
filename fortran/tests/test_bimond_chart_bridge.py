@@ -42,13 +42,23 @@ class Bridge(unittest.TestCase):
             raw = subprocess.check_output([sys.executable, "-B", mesh, path], cwd=tmp)
             source = mesh.parents[2] / "patch" / "lagRamses" / "bimond_chart.f90"
             lib = Path(tmp) / "chart.so"
-            subprocess.run(["gfortran", "-std=f2008", "-O2", "-fcheck=all", "-fPIC", "-shared", source, "-o", lib],
+            subprocess.run(["gfortran", "-std=f2008", "-O2", "-fcheck=all", "-fPIC", "-shared",
+                            source, source.with_name("bimond_chart_fields.f90"), "-o", lib],
                            cwd=tmp, check=True)
             output = subprocess.check_output([sys.executable, "-B", mesh.with_name("compiled_chart.py"), path, lib],
                                              cwd=tmp)
             lattice = subprocess.check_output(
                 [sys.executable, "-B", mesh.with_name("lattice_chart.py"), path, lib], cwd=tmp
             )
+            fields = subprocess.check_output(
+                [sys.executable, "-B", mesh.with_name("chart_field_replay.py"), path, lib], cwd=tmp
+            )
+        steps = json.loads(fields)["steps"]
+        self.assertEqual([(r["branch"], r["epoch"]) for r in steps], [(1, 1), (1, 2), (-1, 1), (-1, 2)])
+        for step in steps:
+            for sector in step["field_errors"]:
+                self.assertEqual(len(sector), 10)
+                self.assertLess(max(sector), 1.e-11)
         embeddings = json.loads(lattice)["embeddings"]
         self.assertEqual(len(embeddings), 4)
         for row in embeddings:

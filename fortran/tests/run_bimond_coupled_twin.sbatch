@@ -12,7 +12,7 @@ set -Eeuo pipefail
 umask 077
 repo=/home/kjhan/BackUP/rar/code/lagCAMB
 ramses=/home/kjhan/BackUP/rar/build/rar_qumond_amr_history_20261107
-ramses_rev=b0312bbdb077c10b52177b21ae59166e764a57ea
+ramses_rev=93777f91cc218ef9cbbaa0b8dce386c6b3e6795a
 revision=${1:?full Git revision}
 runner=fortran/tests/run_bimond_coupled_twin.sbatch
 test "$#" = 1
@@ -26,11 +26,11 @@ printf '%s\n' "$revision" > revision.txt
 files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 printf '%s\n' "$ramses_rev" > ramses_revision.txt
-mesh=(tests/bimond/{current_units,mesh_replay,chart_replay,compiled_chart,lattice_chart}.py patch/lagRamses/bimond_chart.f90)
+mesh=(tests/bimond/{current_units,mesh_replay,chart_replay,compiled_chart,lattice_chart,chart_cells,chart_field_replay}.py patch/lagRamses/bimond_chart{,_fields}.f90)
 git -C "$ramses" archive "$ramses_rev" "${mesh[@]}" | tar -xf -
 sha256sum "${files[@]}" "${mesh[@]}" > source.sha256
 gfortran --version > compiler.txt
-gfortran -std=f2008 -O2 -fcheck=all -fPIC -shared patch/lagRamses/bimond_chart.f90 -o chart.so
+gfortran -std=f2008 -O2 -fcheck=all -fPIC -shared patch/lagRamses/bimond_chart{,_fields}.f90 -o chart.so
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/verify_bimond_coupled_twin.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_fixed_radiation.py
@@ -38,9 +38,10 @@ srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B test
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_replay.py coupled.json > chart_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/compiled_chart.py coupled.json ./chart.so > compiled_chart.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/lattice_chart.py coupled.json ./chart.so > lattice_chart.json
+srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_field_replay.py coupled.json ./chart.so > chart_field_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_mesh_modes.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_force_memory.py
 sha256sum -c --status source.sha256
-sha256sum revision.txt ramses_revision.txt source.sha256 compiler.txt chart.so compiled_chart.json lattice_chart.json coupled.json fixed_radiation.json mesh_replay.json chart_replay.json mesh_modes.json force_memory.json > artifacts.sha256
+sha256sum revision.txt ramses_revision.txt source.sha256 compiler.txt chart.so compiled_chart.json lattice_chart.json chart_field_replay.json coupled.json fixed_radiation.json mesh_replay.json chart_replay.json mesh_modes.json force_memory.json > artifacts.sha256
 sha256sum -c --status artifacts.sha256
 printf 'Coupled basis diagnostics only. No physical transfers.\n' > COMPLETE

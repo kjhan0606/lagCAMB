@@ -300,3 +300,29 @@ uses coordinate forces, so gauge and stability checks remain necessary
 before interpreting a direction physically. Synthetic tests cover a
 constant force, a delayed two-direction response, and ambiguous rank.
 No simulation initial conditions or physical spectra are exported.
+
+### Common and relative response after matching both initial forces
+
+The delayed_channels diagnostic uses the same constraints as
+fixed_initial_forces. At the middle and final epochs the common
+response is half the sum of the ordinary and twin coordinate
+accelerations. The relative response is ordinary minus twin.
+Let P and D denote the ranks of the common and relative response
+rows restricted to the initial constraint kernel. Let J denote
+the corresponding joint rank from fixed_initial_forces.
+
+The intersection of the two restricted row spaces has dimension
+P + D - J. The common and relative channels require J - D and
+J - P additional linear measurements beyond the other channel,
+respectively. A single perturbation can drive both channels.
+Adding P and D would count the shared information twice.
+The split remains unresolved for inconsistent ranks or a nonzero
+channel smaller than 1e-18 times the larger sector row norm.
+
+For each resolved channel of positive rank, follow one fixed initial
+direction through all three epochs. The evolution records both
+accelerations, the relative drift, the number difference, integrated
+relative inflow, and continuity residual. The proper density contrast
+difference includes the volume correction in the ordinary chart.
+The two witnesses need not coincide. Each witness tests a linear
+response on the diagnostic basis, without selecting physical modes.

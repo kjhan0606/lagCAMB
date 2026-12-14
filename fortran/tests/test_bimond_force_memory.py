@@ -41,3 +41,51 @@ class ForceMemory(unittest.TestCase):
         data["cases"][0]["samples"][1]["tau"] = ".0006"
         with self.assertRaises(ValueError):
             audit(data)
+
+    def test_common_relative_and_shared(self):
+        for twin_sign, counts in ((1, (1, 0, 0)), (-1, (0, 1, 0)), (0, (0, 0, 1))):
+            data = example()
+            for case in data["cases"]:
+                for j, sample in enumerate(case["samples"]):
+                    f = sample["mesh_acceleration"]
+                    f["ordinary"][5] = j
+                    f["twin"][5] = j * twin_sign
+            for case in audit(data)["cases"]:
+                result = case["delayed_channels"]
+                self.assertEqual(result["status"], "resolved")
+                self.assertEqual(tuple(result[key] for key in ("common_only", "relative_only", "shared")), counts)
+
+    def test_delayed_relative_transport(self):
+        data = example()
+        with mp.workdps(65):
+            for case in data["cases"]:
+                for s in case["samples"]:
+                    t = mp.mpf(s["tau"])
+                    # a=1, relative acceleration t, drift t^2/2, count -k t^3/6.
+                    for sector, sign in (("ordinary", 1), ("twin", -1)):
+                        s["mesh_acceleration"][sector][5] = sign * t / 2
+                        chart = s["ordinary_volume_chart"]
+                        chart[sector + "_dz_dtau"][5] = sign * t**2 / 4
+                        count = -sign * 10 * t**3 / 12
+                        chart[sector + "_count"][5] = count
+                        s["transport"]["volume_" + sector + "_count"]["integral"][5] = count
+                    chart["proper_minus_count_difference"][5] = t**2
+            for case in audit(data)["cases"]:
+                result = case["delayed_channels"]["relative"]
+                first, mid, last = result["evolution"]
+                self.assertLess(abs(first["acceleration"]), 1.e-25)
+                self.assertAlmostEqual(float(abs(last["acceleration"])), .001)
+                self.assertAlmostEqual(float(last["number_gap"] / mid["number_gap"]), 8.)
+                self.assertAlmostEqual(float(abs(last["proper_density_gap"] - last["number_gap"])), 1.e-6)
+                self.assertLess(abs(last["continuity_error"]), 1.e-35)
+
+    def test_cancellation(self):
+        data = example()
+        for case in data["cases"]:
+            for s in case["samples"][1:]:
+                s["mesh_acceleration"]["twin"] = list(s["mesh_acceleration"]["ordinary"])
+                s["mesh_acceleration"]["twin"][5] = "1e-28"
+        for case in audit(data)["cases"]:
+            channels = case["delayed_channels"]
+            self.assertEqual(channels["relative"]["status"], "unresolved_cancellation")
+            self.assertNotIn("shared", channels)

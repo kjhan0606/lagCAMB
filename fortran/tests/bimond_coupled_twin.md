@@ -83,3 +83,24 @@ ordinary-only cosmology generally has different coefficients. No
 inequality between the two cosmological histories follows from the
 fixed-background count. Positive kinetic energy alone also leaves
 gradient stability untested.
+
+## Coordinate currents in the coupled basis
+
+For each of the twelve columns, the output gives the sine amplitudes
+ordinary_dz_dtau = −S and twin_dz_dtau = −D′/k in the ordinary dust
+clock. The count contrasts use cosine amplitudes. Ordinary count is
+the proper density contrast reconstructed from the lapse plus 3 zeta.
+Twin count is D. The twin covariant momentum is b² (T − D′/k) / X.
+
+At each accepted Gauss stage the code integrates −k times each
+coordinate velocity and the momentum drive k X phihat. The midpoint
+and endpoint changes from the initial slice must agree with the
+cumulative integrals to a relative row norm of 1e−10 with a 1e−30
+scale floor. Each row retains its signed residuals. Ordinary count
+compares an algebraic density reconstruction against integrated flux.
+Twin count tests the collocation kinematics since D′ belongs to the
+integrated state. The momentum check also probes the time dependence
+of the twin geometry and shift.
+
+The coordinate velocities depend on gauge. They are neither velocities
+in km/s nor transfer functions for an initial-condition generator.

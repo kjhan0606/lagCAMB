@@ -598,3 +598,37 @@ def reconstruction_residuals(history, time, shift_acceleration):
             maximum_lapse = max(maximum_lapse, abs(lapse) / scale)
             density[0, column] = reconstruction.dust_density_perturbation
         return {"retained_relative": maximum_retained, "lapse_relative": maximum_lapse}, density
+
+
+def coupled_currents(operator, basis):
+    """Sine velocities dz/dtau and twin covariant momentum in the ordinary dust clock."""
+    fields = tuple(map(str, operator.system.dynamic_fields))
+    if fields != ("zeta", "phihat", "zetahat", "ellhat", "chi", "D_twin") or basis.rows != 12:
+        raise ValueError("Expected the coupled six-field scalar system")
+    k, b, lapse = (operator.background[operator.system.symbols[name]] for name in ("k", "b", "X"))
+    if not all(mp.isfinite(x) and x > 0 for x in (k, b, lapse)):
+        raise ValueError("Invalid wavenumber or twin geometry")
+    shift, _ = shift_and_rate(operator, basis)
+    ordinary_velocity = -shift[0, :]
+    twin_velocity = -basis[11, :] / k
+    momentum = b**2 / lapse * (twin_velocity + shift[1, :])
+    return ordinary_velocity, twin_velocity, momentum
+
+
+def coupled_transport(history):
+    """Integrate two coordinate inflows and the twin lapse drive over every accepted step."""
+    with mp.workdps(history.dps):
+        nodes, weights, *_ = gauss_coefficients(history.stage_count)
+        integrated = mp.zeros(3, 12)
+        endpoints = [integrated.copy()]
+        for step in history.steps:
+            for node, weight in zip(nodes, weights, strict=True):
+                time = step.start + node * step.width
+                operator = history.background.operator(time)
+                basis, _ = step.evaluate(time)
+                ordinary, twin, _ = coupled_currents(operator, basis)
+                k, lapse = (operator.background[operator.system.symbols[name]] for name in ("k", "X"))
+                for i, rate in enumerate((-k * ordinary, -k * twin, k * lapse * basis[1, :])):
+                    integrated[i, :] = integrated[i, :] + weight * step.width * rate
+            endpoints.append(integrated.copy())
+        return endpoints

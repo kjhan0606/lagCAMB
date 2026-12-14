@@ -104,8 +104,10 @@ def case(system, sign):
     if bg.branch != sign:
         raise ValueError("Wrong interaction branch")
     coarse, fine = [history.ScalarHistory(bg, steps=count, stages=6) for count in (2, 4)]
+    transport = history.coupled_transport(fine)
     samples = []
-    for t in (mp.mpf(0), bg.end_time / 2, bg.end_time):
+    for index in (0, 2, 4):
+        t = fine.endpoint_times[index]
         op = bg.operator(t)
         matrix, _ = fine.evaluate(t)
         reference, _ = coarse.evaluate(t)
@@ -123,10 +125,28 @@ def case(system, sign):
             raise ValueError("Inertia and kinetic spectrum disagree")
         twin = matrix[5, :] - 2 * matrix[2, :] - matrix[3, :]
         ordinary /= op.background[system.symbols["dust_density"]]
-        samples.append(dict(tau=t, inertia=inertia, kinetic=eig, negative_directions=sum(x < 0 for x in eig),
+        vo, vt, momentum = history.coupled_currents(op, matrix)
+        count = ordinary + 3 * matrix[0, :]
+        if index == 0:
+            initial = [count, matrix[5, :], momentum]
+        balance = {}
+        for i, (name, value) in enumerate(zip(
+            ("ordinary_count", "twin_count", "twin_momentum"), (count, matrix[5, :], momentum), strict=True
+        )):
+            change_row = value - initial[i]
+            flux = transport[index][i, :]
+            error_row = change_row - flux
+            balance[name] = dict(integral=list(flux), residual=list(error_row))
+            scale = max(mp.norm(change_row), mp.norm(flux), mp.mpf("1e-30"))
+            if index:
+                require(mp.norm(error_row) / scale, "1e-10", name + " balance")
+        samples.append(dict(tau=t, ordinary_dz_dtau=list(vo), twin_dz_dtau=list(vt),
+                            twin_momentum=list(momentum), ordinary_count=list(count),
+                            twin_count=list(matrix[5, :]), transport=balance,
+                            inertia=inertia, kinetic=eig, negative_directions=sum(x < 0 for x in eig),
                             geodesic_residual=residual, refinement=change, reconstruction=raw,
                             ordinary_delta=list(ordinary), twin_delta=list(twin),
-                            relative_count=list(ordinary + 3 * matrix[0, :] - matrix[5, :])))
+                            relative_count=list(count - matrix[5, :])))
     return dict(branch=sign, initial={key: str(value) for key, value in seed.items()}, samples=samples,
                 maximum_constraint=bg.maximum_constraint, maximum_tadpole=bg.maximum_tadpole,
                 maximum_dense_defect=fine.maximum_dense_defect_relative)

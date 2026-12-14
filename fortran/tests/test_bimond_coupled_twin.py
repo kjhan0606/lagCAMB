@@ -9,7 +9,7 @@ import mpmath as mp
 import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
-from bimond_history import ScalarHistory, reconstruction_residuals, shift_and_rate
+from bimond_history import ScalarHistory, coupled_currents, coupled_transport, reconstruction_residuals, shift_and_rate
 from bimond_scalar import ScalarReductionError, constrained_scalar_system, twin_dust_action
 from verify_bimond_coupled_twin import check_geodesic, operator_inertia, twin_inertia
 
@@ -87,12 +87,43 @@ class CoupledTests(unittest.TestCase):
                     self.assertEqual(operator_inertia(op)["additional_negative"], 0)
                     self.assertGreater(abs(shift[1, 11]), 0)
                     self.assertGreater(abs(matrix[1, 5]), 0)
+                    vo, vt, momentum = coupled_currents(op, matrix)
+                    self.assertEqual(mp.norm(vo + shift[0, :]), 0)
+                    self.assertLess(mp.norm(3 * vt + matrix[11, :]), mp.mpf("1e-50"))
+                    self.assertEqual(mp.norm(momentum - (vt + shift[1, :])), 0)
+                    start, end = coupled_transport(history)
+                    self.assertEqual(mp.norm(start), 0)
+                    self.assertLess(mp.norm(end[1, :] - matrix[5, :] + mp.eye(12)[5, :]), mp.mpf("1e-50"))
+                    p0 = coupled_currents(op, mp.eye(12))[2]
+                    self.assertLess(mp.norm(end[2, :] - momentum + p0), mp.mpf("1e-50"))
                     for bad in (dict(alpha=-1), dict(twin_mass=0), dict(twin_mass=-1)):
                         with self.assertRaises(ScalarReductionError):
                             system.evaluate({**values, **bad})
                 else:
+                    with self.assertRaises(ValueError):
+                        coupled_currents(op, matrix)
                     with self.assertRaises(ScalarReductionError):
                         system.evaluate({**values, "twin_mass": 2})
+
+    def test_ordinary_inflow_sign_and_cumulative_time(self):
+        with mp.workdps(60):
+            system, values = fixture(True)
+            op = system.evaluate(values, dps=60)
+            # Impose S = zeta in the shift reconstruction of a manufactured history.
+            op.blocks["E"][0, 0] = -op.blocks["Ay"][0, 0]
+
+            def evaluate(t):
+                basis = mp.eye(12)
+                basis[0, 0] = 1 + t**3
+                return basis, None
+
+            steps = [SimpleNamespace(start=mp.mpf(i), width=mp.mpf(1), evaluate=evaluate) for i in range(2)]
+            history = SimpleNamespace(dps=60, stage_count=2, background=SimpleNamespace(operator=lambda t: op),
+                                      steps=steps)
+            for t, integral in enumerate(coupled_transport(history)):
+                expected = 3 * (t + mp.mpf(t)**4 / 4)
+                self.assertLess(abs(integral[0, 0] - expected), mp.mpf("1e-50"))
+                self.assertEqual(mp.norm(integral[0, 1:]), 0)
 
     def test_twin_inertia_shift_crossing(self):
         with mp.workdps(65):

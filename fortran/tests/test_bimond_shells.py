@@ -63,3 +63,61 @@ class ShellTest(unittest.TestCase):
         for r, m in (([1, 1], [0, 1]), ([1, 2], [1, 0]), ([1, 2], [1]), ([0, 1], [1, 1])):
             with self.assertRaises(ValueError):
                 shells.shell_fit(r, m, [0, 0], [1, 1], positive_eh=True)
+
+
+class ExponentialTest(unittest.TestCase):
+    def test_forward_and_outer_order(self):
+        with mp.workdps(70):
+            for branch in (True, False):
+                for ratio in map(mp.mpf, ("0.3", "1", "1.05", "2", "5")):
+                    last = None
+                    for t in map(mp.mpf, ("0.001", "0.1", "0.5", "1", "2", "4", "8", "16")):
+                        x = ratio * t**2
+                        target = x / (-mp.expm1(-t))
+                        b = shells.empirical_twin_fraction(x, ratio, positive_eh=branch)
+                        forward = history.spherical_force_limits(x, 0 if b is None else b * x)[int(not branch)]
+                        if b is None:
+                            self.assertIsNone(last)
+                            self.assertLess(forward.ordinary, target)
+                        else:
+                            self.assertLess(abs(forward.ordinary / target - 1), mp.mpf("1e-55"))
+                            if last is not None:
+                                self.assertGreater(b, last)
+                            last = b
+                    self.assertIsNotNone(last)
+
+    def test_low_acceleration(self):
+        with mp.workdps(40):
+            x = mp.mpf("1e-80")
+            for positive, leading in ((True, mp.sqrt(x) / 2), (False, x / 12)):
+                def fraction(ratio):
+                    return shells.empirical_twin_fraction(x, ratio, positive_eh=positive)
+
+                self.assertLess(abs(fraction(1) / leading - 1), mp.mpf("1e-35"))
+                self.assertTrue(mp.almosteq(fraction(".5"), mp.mpf(".5")))
+                self.assertIsNone(fraction("1.01"))
+
+    def test_exterior_shell_conflict(self):
+        with mp.workdps(60):
+            radii = [mp.mpf(1), mp.mpf(2)]
+            for ratio in map(mp.mpf, (".5", "1", "2")):
+                target = [1 / (-r**2 * mp.expm1(-1 / (r * mp.sqrt(ratio)))) for r in radii]
+                for branch in (True, False):
+                    fit = shells.shell_fit(radii, [1, 1], target, target, positive_eh=branch)
+                    self.assertFalse(fit.feasible)
+                    if ratio <= 1:
+                        self.assertEqual(fit.conflict, (0, 1))
+
+    def test_domain(self):
+        for x, ratio in ((0, 1), (1, -1), ("nan", 1), (1, "inf")):
+            with self.assertRaises(ValueError):
+                shells.empirical_twin_fraction(x, ratio, positive_eh=True)
+
+    def test_no_twin_fractional_residual(self):
+        with mp.workdps(90):
+            x = mp.mpf("1e-40")
+            target = x / (-mp.expm1(-mp.sqrt(x)))
+            rational, simple = history.spherical_force_limits(x, 0)
+            for pair, leading in ((rational, mp.sqrt(x) / 4), (simple, x / 24)):
+                residual = pair.ordinary / target - 1
+                self.assertLess(abs(residual / leading - 1), mp.mpf("1e-18"))

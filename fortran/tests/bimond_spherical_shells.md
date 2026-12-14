@@ -40,3 +40,28 @@ sensitivity and carries no observational calibration.
 A spherical mass profile alone does not determine a velocity
 distribution, cosmological initial modes or stability. No scalar
 transfer or galaxy simulation follows from the local comparison.
+
+## Exponential RAR as an exact target
+
+Use x = g_bar/a0, λ = g_dagger/a0, t = sqrt(x/λ) and c = 1 or 2.
+The exponential RAR gives e = x/(exp(t) − 1). Substitution gives
+
+    A = [2 sinh(t/2)/t]²
+    D = exp(t) (A − λ/c) + λ/c
+    M_t/M_b = 1 − λ/D.
+
+A physical inverse requires 0 < e < c and D ≥ λ. The latter condition
+also implies the former since D = [(exp(t) − 1)/t]² (1 − e/c).
+Where D ≥ λ, A − λ/c ≥ λ (1 − 1/c) exp(−t) ≥ 0. A increases
+strictly for t > 0. Hence D increases strictly from any feasible
+point towards larger t. Outside the baryon distribution t decreases
+outwards, so the required mass at a feasible inner radius exceeds
+the required mass at any feasible outer radius. A nonnegative twin
+density cannot give exact agreement at two distinct exterior radii.
+
+At λ = 1 the required mass fractions are asymptotic to x/12 and
+sqrt(x)/2 for c = 1 and 2 respectively. Even without twins the
+fractional acceleration excess over the empirical fit tends to
+zero as x/24 and sqrt(x)/4 respectively. Exact mismatch therefore
+does not imply a detectable signal. The result concerns the analytic
+fit under isolated spherical symmetry, without observational scatter.

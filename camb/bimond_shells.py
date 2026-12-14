@@ -76,3 +76,28 @@ def shell_fit(radii, baryons, lower, upper, *, positive_eh: bool) -> ShellFit:
             return ShellFit(False, (), (owner, i))
         result.append(current)
     return ShellFit(True, tuple(result), None)
+
+
+def empirical_twin_fraction(x, scale_ratio, *, positive_eh: bool):
+    """Twin/baryon enclosed mass ratio for exact matching to the exponential RAR.
+
+    x = g_bar/a0 and scale_ratio = g_dagger/a0. Return None if even a
+    vanishing twin mass supplies insufficient ordinary acceleration.
+    An allowed value at one radius does not establish shell positivity.
+    """
+    if type(positive_eh) is not bool:
+        raise TypeError("Select an EH branch explicitly")
+    x, ratio = mp.mpf(x), mp.mpf(scale_ratio)
+    if not all(mp.isfinite(v) and v > 0 for v in (x, ratio)):
+        raise ValueError("Expected positive finite acceleration and scale ratio")
+    cap = 2 if positive_eh else 1
+    t = mp.sqrt(x / ratio)
+    # At matched scales the simple branch cancels through first order in t.
+    # Retain the quadratic term when the working precision cannot resolve 1+x.
+    with mp.extraprec(24 + max(0, -2 * mp.mag(t))):
+        a = (mp.sinh(t / 2) / (t / 2)) ** 2
+        excess = mp.exp(t) * (a - ratio / cap) - ratio * (1 - mp.mpf(1) / cap)
+        if excess < 0:
+            return None
+        fraction = excess / (ratio + excess)
+    return +fraction

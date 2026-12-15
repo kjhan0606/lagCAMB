@@ -49,3 +49,48 @@ def synthesize(n, modes, phases, amplitudes):
     if not np.isfinite(output).all():
         raise ValueError("Nonfinite periodic reconstruction")
     return output
+
+
+def density_closure(fields):
+    """Test div(g_o-g_t) = -A N_o + B N_t for all supplied columns and waves."""
+    data = np.asarray(fields, float)
+    if data.ndim != 4 or data.shape[1:] != (2, 3, 12) or not len(data) or not np.isfinite(data).all():
+        raise ValueError("Expected finite two-sector mesh projections")
+    # Normalize each wavelength independently to avoid hiding a weak response.
+    target = data[:, 0, 2] - data[:, 1, 2]
+    scale = np.linalg.norm(target, axis=1)
+    absolute = np.linalg.norm(data[:, :, 2], axis=2).max(axis=1)
+    if np.any(scale <= 1.e-10 * absolute):
+        return dict(status="unresolved_relative_force")
+    y = (target / scale[:, None]).ravel()
+    design = np.stack((-data[:, 0, 0], data[:, 1, 0]), axis=2) / scale[:, None, None]
+    design = design.reshape(-1, 2)
+    sizes = np.linalg.norm(design, axis=0)
+    if np.any(sizes == 0):
+        return dict(status="unresolved_count_rank")
+    unit = design / sizes
+    u, singular, vt = np.linalg.svd(unit, full_matrices=False)
+    if singular[-1] <= 1.e-8 * singular[0]:
+        return dict(status="unresolved_count_rank")
+    coeff = (vt.T @ ((u.T @ y) / singular)) / sizes
+    residual = y - design @ coeff
+    errors = np.linalg.norm(residual.reshape(-1, 12), axis=1)
+    result = dict(coefficients=coeff.tolist(), relative_errors=errors.tolist(), singular_values=singular.tolist())
+    # This is a diagnostic on binary64 projections. Keep marginal cases open.
+    status = "unresolved"
+    if errors.max() > 1.e-7:
+        status = "outside_density_span"
+        if len(data) == 1:
+            direction = residual - u @ (u.T @ residual)
+            direction /= np.linalg.norm(direction)
+            leakage = np.max(abs(unit.T @ direction))
+            response = float(target[0] @ direction)
+            if leakage > 1.e-10 or abs(response) < 0.99 * scale[0] * errors[0]:
+                return dict(result, status="unresolved_witness")
+            result.update(witness=direction.tolist(), normalized_count_leakage=float(leakage),
+                          relative_force_divergence=response)
+    elif errors.max() <= 1.e-9 and np.all(coeff > 0):
+        status = "consistent_positive_coefficients"
+    elif errors.max() <= 1.e-9 and np.min(coeff * sizes) < -1.e-7 / singular[-1]:
+        status = "wrong_coefficient_sign"
+    return dict(result, status=status)

@@ -43,3 +43,40 @@ class FourierMesh(unittest.TestCase):
         for phi in (np.inf, np.nan, 1j):
             with self.assertRaises(ValueError):
                 synthesize(8, [[1, 0, 0]], [phi], np.ones((1, 2, 3)))
+
+
+class DensityClosure(unittest.TestCase):
+    def setUp(self):
+        from bimond_fourier import density_closure
+        self.audit = density_closure
+        self.rows = np.zeros((2, 2, 3, 12))
+        self.rows[:, 0, 0, 0] = 1
+        self.rows[:, 1, 0, 1] = 1
+        self.rows[:, 0, 2, 0] = -2
+        self.rows[:, 1, 2, 1] = -3
+
+    def test_shared_weights(self):
+        self.rows[1] *= 1.e-7
+        result = self.audit(self.rows)
+        self.assertEqual(result["status"], "consistent_positive_coefficients")
+        np.testing.assert_allclose(result["coefficients"], [2, 3])
+        self.rows[1, 1, 2] *= 2
+        self.assertEqual(self.audit(self.rows[1:])["status"], "consistent_positive_coefficients")
+        shared = self.audit(self.rows)
+        self.assertEqual(shared["status"], "outside_density_span")
+        self.assertNotIn("witness", shared)
+
+    def test_invisible_direction(self):
+        self.rows[0, 0, 2, 4] = 0.3
+        result = self.audit(self.rows[:1])
+        self.assertEqual(result["status"], "outside_density_span")
+        np.testing.assert_allclose(self.rows[0, :, 0] @ result["witness"], 0., atol=1.e-12)
+        self.assertAlmostEqual(result["relative_force_divergence"], 0.3)
+
+    def test_sign_and_degeneracy(self):
+        self.rows[:, 1, 2] *= -1
+        self.assertEqual(self.audit(self.rows)["status"], "wrong_coefficient_sign")
+        self.rows[:, 1, 0] = self.rows[:, 0, 0]
+        self.assertEqual(self.audit(self.rows)["status"], "unresolved_count_rank")
+        self.rows[:, 1, 2] = self.rows[:, 0, 2]
+        self.assertEqual(self.audit(self.rows)["status"], "unresolved_relative_force")

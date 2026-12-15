@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond"))
 from chart_cells import divergence
-from bimond_fourier import synthesize
+from bimond_fourier import density_closure, synthesize
 from chart_field_replay import endpoint
 from chart_replay import BASIS, branch
 from lattice_chart import kernel
@@ -54,7 +54,7 @@ def replay(reports, library):
     basis = np.prod(np.sinc(MODES / N), axis=1)[:, None] * np.cos(angles)
     project = basis / np.sum(basis**2, axis=1)[:, None]
     np.testing.assert_allclose(project @ basis.T, np.eye(2), atol=1.e-13)
-    rows, statuses = [], set()
+    rows, statuses, closure = [], set(), []
     for pair in zip(*(report["cases"] for report in reports), strict=True):
         if pair[0]["initial"] != pair[1]["initial"]:
             raise ValueError("Inconsistent background seeds")
@@ -83,14 +83,22 @@ def replay(reports, library):
                     measured[:, sector, :, j] = project @ np.stack([v.ravel() for v in data], axis=1)
             if not np.isfinite(maximum).all() or maximum.max() > 1.e-11:
                 raise ValueError("Native fields disagree with the complex Fourier synthesis")
+            verified = True
             for i, case in enumerate(pair):
                 k = reports[i]["k"]
                 check = endpoint(case["samples"][epoch], k, measured[i])
+                verified &= all(row["status"] == "matched" for channel in check.values() for row in channel.values())
                 statuses.update(row["status"] for channel in check.values() for row in channel.values())
                 rows.append(dict(branch=case["branch"], epoch=epoch, k=k, endpoint=check,
                                  combined_field_errors=maximum.tolist()))
+            test = dict(branch=pair[0]["branch"], epoch=epoch, status="unverified_endpoint")
+            if verified:
+                test.update(status="evaluated", shared=density_closure(measured),
+                            by_k={str(r["k"]): density_closure(measured[i:i+1]) for i, r in enumerate(reports)})
+            closure.append(test)
     status = "mismatch" if "mismatch" in statuses else ("matched" if statuses == {"matched"} else "unresolved")
-    return dict(endpoint_status=status, modes=MODES.tolist(), box=BOX, mesh=N, phases_rad=PHASES.tolist(), steps=rows,
+    return dict(endpoint_status=status, density_closure=closure,
+                modes=MODES.tolist(), box=BOX, mesh=N, phases_rad=PHASES.tolist(), steps=rows,
                 physical_transfer_functions=False, primordial_initial_modes=False)
 
 

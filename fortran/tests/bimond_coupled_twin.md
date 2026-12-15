@@ -512,3 +512,35 @@ then maximized over all twelve basis columns. Both k rows carry the
 same combined-field result at a given branch and epoch. An error above
 1e-11 stops the replay. This check takes the propagated amplitudes as
 given. Accuracy of the amplitudes is a separate endpoint comparison.
+
+### Can the mesh counts source the relative force?
+
+In the quasistatic two-sector prescription the common phantom force
+cancels from the acceleration difference. A necessary continuum test
+in the shared volume chart is
+
+    div(g_o - g_t) = -A N_o + B N_t
+
+with positive sector coefficients A and B at a fixed epoch. The two
+counts are dimensionless contrasts. The divergence uses code time and
+unit-box coordinates. Allowing both coefficients to float relaxes the
+mass normalization and omits particle assignment and force interpolation.
+
+The density_closure entries in two_scales.json require endpoint agreement
+for both waves before evaluating the relation. Each fit uses the twelve
+signed basis columns, first at each k and then stacked at fixed branch
+and time. Normalize each wavelength by the norm of the relative force
+divergence and each design column to unit length before the SVD. Report
+the fitted coefficients in the original units. Relative residuals above
+1e-7 indicate a failure of the span test. Residuals at most 1e-9 with
+positive fitted coefficients indicate consistency on the tested columns.
+Near cancellation, poor rank and intermediate residuals can leave the
+test unresolved. The tolerances are numerical diagnostics.
+
+A single-wave failure supplies a normalized initial direction with
+vanishing coordinate count changes at the tested endpoint and a
+nonzero relative force divergence. A shared fit alone can fail because
+the coefficients differ across k. Such a failure supplies no single-wave
+witness. Neither test selects physical initial modes, removes kinetic
+instabilities or checks the common acceleration. The full diagnostic
+basis can contain directions excluded by a physical primordial model.

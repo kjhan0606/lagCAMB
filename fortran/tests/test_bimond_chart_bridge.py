@@ -71,6 +71,11 @@ class Bridge(unittest.TestCase):
             dual = replay([low, data], lib)
             self.assertEqual(dual["endpoint_status"], "mismatch" if bias else "matched")
             self.assertEqual(len(dual["steps"]), 8)
+            self.assertEqual(len(dual["density_closure"]), 4)
+            for point in dual["density_closure"]:
+                self.assertEqual(point["status"], "unverified_endpoint" if bias else "evaluated")
+                if not bias:
+                    self.assertEqual(set(point["by_k"]), {"5", "10"})
             for step in dual["steps"]:
                 self.assertLess(max(map(max, step["combined_field_errors"])), 1.e-11)
                 drift = step["endpoint"]["count_rate"]["ordinary_minus_twin"]

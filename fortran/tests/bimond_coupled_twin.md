@@ -544,3 +544,23 @@ the coefficients differ across k. Such a failure supplies no single-wave
 witness. Neither test selects physical initial modes, removes kinetic
 instabilities or checks the common acceleration. The full diagnostic
 basis can contain directions excluded by a physical primordial model.
+
+### Independent check before subtraction of the two sector forces
+
+The two-scale report retains mesh_status and a separate producer
+comparison. Use 65 decimal digits for arithmetic on the archived
+45-digit rows. Subtract the two acceleration amplitudes before
+multiplying by k times a to the fourth power. Normalize each wave
+as in the mesh fit, then orthogonalize the signed count columns by
+Gram-Schmidt. Report the two fitted coefficients and per-wave
+residual norms as decimal strings. Extra arithmetic precision cannot
+restore missing digits in the archive.
+
+Retain an outside-span classification only when the producer residual
+also exceeds 1e-7. For one wavelength, apply the same mesh witness to
+the producer rows. Require normalized count leakage at most 1e-10,
+positive signed relative response and agreement within 1e-8 of the
+producer relative-force norm. For small residuals require agreement
+on the sign of the smaller normalized coefficient away from zero.
+Disagreement leaves the result unresolved. A producer fit never
+overrides a mesh cancellation or failed endpoint comparison.

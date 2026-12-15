@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond"))
 from chart_cells import divergence
-from bimond_fourier import density_closure, synthesize
+from bimond_fourier import checked_closure, synthesize
 from chart_field_replay import endpoint
 from chart_replay import BASIS, branch
 from lattice_chart import kernel
@@ -93,8 +93,10 @@ def replay(reports, library):
                                  combined_field_errors=maximum.tolist()))
             test = dict(branch=pair[0]["branch"], epoch=epoch, status="unverified_endpoint")
             if verified:
-                test.update(status="evaluated", shared=density_closure(measured),
-                            by_k={str(r["k"]): density_closure(measured[i:i+1]) for i, r in enumerate(reports)})
+                samples = [(r["k"], c["samples"][epoch]) for r, c in zip(reports, pair, strict=True)]
+                test.update(status="evaluated", shared=checked_closure(measured, samples),
+                            by_k={str(k): checked_closure(measured[i:i+1], samples[i:i+1])
+                                  for i, (k, _) in enumerate(samples)})
             closure.append(test)
     status = "mismatch" if "mismatch" in statuses else ("matched" if statuses == {"matched"} else "unresolved")
     return dict(endpoint_status=status, density_closure=closure,

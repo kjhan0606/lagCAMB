@@ -80,3 +80,25 @@ class DensityClosure(unittest.TestCase):
         self.assertEqual(self.audit(self.rows)["status"], "unresolved_count_rank")
         self.rows[:, 1, 2] = self.rows[:, 0, 2]
         self.assertEqual(self.audit(self.rows)["status"], "unresolved_relative_force")
+
+    def test_decimal_control(self):
+        from bimond_fourier import checked_closure
+
+        sample = dict(scale_factor="0.5", ordinary_volume_chart={}, mesh_acceleration={})
+        for i, name in enumerate(("ordinary", "twin")):
+            sample["ordinary_volume_chart"][name + "_count"] = self.rows[0, i, 0].tolist()
+            sample["mesh_acceleration"][name] = (2 * self.rows[0, i, 2]).tolist()
+        sources = [(8, sample)]
+        self.assertEqual(checked_closure(self.rows, sources * 2)["status"], "consistent_positive_coefficients")
+        self.rows[0, 0, 2, 4] = 0.3
+        self.assertEqual(checked_closure(self.rows[:1], sources)["status"], "unresolved_source_disagreement")
+        sample["mesh_acceleration"]["ordinary"][4] = "0.6"
+        result = checked_closure(self.rows[:1], sources)
+        self.assertEqual(result["status"], "outside_density_span")
+        self.assertAlmostEqual(float(result["producer"]["relative_force_divergence"]), 0.3)
+        sample["mesh_acceleration"]["ordinary"][4] = "1000000000000000000.6"
+        sample["mesh_acceleration"]["twin"][4] = "1000000000000000000"
+        self.rows[0, :, 2, 4] = 5.e17
+        result = checked_closure(self.rows[:1], sources)
+        self.assertEqual(result["status"], "unresolved_relative_force")
+        self.assertGreater(float(result["producer"]["relative_errors"][0]), 0.08)

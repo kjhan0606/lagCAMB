@@ -94,3 +94,72 @@ def density_closure(fields):
     elif errors.max() <= 1.e-9 and np.min(coeff * sizes) < -1.e-7 / singular[-1]:
         status = "wrong_coefficient_sign"
     return dict(result, status=status)
+
+
+def checked_closure(fields, samples):
+    """Compare native relative projections against decimal producer rows before cancellation."""
+    import mpmath as mp
+
+    result = density_closure(fields)
+    native = result["status"]
+    data = np.asarray(fields, float)
+    if len(samples) != len(data):
+        raise ValueError("Mismatched producer and mesh wavelengths")
+    with mp.workdps(65):
+        blocks = []
+        for k, sample in samples:
+            a = mp.mpf(sample["scale_factor"])
+            if not mp.isfinite(a) or not mp.isfinite(k) or min(k, a) <= 0:
+                raise ValueError("Invalid source epoch or wavelength")
+            rows = []
+            for name in ("ordinary", "twin"):
+                count = mp.matrix(sample["ordinary_volume_chart"][name + "_count"])
+                force = mp.matrix(sample["mesh_acceleration"][name])
+                if any(x.rows != 12 or x.cols != 1 or not all(map(mp.isfinite, x)) for x in (count, force)):
+                    raise ValueError("Invalid source basis")
+                rows.append((count, force))
+            (ordinary, fo), (twin, ft) = rows
+            target = k * a**4 * (fo - ft)
+            scale = mp.norm(target)
+            absolute = k * a**4 * max(mp.norm(fo), mp.norm(ft))
+            if scale <= mp.mpf("1e-30") * absolute:
+                return dict(result, mesh_status=native, status="unresolved_source_force")
+            blocks.append((-ordinary / scale, twin / scale, target / scale, scale))
+        # Orthogonalize the two count columns directly in decimal arithmetic.
+        x, z, y = [mp.matrix([v for block in blocks for v in block[i]]) for i in range(3)]
+        nx, nz = mp.norm(x), mp.norm(z)
+        if min(nx, nz) == 0:
+            return dict(result, mesh_status=native, status="unresolved_source_rank")
+        u = x / nx
+        overlap = mp.fdot(u, z)
+        perpendicular = z - overlap * u
+        length = mp.norm(perpendicular)
+        if length <= mp.mpf("1e-14") * nz:
+            return dict(result, mesh_status=native, status="unresolved_source_rank")
+        v = perpendicular / length
+        beta = mp.fdot(v, y) / length
+        alpha = (mp.fdot(u, y) - beta * overlap) / nx
+        residual = y - alpha * x - beta * z
+        errors = [mp.norm(residual[12*i:12*(i+1), :]) for i in range(len(blocks))]
+        source = dict(coefficients=[mp.nstr(c, 40) for c in (alpha, beta)],
+                      relative_errors=[mp.nstr(e, 40) for e in errors])
+        result.update(mesh_status=native, producer=source)
+        valid = False
+        if native == "outside_density_span":
+            valid = max(errors) > mp.mpf("1e-7")
+            if len(blocks) == 1:
+                direction = mp.matrix(result["witness"])
+                leakage = max(abs(mp.fdot(direction, x)) / nx, abs(mp.fdot(direction, z)) / nz)
+                response = mp.fdot(direction, y) * blocks[0][3]
+                shift = abs(response - result["relative_force_divergence"]) / blocks[0][3]
+                source.update(normalized_count_leakage=mp.nstr(leakage, 40),
+                              relative_force_divergence=mp.nstr(response, 40))
+                valid &= leakage <= mp.mpf("1e-10") and shift <= mp.mpf("1e-8") and response > 0
+        elif native in ("consistent_positive_coefficients", "wrong_coefficient_sign"):
+            expected = 1 if native == "consistent_positive_coefficients" else -1
+            valid = max(errors) <= mp.mpf("1e-9") and expected * min(alpha * nx, beta * nz) > mp.mpf("1e-9")
+        else:
+            return result
+        if not valid:
+            result["status"] = "unresolved_source_disagreement"
+        return result

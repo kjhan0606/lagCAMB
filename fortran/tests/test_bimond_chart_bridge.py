@@ -38,7 +38,7 @@ class Bridge(unittest.TestCase):
                     samples.append(dict(tau=mp.mpf(i) / 2000, scale_factor=mp.mpf(5 + i) / 10,
                                         ordinary_volume_chart={k: list(v) for k, v in chart.items()},
                                         mesh_acceleration=force))
-                cases.append(dict(branch=sign, samples=samples, chart_transport=result))
+                cases.append(dict(branch=sign, initial={"branch": sign}, samples=samples, chart_transport=result))
             data = serialized(dict(basis=labels, k=10, cases=cases, physical_transfer_functions=False,
                                    primordial_initial_modes=False), 45)
         with tempfile.TemporaryDirectory() as tmp:
@@ -58,6 +58,27 @@ class Bridge(unittest.TestCase):
             fields = subprocess.check_output(
                 [sys.executable, "-B", mesh.with_name("chart_field_replay.py"), path, lib], cwd=tmp
             )
+            sys.path.insert(0, str(mesh.parent))
+            try:
+                from bimond_two_scales import replay
+            finally:
+                sys.path.pop(0)
+            low = json.loads(path.read_text())
+            low["k"] = 5
+            with mp.workdps(75):
+                for case in low["cases"]:
+                    case["chart_transport"] = serialized(transport(labels, fixture()), 45)
+            dual = replay([low, data], lib)
+            self.assertEqual(dual["endpoint_status"], "mismatch" if bias else "matched")
+            self.assertEqual(len(dual["steps"]), 8)
+            for step in dual["steps"]:
+                drift = step["endpoint"]["count_rate"]["ordinary_minus_twin"]
+                self.assertEqual(drift["status"], "mismatch" if bias and step["k"] == 10 else "matched")
+            low["cases"][0]["samples"][1]["tau"] = "0.005"
+            with self.assertRaisesRegex(ValueError, "clocks"):
+                replay([low, data], lib)
+            with self.assertRaisesRegex(ValueError, "increasing"):
+                replay([data, low], lib)
         field_report = json.loads(fields)
         self.assertEqual(field_report["endpoint_status"], "mismatch" if bias else "matched")
         steps = field_report["steps"]

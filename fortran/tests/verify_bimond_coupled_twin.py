@@ -197,9 +197,9 @@ def canonical_drift(track, p0):
         return out
 
 
-def case(system, sign):
+def case(system, sign, wave_number=10):
     seed = equal_mass_seed(system, sign)
-    bg = history.BackgroundHistory(system, seed, k=10, end_time="0.001")
+    bg = history.BackgroundHistory(system, seed, k=wave_number, end_time="0.001")
     if bg.branch != sign:
         raise ValueError("Wrong interaction branch")
     coarse, fine = [history.ScalarHistory(bg, steps=count, stages=6) for count in (2, 4)]
@@ -305,9 +305,12 @@ if __name__ == "__main__":
         fields = list(map(str, system.dynamic_fields))
         if fields != ["zeta", "phihat", "zetahat", "ellhat", "chi", "D_twin"]:
             raise ValueError("Unexpected dynamical ordering")
-        report = dict(fields=fields, basis=fields + [name + "_dot" for name in fields], k=10,
-                      physical_transfer_functions=False, primordial_initial_modes=False,
-                      cases=[case(system, sign) for sign in (1, -1)])
-        with Path("coupled.json").open("x") as output:
-            json.dump(serialized(report, 45), output, indent=2, allow_nan=False)
-            output.write("\n")
+        if sys.argv[1:] not in ([], ["--two-scales"]):
+            raise ValueError("Expected no option or --two-scales")
+        for wave in ((10, 5) if sys.argv[1:] else (10,)):
+            report = dict(fields=fields, basis=fields + [name + "_dot" for name in fields], k=wave,
+                          physical_transfer_functions=False, primordial_initial_modes=False,
+                          cases=[case(system, sign, wave) for sign in (1, -1)])
+            with Path("coupled.json" if wave == 10 else "coupled_k5.json").open("x") as output:
+                json.dump(serialized(report, 45), output, indent=2, allow_nan=False)
+                output.write("\n")

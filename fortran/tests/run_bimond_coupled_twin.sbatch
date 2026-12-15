@@ -15,7 +15,14 @@ ramses=/home/kjhan/BackUP/rar/build/rar_qumond_amr_history_20261107
 ramses_rev=df3d494cd0a8559e14c300da4c71e759635fd70c
 revision=${1:?full Git revision}
 runner=fortran/tests/run_bimond_coupled_twin.sbatch
-test "$#" = 1
+options=()
+extra=()
+if [[ $# == 2 && $2 == --two-scales ]]; then
+    options=(--two-scales)
+    extra=(coupled_k5.json two_scales.json)
+else
+    test "$#" = 1
+fi
 test "$(git -C "$repo" rev-parse --verify "$revision^{commit}")" = "$revision"
 cmp "$0" <(git -C "$repo" show "$revision:$runner")
 root=/gpfs/kjhan/RAR_QUMOND/analysis/bimond_coupled_${SLURM_JOB_ID:?}
@@ -23,7 +30,7 @@ mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
 printf '%s\n' "$revision" > revision.txt
-files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
+files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step,two_scales}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 printf '%s\n' "$ramses_rev" > ramses_revision.txt
 mesh=(tests/bimond/{current_units,mesh_replay,chart_replay,compiled_chart,lattice_chart,chart_cells,chart_field_replay}.py patch/lagRamses/bimond_chart{,_fields}.f90)
@@ -32,7 +39,7 @@ sha256sum "${files[@]}" "${mesh[@]}" > source.sha256
 gfortran --version > compiler.txt
 gfortran -std=f2008 -O2 -fcheck=all -fPIC -shared patch/lagRamses/bimond_chart{,_fields}.f90 -o chart.so
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/verify_bimond_coupled_twin.py
+srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/verify_bimond_coupled_twin.py "${options[@]}"
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_fixed_radiation.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/mesh_replay.py coupled.json > mesh_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_replay.py coupled.json > chart_replay.json
@@ -41,16 +48,26 @@ srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B test
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_field_replay.py coupled.json ./chart.so > chart_field_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_mesh_modes.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_force_memory.py
-env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B - <<'PYTHON' > endpoint_status.txt
+if [[ -n "${options[*]}" ]]; then
+    srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_two_scales.py
+fi
+env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B - "${options[@]}" <<'PYTHON' > endpoint_status.txt
 import json
+import sys
 
-with open("chart_field_replay.json") as stream:
-    status = json.load(stream)["endpoint_status"]
-if status not in ("matched", "mismatch", "unresolved"):
-    raise ValueError("Unexpected mesh endpoint status")
-print(status)
+paths = ["chart_field_replay.json"]
+if sys.argv[1:]:
+    paths.append("two_scales.json")
+statuses = []
+for path in paths:
+    with open(path) as stream:
+        status = json.load(stream)["endpoint_status"]
+    if status not in ("matched", "mismatch", "unresolved"):
+        raise ValueError("Unexpected mesh endpoint status")
+    statuses.append(status)
+print(max(statuses, key=("matched", "unresolved", "mismatch").index))
 PYTHON
 sha256sum -c --status source.sha256
-sha256sum revision.txt ramses_revision.txt source.sha256 compiler.txt chart.so compiled_chart.json lattice_chart.json chart_field_replay.json endpoint_status.txt coupled.json fixed_radiation.json mesh_replay.json chart_replay.json mesh_modes.json force_memory.json > artifacts.sha256
+sha256sum revision.txt ramses_revision.txt source.sha256 compiler.txt chart.so compiled_chart.json lattice_chart.json chart_field_replay.json endpoint_status.txt coupled.json fixed_radiation.json mesh_replay.json chart_replay.json mesh_modes.json force_memory.json "${extra[@]}" > artifacts.sha256
 sha256sum -c --status artifacts.sha256
 printf 'Mesh endpoint comparison %s. Coupled basis diagnostics only. No physical transfers.\n' "$(cat endpoint_status.txt)" > COMPLETE

@@ -470,3 +470,28 @@ Cancellation below the numerical resolution of the sector amplitudes
 leaves a row unresolved. A detected mismatch takes precedence. The bridge
 test checks both unbiased propagation and the signed effects of a known
 integration bias through the second step.
+
+### Two wavelengths in one box
+
+The optional --two-scales argument after the revision generates
+coupled_k5.json alongside coupled.json. Both signs start with the same
+background at both dimensionless wavenumbers within each branch.
+Each wavenumber has its own scalar integration, local coordinates and
+transition matrices. The original single-scale diagnostics still use
+k = 10. No additional kinetic or stability assumption is made at k = 5.
+
+For each initial basis column, the two_scales.json replay advances the
+two trajectories without endpoint resets. The compiled RAMSES kernel
+adds both waves before projection on the 16 cubed mesh. The vectors
+(1,1,0) and (-2,0,2) share box length 2 pi sqrt(2) / 5. Distinct
+cell-average windows normalize the two projections. The diagnostic
+compares signed number contrast, negative velocity divergence and
+acceleration divergence with each producer history for ordinary matter,
+twin matter and the difference. Endpoint status gives precedence to a
+mismatch and then an unresolved branch. Read both JSON reports for
+individual statuses. The synthetic bridge test injects a drift error
+only at k = 10 and checks both reconstructed modes.
+
+This exercises superposition of linear scalar responses on prescribed
+backgrounds. Neither mode carries a primordial weighting. The replay
+does not test mode coupling, a live particle force or nonlinear growth.

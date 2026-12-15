@@ -1,0 +1,90 @@
+"""Project two separately evolved scalar histories from one native periodic mesh."""
+
+import ctypes
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond"))
+from chart_cells import divergence, geometry
+from chart_field_replay import endpoint
+from chart_replay import BASIS, branch
+from lattice_chart import kernel
+
+MODES = np.array([[1, 1, 0], [-2, 0, 2]], dtype=np.int32)
+BOX = 2 * np.pi * np.sqrt(2) / 5
+N = 16
+
+
+def propagate(case, wave, mode, library):
+    cycles = np.linalg.norm(mode)
+    update = kernel(library, mode, N, BOX)
+    amplitudes = []
+
+    def advance(a0, a1, k, transition, readout, state):
+        local = state.copy()
+        local[:4] /= cycles
+        y, force = update(a0, a1, k, transition, readout, local)
+        amplitudes.append(np.stack((y[:2], y[2:4], force), axis=2))
+        y[:4] *= cycles
+        return y, force * cycles
+
+    result = branch(case, wave, advance)
+    return result["status"], amplitudes
+
+
+def replay(reports, library):
+    for report, k in zip(reports, (5, 10), strict=True):
+        if (report["k"] != k or report["basis"] != BASIS or report["physical_transfer_functions"] is not False
+                or report["primordial_initial_modes"] is not False
+                or [c["branch"] for c in report["cases"]] != [1, -1]):
+            raise ValueError("Expected the two diagnostic histories in increasing k order")
+    native = ctypes.CDLL(str(Path(library).resolve())).bimond_chart_fields_at
+    integer = np.ctypeslib.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS")
+    real = np.ctypeslib.ndpointer(dtype=np.float64, flags="C_CONTIGUOUS")
+    native.argtypes = [ctypes.c_int] * 3 + [integer] * 2 + [real] * 3
+    native.restype = ctypes.c_int
+    xyz = np.indices((N, N, N), dtype=np.int32)[::-1].reshape(3, -1).T.copy()
+    fields = np.empty((len(xyz), 2, 10))
+    basis = np.stack([geometry(m, N)[0].ravel() for m in MODES])
+    project = basis / np.sum(basis**2, axis=1)[:, None]
+    np.testing.assert_allclose(project @ basis.T, np.eye(2), atol=1.e-13)
+    rows, statuses = [], set()
+    for pair in zip(*(report["cases"] for report in reports), strict=True):
+        if pair[0]["initial"] != pair[1]["initial"]:
+            raise ValueError("Inconsistent background seeds")
+        for left, right in zip(pair[0]["samples"], pair[1]["samples"], strict=True):
+            for key in ("tau", "scale_factor"):
+                if left[key] != right[key]:
+                    raise ValueError("Inconsistent endpoint clocks")
+        paths = [propagate(c, r["k"], m, library) for c, r, m in zip(pair, reports, MODES, strict=True)]
+        if any(status != "compared" for status, _ in paths):
+            statuses.add("unresolved")
+            rows.append(dict(branch=pair[0]["branch"], unavailable=[status for status, _ in paths]))
+            continue
+        for epoch in (1, 2):
+            measured = np.empty((2, 2, 3, 12))
+            for j in range(12):
+                amp = np.ascontiguousarray(np.stack([path[epoch-1][:, j, :] for _, path in paths]))
+                if native(N, len(xyz), 2, xyz, MODES, np.zeros(2), amp, fields):
+                    raise ValueError("Two-mode field reconstruction failed")
+                for sector in range(2):
+                    grid = fields[:, sector].reshape(N, N, N, 10)
+                    data = (grid[..., 0], -divergence(grid[..., 4:7]), divergence(grid[..., 7:10]))
+                    measured[:, sector, :, j] = project @ np.stack([v.ravel() for v in data], axis=1)
+            for i, case in enumerate(pair):
+                k = reports[i]["k"]
+                check = endpoint(case["samples"][epoch], k, measured[i])
+                statuses.update(row["status"] for channel in check.values() for row in channel.values())
+                rows.append(dict(branch=case["branch"], epoch=epoch, k=k, endpoint=check))
+    status = "mismatch" if "mismatch" in statuses else ("matched" if statuses == {"matched"} else "unresolved")
+    return dict(endpoint_status=status, modes=MODES.tolist(), box=BOX, mesh=N, steps=rows,
+                physical_transfer_functions=False, primordial_initial_modes=False)
+
+
+if __name__ == "__main__":
+    inputs = [json.loads(Path(path).read_text()) for path in ("coupled_k5.json", "coupled.json")]
+    with Path("two_scales.json").open("x") as stream:
+        json.dump(replay(inputs, "chart.so"), stream, indent=2, allow_nan=False)

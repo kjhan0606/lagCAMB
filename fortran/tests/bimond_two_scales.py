@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond"))
 from chart_cells import divergence
-from bimond_fourier import checked_closure, synthesize
+from bimond_fourier import checked_closure, equal_mass_closure, synthesize
 from chart_field_replay import endpoint
 from chart_replay import BASIS, branch
 from lattice_chart import kernel
@@ -55,6 +55,7 @@ def replay(reports, library):
     project = basis / np.sum(basis**2, axis=1)[:, None]
     np.testing.assert_allclose(project @ basis.T, np.eye(2), atol=1.e-13)
     rows, statuses, closure = [], set(), []
+    equal_mass = []
     for pair in zip(*(report["cases"] for report in reports), strict=True):
         if pair[0]["initial"] != pair[1]["initial"]:
             raise ValueError("Inconsistent background seeds")
@@ -65,8 +66,10 @@ def replay(reports, library):
         paths = [propagate(c, r["k"], m, library) for c, r, m in zip(pair, reports, MODES, strict=True)]
         if any(status != "compared" for status, _ in paths):
             statuses.add("unresolved")
+            equal_mass.append(dict(branch=pair[0]["branch"], status="unverified_endpoint"))
             rows.append(dict(branch=pair[0]["branch"], unavailable=[status for status, _ in paths]))
             continue
+        history, sources = [], []
         for epoch in (1, 2):
             maximum = np.zeros((2, 10))
             measured = np.empty((2, 2, 3, 12))
@@ -94,12 +97,18 @@ def replay(reports, library):
             test = dict(branch=pair[0]["branch"], epoch=epoch, status="unverified_endpoint")
             if verified:
                 samples = [(r["k"], c["samples"][epoch]) for r, c in zip(reports, pair, strict=True)]
+                history.append(measured)
+                sources.extend(samples)
+                test["equal_mass"] = equal_mass_closure(measured, samples)
                 test.update(status="evaluated", shared=checked_closure(measured, samples),
                             by_k={str(k): checked_closure(measured[i:i+1], samples[i:i+1])
                                   for i, (k, _) in enumerate(samples)})
             closure.append(test)
+        joint = (equal_mass_closure(np.concatenate(history), sources) if len(history) == 2
+                 else dict(status="unverified_endpoint"))
+        equal_mass.append(dict(branch=pair[0]["branch"], **joint))
     status = "mismatch" if "mismatch" in statuses else ("matched" if statuses == {"matched"} else "unresolved")
-    return dict(endpoint_status=status, density_closure=closure,
+    return dict(endpoint_status=status, density_closure=closure, equal_mass_history=equal_mass,
                 modes=MODES.tolist(), box=BOX, mesh=N, phases_rad=PHASES.tolist(), steps=rows,
                 physical_transfer_functions=False, primordial_initial_modes=False)
 

@@ -163,3 +163,53 @@ def checked_closure(fields, samples):
         if not valid:
             result["status"] = "unresolved_source_disagreement"
         return result
+
+
+def equal_mass_closure(fields, samples):
+    """Intersect positive C ranges for div(g_o-g_t) = C a (N_t-N_o)."""
+    import mpmath as mp
+
+    data = np.asarray(fields, float)
+    if data.shape != (len(samples), 2, 3, 12) or not len(data) or not np.isfinite(data).all():
+        raise ValueError("Invalid equal-mass endpoints")
+    with mp.workdps(65):
+        rows = []
+        for mesh, (k, sample) in zip(data, samples, strict=True):
+            a = mp.mpf(sample["scale_factor"])
+            if not mp.isfinite(k) or not mp.isfinite(a) or min(k, a) <= 0:
+                raise ValueError("Invalid scale or wave")
+            sectors = ("ordinary", "twin")
+            count = [mp.matrix(sample["ordinary_volume_chart"][s + "_count"]) for s in sectors]
+            force = [mp.matrix(sample["mesh_acceleration"][s]) for s in sectors]
+            if any(r.rows != 12 or r.cols != 1 or not all(map(mp.isfinite, r)) for r in count + force):
+                raise ValueError("Invalid producer columns")
+            x = a * (count[1] - count[0])
+            y = k * a**4 * (force[0] - force[1])
+            nx, ny = mp.norm(x), mp.norm(y)
+            if (nx <= mp.mpf("1e-10") * a * max(map(mp.norm, count))
+                    or ny <= mp.mpf("1e-10") * k * a**4 * max(map(mp.norm, force))):
+                return dict(status="unresolved_cancellation", k=k, scale_factor=str(a))
+            mx = a * (mp.matrix(mesh[1, 0].tolist()) - mp.matrix(mesh[0, 0].tolist()))
+            my = mp.matrix(mesh[0, 2].tolist()) - mp.matrix(mesh[1, 2].tolist())
+            error = max(mp.norm(mx-x)/nx, mp.norm(my-y)/ny)
+            if error > mp.mpf("1e-10"):
+                return dict(status="unresolved_projection", k=k, scale_factor=str(a), error=mp.nstr(error, 16))
+            best = mp.fdot(x, y) / nx**2
+            residual = mp.norm(y - best*x) / ny
+            rows.append((best, residual, ny/nx, dict(k=k, scale_factor=str(a), best=mp.nstr(best, 24),
+                                                    residual=mp.nstr(residual, 16), mesh_error=mp.nstr(error, 16))))
+
+        def interval(tolerance):
+            lo, hi = mp.mpf(0), mp.inf
+            for best, residual, ratio, _ in rows:
+                if residual > tolerance:
+                    return None
+                half = ratio * mp.sqrt(tolerance**2 - residual**2)
+                lo, hi = max(lo, best-half), min(hi, best+half)
+            if hi < lo or hi <= 0:
+                return None
+            return [mp.nstr(lo, 24), mp.nstr(hi, 24)]
+
+        tight, loose = interval(mp.mpf("1e-9")), interval(mp.mpf("1e-7"))
+        status = "consistent" if tight else "incompatible" if not loose else "unresolved"
+        return dict(status=status, tight=tight, loose=loose, endpoints=[r[-1] for r in rows])

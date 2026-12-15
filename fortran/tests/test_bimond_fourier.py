@@ -102,3 +102,32 @@ class DensityClosure(unittest.TestCase):
         result = checked_closure(self.rows[:1], sources)
         self.assertEqual(result["status"], "unresolved_relative_force")
         self.assertGreater(float(result["producer"]["relative_errors"][0]), 0.08)
+
+    def test_equal_mass_clock_and_sign(self):
+        from bimond_fourier import equal_mass_closure
+
+        def check(data):
+            samples = []
+            for mesh, (k, a) in zip(data, [(5, 0.5), (10, 1.)], strict=True):
+                chart, forces = {}, {}
+                for i, label in enumerate(("ordinary", "twin")):
+                    chart[label + "_count"] = mesh[i, 0].tolist()
+                    forces[label] = (mesh[i, 2] / (k*a**4)).tolist()
+                samples.append((k, dict(scale_factor=a, ordinary_volume_chart=chart, mesh_acceleration=forces)))
+            return equal_mass_closure(data, samples)
+
+        # Both unconstrained coefficients are positive but unequal.
+        self.assertEqual(check(self.rows)["status"], "incompatible")
+        self.rows[:, 1, 2, 1] = -2.
+        self.assertEqual(check(self.rows)["status"], "incompatible")
+        self.rows[0, :, 2] *= .5
+        result = check(self.rows)
+        self.assertEqual(result["status"], "consistent")
+        self.assertLess(float(result["tight"][0]), 2.)
+        self.assertGreater(float(result["tight"][1]), 2.)
+        self.rows[1, :, 2] *= 1 + 5.e-8
+        self.assertEqual(check(self.rows)["status"], "unresolved")
+        self.rows[:, :, 2] *= -1
+        self.assertEqual(check(self.rows)["status"], "incompatible")
+        self.rows[:, 1, 0] = self.rows[:, 0, 0]
+        self.assertEqual(check(self.rows)["status"], "unresolved_cancellation")

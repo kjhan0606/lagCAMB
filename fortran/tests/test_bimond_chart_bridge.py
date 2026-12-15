@@ -72,6 +72,9 @@ class Bridge(unittest.TestCase):
             self.assertEqual(dual["endpoint_status"], "mismatch" if bias else "matched")
             self.assertEqual(len(dual["steps"]), 8)
             self.assertEqual(len(dual["density_closure"]), 4)
+            self.assertEqual(len(dual["equal_mass_history"]), 2)
+            for test in dual["equal_mass_history"]:
+                self.assertEqual(test["status"], "unverified_endpoint" if bias else "incompatible")
             for point in dual["density_closure"]:
                 self.assertEqual(point["status"], "unverified_endpoint" if bias else "evaluated")
                 if not bias:

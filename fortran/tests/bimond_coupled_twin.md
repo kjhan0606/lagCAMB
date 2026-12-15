@@ -564,3 +564,34 @@ producer relative-force norm. For small residuals require agreement
 on the sign of the smaller normalized coefficient away from zero.
 Disagreement leaves the result unresolved. A producer fit never
 overrides a mesh cancellation or failed endpoint comparison.
+
+### Equal comoving mass in the supercomoving Poisson equation
+
+The coupled fixture sets equal conserved comoving dust masses. Test
+the additional hypothesis of a common Newtonian coupling in the ordinary
+volume chart. The periodic difference source in lagRamses subtracts
+the twin mass per cell from the ordinary mass per cell. With fixed
+reference density and supercomoving time the continuum limit requires
+
+    div(g_o - g_t) = C a (N_t - N_o),   C > 0.
+
+The constant includes the mean density of one sector in code units.
+Allow C to vary between background branches. Fit a single value across
+both wavelengths at each epoch, then across both epochs in
+equal_mass_history. A free positive coefficient still relaxes the
+absolute mass calibration. The hypothesis need not hold for two
+relativistic metrics with distinct clocks.
+
+Set x = a (N_t - N_o) and y = k a^4 (f_o - f_t) for each twelve-column
+producer block. Check both differences against the native mesh before
+using the decimal rows. For c = dot(x,y)/dot(x,x) and relative residual
+r = norm(y-c x)/norm(y), the relative tolerance e permits
+
+    |C-c| <= norm(y)/norm(x) sqrt(e^2-r^2)
+
+when r <= e. Intersect all intervals with the positive half-line.
+A lower endpoint of zero is open. A common interval at 1e-9 passes
+the diagnostic. An empty intersection at 1e-7 fails. Intermediate
+precision, severe cancellation, projection disagreement or an
+unverified endpoint prevents a definite classification. No fit
+establishes stability, a primordial spectrum or a nonlinear force law.

@@ -58,3 +58,44 @@ class Current(unittest.TestCase):
         d[0, 0] = -.125
         with self.assertRaises(ValueError):
             self.audit.current(d, np.ones_like(d))
+
+    def curvature(self, velocity, acceleration):
+        modes = np.array([[1, 1, 0], [0, 1, 2]])
+        amplitudes = np.zeros((2, 2, 3))
+        amplitudes[0, :, 1] = [velocity, -velocity]
+        amplitudes[1, :, 2] = [acceleration, -acceleration]
+        fields = synthesize(8, modes, [.31, -.23], amplitudes)
+        _, output = self.mix.particle_mix(fields, modes, np.zeros((2, 8**3)))
+        return output["current"]["curvature"]
+
+    def test_curvature_parity(self):
+        self.assertEqual(self.curvature(0, 0)["status"], "static")
+        for velocity, acceleration in [(0, 2), (1, 0), (1, 2)]:
+            data = self.curvature(velocity, acceleration)["sectors"]
+            ordinary, relative = data["ordinary"], data["ordinary_minus_twin"]
+            self.assertEqual(ordinary["streaming_max"] > 1e-8, bool(velocity))
+            self.assertEqual(ordinary["acceleration_max"] > 1e-8, bool(acceleration))
+            self.assertAlmostEqual(relative["acceleration_max"], 2 * ordinary["acceleration_max"])
+            self.assertLess(relative["streaming_max"], 1e-13)
+            self.assertLess(relative["error_max"], 4e-12)
+
+    def test_reversed_acceleration(self):
+        original = self.audit.particles
+
+        def reverse(vertex, amplitude):
+            position, drift, force = original(vertex, amplitude)
+            return position, drift, -force
+
+        with patch.object(self.audit, "particles", reverse), self.assertRaises(AssertionError):
+            self.curvature(1, 2)
+
+    def test_displaced_three_axis_curvature(self):
+        modes = np.array([[1, 1, 1], [0, 1, -2]])
+        amplitudes = np.random.default_rng(915).normal(size=(2, 2, 3))
+        fields = synthesize(8, modes, [.35, -.29], amplitudes)
+        vertex = self.mix.vertex_fields(fields)
+        report = self.audit.audit_curvature(vertex, fields)
+        for row in report["sectors"].values():
+            self.assertGreater(row["streaming_max"], 1e-8)
+            self.assertGreater(row["acceleration_max"], 1e-8)
+            self.assertLess(row["error_max"], 4e-12)

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from bimond_cic_current import audit_current
+from bimond_cic_current import audit_current, audit_curvature
 from chart_particles import cic_tangent, particles, vertex_fields
 from verify_bimond_two_sector import deposit
 
@@ -25,6 +25,7 @@ def particle_mix(fields, modes, project):
     n = len(fields)
     vertex = vertex_fields(fields)
     current_report = audit_current(vertex, fields)
+    current_report["curvature"] = audit_curvature(vertex, fields)
     projected = np.empty((2, 2, 3))
     for s in range(2):
         for j, sign in enumerate((1., 1., -1.)):

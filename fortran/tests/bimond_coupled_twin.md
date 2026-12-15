@@ -671,3 +671,31 @@ initial chart. Several directions can give dependent force responses.
 Use force_memory.json for the independent rank at k = 10. A response
 on the unrestricted basis establishes neither excitation by primordial
 conditions nor stability of a mode.
+
+### Local count acceleration of the two particle loads
+
+The current.curvature entry in each particle mixture checks the second
+derivative of the cell count on a fixed CIC stencil. Apply one amplitude
+to both sectors and all three vertex fields. For a nonzero displacement,
+set the peak offset to 0.03 cell. Otherwise use unit amplitude. Choose a
+common time step so the larger of peak drift times the step and peak
+acceleration times the squared step reaches 0.03 cell.
+
+For offset d, drift u and coordinate acceleration f in the scaled units,
+write J(d,u) for the upper-face count flux. The second count derivative
+is the negative divergence of
+
+    J(d,f) + [J(d+u,u) - J(d-u,u)] / 2.
+
+The first term is linear in acceleration. The second comes from changes
+in the transverse weights along the drift. At fixed offset, reversing
+the drift preserves the second term. Independently deposit the particles
+at d + t u + t^2 f / 2 for integer t from -3 through 3. The offset stays
+within 0.255 cell per axis. Each trilinear weight has degree at most six
+in t, so the centred seven-point second derivative is exact in real
+arithmetic. Compare both sectors before forming the signed difference.
+
+Reported maxima use the scaled time unit and amplitude at each endpoint.
+The check concerns local transport of a prescribed coordinate acceleration.
+No live gravity solve, cosmological growth rate or nonlinear interaction
+between the sectors can be inferred from the quadratic trajectory.

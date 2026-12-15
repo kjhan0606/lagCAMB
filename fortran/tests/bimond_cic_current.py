@@ -74,3 +74,56 @@ def audit_current(vertex, fields):
         reports[key] = summary(values)
     return dict(status="measured", drift_step=float(step),
                 displacement_peak_cells=0.04 if peak else 0., sectors=reports)
+
+
+def audit_curvature(vertex, fields):
+    """Differentiate the count twice along local quadratic particle trajectories."""
+    n = len(fields)
+    d, u, f = np.moveaxis(vertex, 2, 0)
+    # A common amplitude and time unit preserve the sector ratios and the
+    # competition between streaming and acceleration at the selected amplitude.
+    peak = float(np.max(abs(d)))
+    amplitude = 0.03 / (n * peak) if peak else 1.0
+    speed = float(np.max(abs(u))) * amplitude
+    acceleration = float(np.max(abs(f))) * amplitude
+    limit = max(n * speed / 0.03, np.sqrt(n * acceleration / 0.03))
+    if not limit:
+        np.testing.assert_array_equal(fields[..., 4:10], 0.0)
+        return dict(status="static")
+    step = 1.0 / limit
+    scaled = np.stack((d * amplitude, u * amplitude * step, f * amplitude * step * step), axis=2)
+    if not np.isfinite(scaled).all() or np.max(abs(scaled)) * n > 0.030001:
+        raise ArithmeticError("Invalid curvature stencil")
+    position, drift, force = particles(scaled, 1.0)
+    rows = []
+    for s in range(2):
+        offset, velocity, acc = np.moveaxis(scaled[s], 1, 0)
+        linear = fields[..., s, 7:10] * amplitude * step * step
+        np.testing.assert_allclose(current(np.zeros_like(offset), acc), linear, atol=1e-13, rtol=0.0)
+        kick = -divergence(current(offset, acc))
+        # Transverse CIC factors are quadratic along a straight drift.
+        stream = -0.5 * divergence(current(offset + velocity, velocity) - current(offset - velocity, velocity))
+
+        def count(t):
+            point = position[s] + t * drift[s] + 0.5 * t**2 * force[s]
+            return deposit(point % 1.0, 1.0 / n**3, n).T
+
+        # Trilinear CIC on a quadratic path has degree at most six.
+        # Even at |t|=3 the offset is below 0.255 cell from the vertex.
+        direct = -490 * count(0)
+        for t, weight in enumerate((270, -27, 2), start=1):
+            direct += weight * (count(t) + count(-t))
+        direct /= 180
+        np.testing.assert_allclose(kick + stream, direct, atol=2e-12, rtol=0.0)
+        rows.append(np.stack((kick, stream, direct)))
+
+    sectors = {}
+    for name, values in zip(("ordinary", "twin", "ordinary_minus_twin"), [*rows, rows[0] - rows[1]], strict=True):
+        kick, stream, direct = values
+        sectors[name] = dict(
+            acceleration_max=float(abs(kick).max()),
+            streaming_max=float(abs(stream).max()),
+            curvature_max=float(abs(direct).max()),
+            error_max=float(abs(kick + stream - direct).max()),
+        )
+    return dict(status="measured", amplitude=amplitude, time_step=float(step), sectors=sectors)

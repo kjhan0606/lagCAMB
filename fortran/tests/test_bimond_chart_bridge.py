@@ -56,7 +56,7 @@ class Bridge(unittest.TestCase):
                 [sys.executable, "-B", mesh.with_name("lattice_chart.py"), path, lib], cwd=tmp
             )
             fields = subprocess.check_output(
-                [sys.executable, "-B", mesh.with_name("chart_field_replay.py"), path, lib], cwd=tmp
+                [sys.executable, "-B", mesh.with_name("chart_field_replay.py"), path, lib, "--particles"], cwd=tmp
             )
             sys.path.insert(0, str(mesh.parent))
             try:
@@ -101,6 +101,9 @@ class Bridge(unittest.TestCase):
                 self.assertAlmostEqual(row["signed_errors"][8], expected, delta=1.e-12)
                 self.assertEqual(row["status"], "mismatch" if expected else "matched")
                 self.assertEqual(len(row["signed_errors"]), 12)
+                vertex = step["vertex_cic_tangent"][key]["ordinary_minus_twin"]
+                self.assertAlmostEqual(vertex["signed_errors"][8], expected, delta=1.e-12)
+                self.assertEqual(vertex["status"], row["status"])
         self.assertEqual([(r["branch"], r["epoch"]) for r in steps], [(1, 1), (1, 2), (-1, 1), (-1, 2)])
         for step in steps:
             for sector in step["field_errors"]:

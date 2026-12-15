@@ -595,3 +595,15 @@ the diagnostic. An empty intersection at 1e-7 fails. Intermediate
 precision, severe cancellation, projection disagreement or an
 unverified endpoint prevents a definite classification. No fit
 establishes stability, a primordial spectrum or a nonlinear force law.
+
+### Linear particle consistency
+
+The coupled runner pins lagRamses 085332c and enables --particles
+for the k = 10 single-mode field replay. Each propagated chart column
+also passes through the inverse face average on two vertex lattices.
+The linear CIC deposit supplies count, count rate and negative
+acceleration divergence. Reverse the last sign before comparison
+with the lagCAMB endpoint. See vertex_cic_tangent for the signed rows
+and endpoint_status for the combined check. The optional two-scale
+superposition remains a mesh test. No finite primordial particle
+realization or nonlinear gravity evolution follows from linear agreement.

@@ -12,7 +12,7 @@ set -Eeuo pipefail
 umask 077
 repo=/home/kjhan/BackUP/rar/code/lagCAMB
 ramses=/home/kjhan/BackUP/rar/build/rar_qumond_amr_history_20261107
-ramses_rev=df3d494cd0a8559e14c300da4c71e759635fd70c
+ramses_rev=085332c0a89ee876ac6956699d493600c5c41923
 revision=${1:?full Git revision}
 runner=fortran/tests/run_bimond_coupled_twin.sbatch
 options=()
@@ -33,7 +33,7 @@ printf '%s\n' "$revision" > revision.txt
 files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step,two_scales,fourier}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 printf '%s\n' "$ramses_rev" > ramses_revision.txt
-mesh=(tests/bimond/{current_units,mesh_replay,chart_replay,compiled_chart,lattice_chart,chart_cells,chart_field_replay}.py patch/lagRamses/bimond_chart{,_fields}.f90)
+mesh=(tests/bimond/{current_units,mesh_replay,chart_replay,compiled_chart,lattice_chart,chart_cells,chart_particles,chart_field_replay}.py patch/lagRamses/bimond_chart{,_fields}.f90)
 git -C "$ramses" archive "$ramses_rev" "${mesh[@]}" | tar -xf -
 sha256sum "${files[@]}" "${mesh[@]}" > source.sha256
 gfortran --version > compiler.txt
@@ -45,7 +45,7 @@ srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B test
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_replay.py coupled.json > chart_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/compiled_chart.py coupled.json ./chart.so > compiled_chart.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/lattice_chart.py coupled.json ./chart.so > lattice_chart.json
-srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_field_replay.py coupled.json ./chart.so > chart_field_replay.json
+srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B tests/bimond/chart_field_replay.py coupled.json ./chart.so --particles > chart_field_replay.json
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_mesh_modes.py
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/bimond_force_memory.py
 if [[ -n "${options[*]}" ]]; then

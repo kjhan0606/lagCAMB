@@ -121,6 +121,9 @@ class Bridge(unittest.TestCase):
             json.dumps(dual, allow_nan=False)
             self.assertEqual(len(dual["density_closure"]), 4)
             self.assertEqual(len(dual["equal_mass_history"]), 2)
+            self.assertEqual(len(dual["rational_sum_history"]), 2)
+            for row in dual["rational_sum_history"]:
+                self.assertEqual(row["status"] == "unverified_endpoint", bool(bias))
             for test in dual["equal_mass_history"]:
                 self.assertEqual(test["status"], "unverified_endpoint" if bias else "incompatible")
             for point in dual["density_closure"]:

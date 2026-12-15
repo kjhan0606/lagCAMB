@@ -722,3 +722,36 @@ maximum. The chord tests discrete conservation. Its face flux need
 not match the actual curved trajectory. The temporal residuals mix
 sampling error and transport error, so they do not change the existing
 endpoint verdict or establish convergence from one interval.
+
+### Newtonian sum required by the positive-EH rational solver
+
+The lagRamses rational static branch solves a Newtonian equation for
+the sum of potentials and a nonlinear equation for their difference.
+The earlier equal_mass_history check targets the Newtonian difference
+in the common-phantom prescription. A result for one combination cannot
+establish consistency of the other.
+
+For a proposed embedding of the rational branch with equal conserved
+comoving masses in the same ordinary volume chart and code clock, test
+
+    div(g_o + g_t) = -C a (N_o + N_t),   C > 0.
+
+The two half factors in the separate potentials cancel on addition.
+Use x = -a (N_o + N_t) and y = k a^4 (f_o + f_t) on each initial
+basis. Apply the same precision, endpoint checks and positive interval
+intersection as for the difference. The two-scale replay stores
+rational_sum by epoch and rational_sum_history across both epochs.
+
+When the relative residual exceeds 1e-7 within a block, normalize
+y minus its projection on x. This initial direction cancels the total
+coordinate count perturbation at the endpoint. Require normalized
+leakage below or equal to 2e-10 on both producer and mesh and at least
+99 percent of the predicted response on the mesh. A wrong sign or
+incompatible coefficients across blocks can fail without such a direction.
+
+The continuum test asks whether the two dust counts alone could supply
+the Newtonian sum with this clock. Radiation, metric contributions and
+differences between the two physical volume elements can invalidate this
+hypothesis. A mismatch does not reject relativistic BIMOND. Agreement
+would still leave the nonlinear difference equation, absolute coupling,
+physical mode selection and cosmological evolution unverified.

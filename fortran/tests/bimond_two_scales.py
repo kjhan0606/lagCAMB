@@ -102,7 +102,7 @@ def replay(reports, library):
     project = basis / np.sum(basis**2, axis=1)[:, None]
     np.testing.assert_allclose(project @ basis.T, np.eye(2), atol=1.e-13)
     rows, statuses, closure = [], set(), []
-    equal_mass = []
+    equal_mass, rational_sum = [], []
     finite = []
     for pair in zip(*(report["cases"] for report in reports), strict=True):
         if pair[0]["initial"] != pair[1]["initial"]:
@@ -115,6 +115,7 @@ def replay(reports, library):
         if any(status != "compared" for status, _ in paths):
             statuses.add("unresolved")
             equal_mass.append(dict(branch=pair[0]["branch"], status="unverified_endpoint"))
+            rational_sum.append(dict(branch=pair[0]["branch"], status="unverified_endpoint"))
             rows.append(dict(branch=pair[0]["branch"], unavailable=[status for status, _ in paths]))
             continue
         history, sources = [], []
@@ -172,6 +173,7 @@ def replay(reports, library):
                 history.append(measured)
                 sources.extend(samples)
                 test["equal_mass"] = equal_mass_closure(measured, samples)
+                test["rational_sum"] = equal_mass_closure(measured, samples, channel="sum")
                 test.update(status="evaluated", shared=checked_closure(measured, samples),
                             by_k={str(k): checked_closure(measured[i:i+1], samples[i:i+1])
                                   for i, (k, _) in enumerate(samples)})
@@ -179,9 +181,12 @@ def replay(reports, library):
         joint = (equal_mass_closure(np.concatenate(history), sources) if len(history) == 2
                  else dict(status="unverified_endpoint"))
         equal_mass.append(dict(branch=pair[0]["branch"], **joint))
+        common = (equal_mass_closure(np.concatenate(history), sources, channel="sum") if len(history) == 2
+                  else dict(status="unverified_endpoint"))
+        rational_sum.append(dict(branch=pair[0]["branch"], **common))
     status = "mismatch" if "mismatch" in statuses else ("matched" if statuses == {"matched"} else "unresolved")
     return dict(endpoint_status=status, particle_mix=finite, density_closure=closure, equal_mass_history=equal_mass,
-                modes=MODES.tolist(), box=BOX, mesh=N, phases_rad=PHASES.tolist(), steps=rows,
+                rational_sum_history=rational_sum, modes=MODES.tolist(), box=BOX, mesh=N, phases_rad=PHASES.tolist(), steps=rows,
                 physical_transfer_functions=False, primordial_initial_modes=False)
 
 

@@ -131,3 +131,42 @@ class DensityClosure(unittest.TestCase):
         self.assertEqual(check(self.rows)["status"], "incompatible")
         self.rows[:, 1, 0] = self.rows[:, 0, 0]
         self.assertEqual(check(self.rows)["status"], "unresolved_cancellation")
+
+    def test_rational_sum_is_distinct_from_newtonian_difference(self):
+        from bimond_fourier import equal_mass_closure
+
+        def audit(channel, mesh=None):
+            samples = []
+            for data, (k, a) in zip(self.rows, [(5, .5), (10, 1.)], strict=True):
+                chart, forces = {}, {}
+                for i, label in enumerate(("ordinary", "twin")):
+                    chart[label + "_count"] = data[i, 0].tolist()
+                    forces[label] = (data[i, 2] / (k * a**4)).tolist()
+                samples.append((k, dict(scale_factor=a, ordinary_volume_chart=chart, mesh_acceleration=forces)))
+            return equal_mass_closure(self.rows if mesh is None else mesh, samples, channel=channel)
+
+        self.rows[:, 1, 2, 1] = -2.
+        self.rows[0, :, 2] *= .5
+        # A differential correction leaves the Newtonian sum unchanged.
+        self.rows[:, 0, 2, 4] = 3.
+        self.rows[:, 1, 2, 4] = -3.
+        self.assertEqual(audit("sum")["status"], "consistent")
+        self.assertEqual(audit("difference")["status"], "incompatible")
+        # A common correction instead leaves the Newtonian difference unchanged.
+        self.rows[:, 1, 2, 4] = 3.
+        self.assertEqual(audit("difference")["status"], "consistent")
+        result = audit("sum")
+        self.assertEqual(result["status"], "incompatible")
+        for data, row in zip(self.rows, result["endpoints"], strict=True):
+            witness = row["zero_sum_count_witness"]
+            coeff = np.asarray(witness["coefficients"], float)
+            self.assertAlmostEqual(np.linalg.norm(coeff), 1.)
+            self.assertAlmostEqual(data[:, 0].sum(axis=0) @ coeff, 0.)
+            self.assertGreater(data[:, 2].sum(axis=0) @ coeff, 0.)
+        wrong = self.rows.copy()
+        wrong[0, 1, 2, 4] *= -1
+        self.assertEqual(audit("sum", wrong)["status"], "unresolved_projection")
+        self.rows[:, 1, 0] = -self.rows[:, 0, 0]
+        self.assertEqual(audit("sum")["status"], "unresolved_cancellation")
+        with self.assertRaises(ValueError):
+            audit("unknown")

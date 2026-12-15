@@ -165,8 +165,11 @@ def checked_closure(fields, samples):
         return result
 
 
-def equal_mass_closure(fields, samples):
-    """Intersect positive C ranges for div(g_o-g_t) = C a (N_t-N_o)."""
+def equal_mass_closure(fields, samples, *, channel="difference"):
+    """Test the Newtonian channel of either two-sector prescription in the ordinary chart."""
+    if channel not in ("difference", "sum"):
+        raise ValueError("Unknown Newtonian sector combination")
+    sign = 1 if channel == "sum" else -1
     import mpmath as mp
 
     data = np.asarray(fields, float)
@@ -183,21 +186,32 @@ def equal_mass_closure(fields, samples):
             force = [mp.matrix(sample["mesh_acceleration"][s]) for s in sectors]
             if any(r.rows != 12 or r.cols != 1 or not all(map(mp.isfinite, r)) for r in count + force):
                 raise ValueError("Invalid producer columns")
-            x = a * (count[1] - count[0])
-            y = k * a**4 * (force[0] - force[1])
+            x = -a * (count[0] + sign * count[1])
+            y = k * a**4 * (force[0] + sign * force[1])
             nx, ny = mp.norm(x), mp.norm(y)
             if (nx <= mp.mpf("1e-10") * a * max(map(mp.norm, count))
                     or ny <= mp.mpf("1e-10") * k * a**4 * max(map(mp.norm, force))):
                 return dict(status="unresolved_cancellation", k=k, scale_factor=str(a))
-            mx = a * (mp.matrix(mesh[1, 0].tolist()) - mp.matrix(mesh[0, 0].tolist()))
-            my = mp.matrix(mesh[0, 2].tolist()) - mp.matrix(mesh[1, 2].tolist())
+            mx = -a * (mp.matrix(mesh[0, 0].tolist()) + sign * mp.matrix(mesh[1, 0].tolist()))
+            my = mp.matrix(mesh[0, 2].tolist()) + sign * mp.matrix(mesh[1, 2].tolist())
             error = max(mp.norm(mx-x)/nx, mp.norm(my-y)/ny)
             if error > mp.mpf("1e-10"):
                 return dict(status="unresolved_projection", k=k, scale_factor=str(a), error=mp.nstr(error, 16))
             best = mp.fdot(x, y) / nx**2
             residual = mp.norm(y - best*x) / ny
-            rows.append((best, residual, ny/nx, dict(k=k, scale_factor=str(a), best=mp.nstr(best, 24),
-                                                    residual=mp.nstr(residual, 16), mesh_error=mp.nstr(error, 16))))
+            row = dict(k=k, scale_factor=str(a), best=mp.nstr(best, 24),
+                       residual=mp.nstr(residual, 16), mesh_error=mp.nstr(error, 16))
+            if channel == "sum" and residual > mp.mpf("1e-7"):
+                # Project onto an initial direction with zero endpoint total count.
+                v = (y - best * x) / (ny * residual)
+                leakage = max(abs(mp.fdot(u, v)) for u in (x, mx)) / nx
+                response = mp.fdot(my, v) / ny
+                if leakage > mp.mpf("2e-10") or response < mp.mpf("0.99") * residual:
+                    return dict(status="unresolved_witness", k=k, scale_factor=str(a))
+                row["zero_sum_count_witness"] = dict(
+                    coefficients=[mp.nstr(z, 32) for z in v], normalized_leakage=mp.nstr(leakage, 16),
+                    mesh_force_fraction=mp.nstr(response, 16))
+            rows.append((best, residual, ny/nx, row))
 
         def interval(tolerance):
             lo, hi = mp.mpf(0), mp.inf

@@ -38,6 +38,50 @@ def propagate(case, wave, mode, library):
     return result["status"], amplitudes
 
 
+def auxiliary_check(case, epoch, k, fields, particle):
+    """Project propagated responses onto the producer's fixed-current unit witnesses."""
+    chart = case["chart_transport"]
+    response = chart.get("auxiliary_response", {})
+    if response.get("status") != "evaluated":
+        return dict(status="unresolved")
+    witnesses = response["witnesses"]
+    if [w["coordinate"] for w in witnesses] != chart["coordinates"][4:]:
+        raise ValueError("Auxiliary witness order mismatch")
+    a = float(case["samples"][epoch]["scale_factor"])
+    rows = []
+    for witness in witnesses:
+        direction = np.asarray(witness["direction"], float)
+        if direction.shape != (12,) or not np.isclose(np.linalg.norm(direction), 1., atol=1.e-13, rtol=0.):
+            raise ValueError("Invalid auxiliary direction")
+        record = witness["history"][epoch]
+        if record["epoch"] != epoch:
+            raise ValueError("Unmatched witness epoch")
+        tests = {}
+        for j, (name, factor) in enumerate((("count", 1.), ("drift", -k*a**2), ("force", k*a**4))):
+            target = record["responses"][name]
+            expected = np.array([target["ordinary"], target["twin"], target["relative"]], float) * factor
+            scale = float(target["reference_scale"]) * abs(factor)
+            bound = 128 * np.finfo(float).eps * max(scale, abs(fields[:, j]).max(), abs(particle[:, j]).max())
+            trials = {}
+            for source, array in (("mesh", fields), ("cic", particle)):
+                actual = array[:, j] @ direction
+                residual = np.r_[actual, actual[0] - actual[1]] - expected
+                if not np.isfinite(residual).all() or not np.isfinite(bound):
+                    raise ValueError("Nonfinite auxiliary witness response")
+                status = []
+                for error, value in zip(residual, expected, strict=True):
+                    if abs(error) > max(bound, 1.e-9 * scale):
+                        status.append("mismatch")
+                    elif abs(value) <= bound:
+                        status.append("unresolved")
+                    else:
+                        status.append("matched" if abs(error) <= 1.e-9 * abs(value) else "unresolved")
+                trials[source] = dict(signed_errors=residual.tolist(), status=status)
+            tests[name] = dict(expected=expected.tolist(), precision_floor=bound, **trials)
+        rows.append(dict(coordinate=witness["coordinate"], tests=tests))
+    return dict(status="evaluated", order=["ordinary", "twin", "ordinary_minus_twin"], witnesses=rows)
+
+
 def replay(reports, library):
     for report, k in zip(reports, (5, 10), strict=True):
         if (report["k"] != k or report["basis"] != BASIS or report["physical_transfer_functions"] is not False
@@ -102,7 +146,15 @@ def replay(reports, library):
                     states = {row["status"] for channel in response.values() for row in channel.values()}
                     statuses.update(states)
                     verified &= states == {"matched"}
+                auxiliary = auxiliary_check(case, epoch, k, measured[i], particle[i])
+                if auxiliary["status"] == "evaluated" and any(
+                    "mismatch" in channel[source]["status"] for witness in auxiliary["witnesses"]
+                    for channel in witness["tests"].values() for source in ("mesh", "cic")
+                ):
+                    statuses.add("mismatch")
+                    verified = False
                 rows.append(dict(branch=case["branch"], epoch=epoch, k=k, endpoint=check, vertex_cic_tangent=cic,
+                                 auxiliary_check=auxiliary,
                                  combined_field_errors=maximum.tolist()))
             test = dict(branch=pair[0]["branch"], epoch=epoch, status="unverified_endpoint")
             if verified:

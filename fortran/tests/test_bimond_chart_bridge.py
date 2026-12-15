@@ -123,6 +123,14 @@ class Bridge(unittest.TestCase):
                     self.assertEqual(set(point["by_k"]), {"5", "10"})
             for step in dual["steps"]:
                 self.assertLess(max(map(max, step["combined_field_errors"])), 1.e-11)
+                auxiliary = step["auxiliary_check"]
+                self.assertEqual(auxiliary["status"], "evaluated")
+                self.assertEqual(len(auxiliary["witnesses"]), 8)
+                x8 = auxiliary["witnesses"][4]
+                self.assertEqual(x8["coordinate"], labels[8])
+                for source in ("mesh", "cic"):
+                    expected_status = "mismatch" if bias and step["k"] == 10 else "matched"
+                    self.assertEqual(x8["tests"]["drift"][source]["status"][2], expected_status)
                 drift = step["endpoint"]["count_rate"]["ordinary_minus_twin"]
                 self.assertEqual(drift["status"], "mismatch" if bias and step["k"] == 10 else "matched")
                 particle = step["vertex_cic_tangent"]["count_rate"]["ordinary_minus_twin"]

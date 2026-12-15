@@ -636,3 +636,38 @@ Leave the fractional error undefined for unresolved linear signals.
 The higher powers arise from the particle representation alone.
 The diagnostic sets a new amplitude at each endpoint. No physical
 mode growth, primordial spectrum or nonlinear force law follows.
+
+### Named scalar perturbations at fixed particle data
+
+In chart_transport.auxiliary_response, let A be the initial map from
+the twelve scalar coefficients to four particle currents and eight
+named auxiliary coordinates. For auxiliary index j, form inverse(A)
+times the jth unit vector and normalize in the original scalar basis.
+Check the initial map on each direction. Both number counts, both
+drifts and all seven other auxiliary perturbations must vanish.
+A unit perturbation of a bare scalar coefficient generally violates
+the fixed-current condition.
+
+Compare the signed ordinary, twin and relative responses from the
+fine fundamental solution with propagation from the initial chart.
+At the initial epoch the force uses the same readout, so only later
+epochs test transport. Scale each pair by the larger sector row norm.
+A resolved force exceeds 100 times the transport error and reaches
+at least 1e-18 of the scale. A silent signal stays below 1e-30 with
+error at most 1e-18 in scaled units. Keep ambiguous signals separate.
+The first resolved epoch requires silent or zero earlier operators.
+An absent epoch can indicate uncertainty. Inspect the channel statuses.
+
+In two_scales.json, auxiliary_check applies the same directions to
+native mesh and particle CIC responses at each destination. The count,
+drift and acceleration factors are 1, -k a² and k a⁴. Record relative
+sector differences before taking norms. Near cancellation can prevent
+a relative check in double precision. A mismatch above the operator
+tolerance prevents the corresponding force closure test. Missing or
+unresolved individual witness signals do not certify agreement.
+
+Eight coordinate directions span the hidden space only for a regular
+initial chart. Several directions can give dependent force responses.
+Use force_memory.json for the independent rank at k = 10. A response
+on the unrestricted basis establishes neither excitation by primordial
+conditions nor stability of a mode.

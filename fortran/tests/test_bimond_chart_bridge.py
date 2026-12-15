@@ -72,6 +72,7 @@ class Bridge(unittest.TestCase):
             self.assertEqual(dual["endpoint_status"], "mismatch" if bias else "matched")
             self.assertEqual(len(dual["steps"]), 8)
             for step in dual["steps"]:
+                self.assertLess(max(map(max, step["combined_field_errors"])), 1.e-11)
                 drift = step["endpoint"]["count_rate"]["ordinary_minus_twin"]
                 self.assertEqual(drift["status"], "mismatch" if bias and step["k"] == 10 else "matched")
             low["cases"][0]["samples"][1]["tau"] = "0.005"

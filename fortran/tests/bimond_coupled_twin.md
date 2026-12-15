@@ -495,3 +495,20 @@ only at k = 10 and checks both reconstructed modes.
 This exercises superposition of linear scalar responses on prescribed
 backgrounds. Neither mode carries a primordial weighting. The replay
 does not test mode coupling, a live particle force or nonlinear growth.
+
+The two-scale replay assigns phases 0.37 and -1.13 radians in order
+of increasing k. Each sector uses the same phase for a given wave.
+The independent complex Fourier synthesis places one coefficient and
+its conjugate on the periodic lattice. It translates the Fourier origin
+to the cell centre and advances by half a cell along each upper face
+normal. Cell averaging multiplies three sinc windows. Face averaging
+uses only the two tangential windows.
+
+For each sector, combined_field_errors records ten maxima in the order
+count, displacement xyz, drift xyz and acceleration xyz. Each entry is
+the maximum absolute native minus FFT discrepancy across cells divided
+by the larger of unity and the channel's maximum absolute FFT value,
+then maximized over all twelve basis columns. Both k rows carry the
+same combined-field result at a given branch and epoch. An error above
+1e-11 stops the replay. This check takes the propagated amplitudes as
+given. Accuracy of the amplitudes is a separate endpoint comparison.

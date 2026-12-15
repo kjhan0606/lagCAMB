@@ -8,7 +8,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond"))
-from chart_cells import divergence, geometry
+from chart_cells import divergence
+from bimond_fourier import synthesize
 from chart_field_replay import endpoint
 from chart_replay import BASIS, branch
 from lattice_chart import kernel
@@ -16,6 +17,7 @@ from lattice_chart import kernel
 MODES = np.array([[1, 1, 0], [-2, 0, 2]], dtype=np.int32)
 BOX = 2 * np.pi * np.sqrt(2) / 5
 N = 16
+PHASES = np.array([0.37, -1.13])
 
 
 def propagate(case, wave, mode, library):
@@ -48,7 +50,8 @@ def replay(reports, library):
     native.restype = ctypes.c_int
     xyz = np.indices((N, N, N), dtype=np.int32)[::-1].reshape(3, -1).T.copy()
     fields = np.empty((len(xyz), 2, 10))
-    basis = np.stack([geometry(m, N)[0].ravel() for m in MODES])
+    angles = 2 * np.pi * (MODES @ (xyz.T + 0.5)) / N + PHASES[:, None]
+    basis = np.prod(np.sinc(MODES / N), axis=1)[:, None] * np.cos(angles)
     project = basis / np.sum(basis**2, axis=1)[:, None]
     np.testing.assert_allclose(project @ basis.T, np.eye(2), atol=1.e-13)
     rows, statuses = [], set()
@@ -65,22 +68,29 @@ def replay(reports, library):
             rows.append(dict(branch=pair[0]["branch"], unavailable=[status for status, _ in paths]))
             continue
         for epoch in (1, 2):
+            maximum = np.zeros((2, 10))
             measured = np.empty((2, 2, 3, 12))
             for j in range(12):
                 amp = np.ascontiguousarray(np.stack([path[epoch-1][:, j, :] for _, path in paths]))
-                if native(N, len(xyz), 2, xyz, MODES, np.zeros(2), amp, fields):
+                if native(N, len(xyz), 2, xyz, MODES, PHASES, amp, fields):
                     raise ValueError("Two-mode field reconstruction failed")
+                ref = synthesize(N, MODES, PHASES, amp).reshape(fields.shape)
+                scale = np.maximum(1., np.max(abs(ref), axis=0))
+                maximum = np.maximum(maximum, np.max(abs(fields-ref), axis=0) / scale)
                 for sector in range(2):
                     grid = fields[:, sector].reshape(N, N, N, 10)
                     data = (grid[..., 0], -divergence(grid[..., 4:7]), divergence(grid[..., 7:10]))
                     measured[:, sector, :, j] = project @ np.stack([v.ravel() for v in data], axis=1)
+            if not np.isfinite(maximum).all() or maximum.max() > 1.e-11:
+                raise ValueError("Native fields disagree with the complex Fourier synthesis")
             for i, case in enumerate(pair):
                 k = reports[i]["k"]
                 check = endpoint(case["samples"][epoch], k, measured[i])
                 statuses.update(row["status"] for channel in check.values() for row in channel.values())
-                rows.append(dict(branch=case["branch"], epoch=epoch, k=k, endpoint=check))
+                rows.append(dict(branch=case["branch"], epoch=epoch, k=k, endpoint=check,
+                                 combined_field_errors=maximum.tolist()))
     status = "mismatch" if "mismatch" in statuses else ("matched" if statuses == {"matched"} else "unresolved")
-    return dict(endpoint_status=status, modes=MODES.tolist(), box=BOX, mesh=N, steps=rows,
+    return dict(endpoint_status=status, modes=MODES.tolist(), box=BOX, mesh=N, phases_rad=PHASES.tolist(), steps=rows,
                 physical_transfer_functions=False, primordial_initial_modes=False)
 
 

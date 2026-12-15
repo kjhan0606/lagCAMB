@@ -21,6 +21,43 @@ class Bridge(unittest.TestCase):
             with self.subTest(bias=bias):
                 self.check_transport(bias)
 
+    @unittest.skipUnless(os.environ.get("BIMOND_LAGRAMSES"), "set BIMOND_LAGRAMSES to the pinned tree")
+    def test_finite_cic_product(self):
+        import numpy as np
+        from bimond_fourier import synthesize
+
+        mesh = Path(os.environ["BIMOND_LAGRAMSES"]).resolve() / "tests" / "bimond"
+        sys.path.insert(0, str(mesh))
+        try:
+            from bimond_particle_mix import particle_mix
+        finally:
+            sys.path.pop(0)
+        n = 16
+        modes = np.array([[1, 0, 0], [0, 2, 0]])
+        phases = np.array([.37, -1.13])
+        amplitudes = np.zeros((2, 2, 3))
+        amplitudes[:, :, 0] = [[.3, .3], [-.2, -.2]]
+        field = synthesize(n, modes, phases, amplitudes)
+        _, report = particle_mix(field, modes, np.zeros((2, n**3)))
+        ordinary = report["sectors"]["ordinary"]
+        # Separable x and y displacements give the exact product of two 1D
+        # densities. Both mixed Fourier amplitudes have a factor of 1/4.
+        factors = -2 * n * np.sin(np.pi * np.array([1, 2]) / n) * report["amplitude"] * amplitudes[:, 0, 0]
+        for label, sign in (("sum", 1), ("difference", -1)):
+            phase = phases[0] + sign * phases[1]
+            expected = .25 * np.prod(factors) * np.exp(1j * phase)
+            got = complex(*ordinary["quadratic_modes"][label])
+            self.assertAlmostEqual(got, expected, delta=1.e-14)
+        self.assertLess(ordinary["cubic_max"], 1.e-13)
+        difference = report["sectors"]["ordinary_minus_twin"]
+        self.assertIsNone(difference["finite_error_over_linear"])
+        self.assertEqual(difference["quadratic_max"], 0.)
+        amplitudes[:, 1, 0] *= -1
+        _, report = particle_mix(synthesize(n, modes, phases, amplitudes), modes, np.zeros((2, n**3)))
+        difference = report["sectors"]["ordinary_minus_twin"]
+        self.assertLess(difference["quadratic_max"], 1.e-13)
+        self.assertAlmostEqual(difference["linear_max"], 2 * ordinary["linear_max"])
+
     def check_transport(self, bias):
         mesh = Path(os.environ["BIMOND_LAGRAMSES"]).resolve() / "tests" / "bimond" / "chart_replay.py"
         fields = ["zeta", "phihat", "zetahat", "ellhat", "chi", "D_twin"]
@@ -71,6 +108,11 @@ class Bridge(unittest.TestCase):
             dual = replay([low, data], lib)
             self.assertEqual(dual["endpoint_status"], "mismatch" if bias else "matched")
             self.assertEqual(len(dual["steps"]), 8)
+            self.assertEqual(len(dual["particle_mix"]), 4)
+            for summary in dual["particle_mix"]:
+                self.assertEqual(len(summary["columns"]), 12)
+                self.assertTrue(any(c["status"] == "measured" for c in summary["columns"]))
+            json.dumps(dual, allow_nan=False)
             self.assertEqual(len(dual["density_closure"]), 4)
             self.assertEqual(len(dual["equal_mass_history"]), 2)
             for test in dual["equal_mass_history"]:
@@ -83,6 +125,9 @@ class Bridge(unittest.TestCase):
                 self.assertLess(max(map(max, step["combined_field_errors"])), 1.e-11)
                 drift = step["endpoint"]["count_rate"]["ordinary_minus_twin"]
                 self.assertEqual(drift["status"], "mismatch" if bias and step["k"] == 10 else "matched")
+                particle = step["vertex_cic_tangent"]["count_rate"]["ordinary_minus_twin"]
+                self.assertEqual(particle["status"], drift["status"])
+                self.assertAlmostEqual(particle["signed_errors"][8], drift["signed_errors"][8], delta=1.e-12)
             low["cases"][0]["samples"][1]["tau"] = "0.005"
             with self.assertRaisesRegex(ValueError, "clocks"):
                 replay([low, data], lib)

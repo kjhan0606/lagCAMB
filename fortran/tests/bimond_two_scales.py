@@ -10,6 +10,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond"))
 from chart_cells import divergence
 from bimond_fourier import checked_closure, equal_mass_closure, synthesize
+from bimond_particle_mix import particle_mix
 from chart_field_replay import endpoint
 from chart_replay import BASIS, branch
 from lattice_chart import kernel
@@ -56,6 +57,7 @@ def replay(reports, library):
     np.testing.assert_allclose(project @ basis.T, np.eye(2), atol=1.e-13)
     rows, statuses, closure = [], set(), []
     equal_mass = []
+    finite = []
     for pair in zip(*(report["cases"] for report in reports), strict=True):
         if pair[0]["initial"] != pair[1]["initial"]:
             raise ValueError("Inconsistent background seeds")
@@ -73,10 +75,14 @@ def replay(reports, library):
         for epoch in (1, 2):
             maximum = np.zeros((2, 10))
             measured = np.empty((2, 2, 3, 12))
+            particle = np.empty_like(measured)
+            columns = []
             for j in range(12):
                 amp = np.ascontiguousarray(np.stack([path[epoch-1][:, j, :] for _, path in paths]))
                 if native(N, len(xyz), 2, xyz, MODES, PHASES, amp, fields):
                     raise ValueError("Two-mode field reconstruction failed")
+                particle[..., j], diagnostic = particle_mix(fields.reshape(N, N, N, 2, 10), MODES, project)
+                columns.append(diagnostic)
                 ref = synthesize(N, MODES, PHASES, amp).reshape(fields.shape)
                 scale = np.maximum(1., np.max(abs(ref), axis=0))
                 maximum = np.maximum(maximum, np.max(abs(fields-ref), axis=0) / scale)
@@ -86,13 +92,17 @@ def replay(reports, library):
                     measured[:, sector, :, j] = project @ np.stack([v.ravel() for v in data], axis=1)
             if not np.isfinite(maximum).all() or maximum.max() > 1.e-11:
                 raise ValueError("Native fields disagree with the complex Fourier synthesis")
+            finite.append(dict(branch=pair[0]["branch"], epoch=epoch, columns=columns))
             verified = True
             for i, case in enumerate(pair):
                 k = reports[i]["k"]
                 check = endpoint(case["samples"][epoch], k, measured[i])
-                verified &= all(row["status"] == "matched" for channel in check.values() for row in channel.values())
-                statuses.update(row["status"] for channel in check.values() for row in channel.values())
-                rows.append(dict(branch=case["branch"], epoch=epoch, k=k, endpoint=check,
+                cic = endpoint(case["samples"][epoch], k, particle[i])
+                for response in (check, cic):
+                    states = {row["status"] for channel in response.values() for row in channel.values()}
+                    statuses.update(states)
+                    verified &= states == {"matched"}
+                rows.append(dict(branch=case["branch"], epoch=epoch, k=k, endpoint=check, vertex_cic_tangent=cic,
                                  combined_field_errors=maximum.tolist()))
             test = dict(branch=pair[0]["branch"], epoch=epoch, status="unverified_endpoint")
             if verified:
@@ -108,7 +118,7 @@ def replay(reports, library):
                  else dict(status="unverified_endpoint"))
         equal_mass.append(dict(branch=pair[0]["branch"], **joint))
     status = "mismatch" if "mismatch" in statuses else ("matched" if statuses == {"matched"} else "unresolved")
-    return dict(endpoint_status=status, density_closure=closure, equal_mass_history=equal_mass,
+    return dict(endpoint_status=status, particle_mix=finite, density_closure=closure, equal_mass_history=equal_mass,
                 modes=MODES.tolist(), box=BOX, mesh=N, phases_rad=PHASES.tolist(), steps=rows,
                 physical_transfer_functions=False, primordial_initial_modes=False)
 

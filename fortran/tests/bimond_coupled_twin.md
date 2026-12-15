@@ -605,5 +605,34 @@ The linear CIC deposit supplies count, count rate and negative
 acceleration divergence. Reverse the last sign before comparison
 with the lagCAMB endpoint. See vertex_cic_tangent for the signed rows
 and endpoint_status for the combined check. The optional two-scale
-superposition remains a mesh test. No finite primordial particle
+superposition also tests finite CIC deposits below. No finite primordial particle
 realization or nonlinear gravity evolution follows from linear agreement.
+
+### Finite displacements in the two-mode embedding
+
+For --two-scales, require agreement with the lagCAMB endpoints from
+both the combined native mesh and the vertex CIC tangent before
+testing force closure. Store signed errors for the two sectors and
+the difference at each wave number. Each particle_mix record follows
+one branch and epoch. Columns follow the producer basis order.
+
+Within each column rescale both sectors and both waves together for
+a maximum displacement component of 0.04 cell. A zero displacement
+has no finite-amplitude test. Deposit equal tracer weights at plus and
+minus the chosen displacement and at half amplitude. Keep all tracers
+inside the same CIC stencil. With D the deposited contrast and
+O(s) = [D(s) - D(-s)]/2, the linear part at unit amplitude equals
+[8 O(1/2) - O(1)]/3. The even part scales quadratically. Check both
+relations and the mean count before measuring residuals.
+
+Report the real and imaginary parts of cell-centred quadratic Fourier
+coefficients at the sum and difference wave vectors. Normalize by
+the cell count. The coefficients include the input phases. The test
+with perpendicular waves compares the coefficients to the product
+of independent one-dimensional densities. Identical sectors cancel
+in the difference. Opposite displacements cancel the even term.
+Leave the fractional error undefined for unresolved linear signals.
+
+The higher powers arise from the particle representation alone.
+The diagnostic sets a new amplitude at each endpoint. No physical
+mode growth, primordial spectrum or nonlinear force law follows.

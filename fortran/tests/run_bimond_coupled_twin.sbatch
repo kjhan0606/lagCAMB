@@ -30,10 +30,10 @@ mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
 printf '%s\n' "$revision" > revision.txt
-files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step,two_scales,fourier}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
+files=(fortran/tests/bimond_{fixed_radiation,mesh_modes,force_memory,kinetic_band,chart_step,two_scales,particle_mix,fourier}.py camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/verify_bimond_{scalar_history,scalar_operator,coupled_twin}.py)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 printf '%s\n' "$ramses_rev" > ramses_revision.txt
-mesh=(tests/bimond/{current_units,mesh_replay,chart_replay,compiled_chart,lattice_chart,chart_cells,chart_particles,chart_field_replay}.py patch/lagRamses/bimond_chart{,_fields}.f90)
+mesh=(tests/bimond/{current_units,mesh_replay,chart_replay,compiled_chart,lattice_chart,chart_cells,chart_particles,chart_field_replay,verify_bimond_two_sector,analyze_qumond_spherical_reference}.py patch/lagRamses/bimond_chart{,_fields}.f90)
 git -C "$ramses" archive "$ramses_rev" "${mesh[@]}" | tar -xf -
 sha256sum "${files[@]}" "${mesh[@]}" > source.sha256
 gfortran --version > compiler.txt

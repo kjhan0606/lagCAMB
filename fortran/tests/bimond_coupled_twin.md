@@ -699,3 +699,26 @@ Reported maxima use the scaled time unit and amplitude at each endpoint.
 The check concerns local transport of a prescribed coordinate acceleration.
 No live gravity solve, cosmological growth rate or nonlinear interaction
 between the sectors can be inferred from the quadratic trajectory.
+
+### Finite count transport between propagated endpoints
+
+In the second epoch of two_scales.json each scalar column has an interval
+record for tau = 0.0005 to 0.001. A single amplitude sets the largest
+absolute displacement across both endpoints and sectors to 0.04 cell.
+Use unit amplitude for zero displacement. Positions use the periodic
+unit box. Integrate the CIC face current along the unwrapped straight
+chord between the two displacements. With fixed transverse weights
+linear in the chord parameter, the flux is quadratic. Two Gauss nodes
+therefore suffice. Check that the integrated divergence cancels the
+independently deposited count change in each sector to 2e-12.
+
+Separately approximate the time integrals of the actual endpoint
+currents, coordinate drifts and code accelerations by a trapezoid.
+Each endpoint weight is half the dust-time interval divided by its
+own a squared because d tau = a squared d t_code. Record the maximum
+absolute residual in mean-normalized cell counts, unit-box offsets
+and code velocities. Subtract sectors before taking the relative
+maximum. The chord tests discrete conservation. Its face flux need
+not match the actual curved trajectory. The temporal residuals mix
+sampling error and transport error, so they do not change the existing
+endpoint verdict or establish convergence from one interval.

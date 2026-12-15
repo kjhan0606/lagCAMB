@@ -20,10 +20,11 @@ def mixed_modes(field, modes):
     return result
 
 
-def particle_mix(fields, modes, project):
+def particle_mix(fields, modes, project, *, vertex=None):
     """Compare the exact CIC tangent and the finite positive and negative deposits."""
     n = len(fields)
-    vertex = vertex_fields(fields)
+    if vertex is None:
+        vertex = vertex_fields(fields)
     current_report = audit_current(vertex, fields)
     current_report["curvature"] = audit_curvature(vertex, fields)
     projected = np.empty((2, 2, 3))

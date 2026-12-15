@@ -11,6 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond")
 from chart_cells import divergence
 from bimond_fourier import checked_closure, equal_mass_closure, synthesize
 from bimond_particle_mix import particle_mix
+from bimond_cic_current import interval_transport
+from chart_particles import vertex_fields
 from chart_field_replay import endpoint
 from chart_replay import BASIS, branch
 from lattice_chart import kernel
@@ -116,6 +118,8 @@ def replay(reports, library):
             rows.append(dict(branch=pair[0]["branch"], unavailable=[status for status, _ in paths]))
             continue
         history, sources = [], []
+        initial_vertices = []
+        clocks = [[float(sample[k]) for k in ("tau", "scale_factor")] for sample in pair[0]["samples"][1:]]
         for epoch in (1, 2):
             maximum = np.zeros((2, 10))
             measured = np.empty((2, 2, 3, 12))
@@ -125,7 +129,13 @@ def replay(reports, library):
                 amp = np.ascontiguousarray(np.stack([path[epoch-1][:, j, :] for _, path in paths]))
                 if native(N, len(xyz), 2, xyz, MODES, PHASES, amp, fields):
                     raise ValueError("Two-mode field reconstruction failed")
-                particle[..., j], diagnostic = particle_mix(fields.reshape(N, N, N, 2, 10), MODES, project)
+                cube = fields.reshape(N, N, N, 2, 10)
+                vertices = vertex_fields(cube)
+                particle[..., j], diagnostic = particle_mix(cube, MODES, project, vertex=vertices)
+                if epoch == 1:
+                    initial_vertices.append(vertices)
+                else:
+                    diagnostic["interval"] = interval_transport(initial_vertices[j], vertices, clocks)
                 columns.append(diagnostic)
                 ref = synthesize(N, MODES, PHASES, amp).reshape(fields.shape)
                 scale = np.maximum(1., np.max(abs(ref), axis=0))

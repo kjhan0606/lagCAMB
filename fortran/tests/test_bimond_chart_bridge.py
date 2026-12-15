@@ -111,6 +111,12 @@ class Bridge(unittest.TestCase):
             self.assertEqual(len(dual["particle_mix"]), 4)
             for summary in dual["particle_mix"]:
                 self.assertEqual(len(summary["columns"]), 12)
+                for column in summary["columns"]:
+                    self.assertEqual("interval" in column, summary["epoch"] == 2)
+                    if summary["epoch"] == 2:
+                        interval = column["interval"]
+                        self.assertEqual([clock[0] for clock in interval["clocks"]], [.0005, .001])
+                        self.assertLess(interval["ordinary_minus_twin"]["chord_error_max"], 4.e-12)
                 self.assertTrue(any(c["status"] == "measured" for c in summary["columns"]))
             json.dumps(dual, allow_nan=False)
             self.assertEqual(len(dual["density_closure"]), 4)

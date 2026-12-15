@@ -127,3 +127,46 @@ def audit_curvature(vertex, fields):
             error_max=float(abs(kick + stream - direct).max()),
         )
     return dict(status="measured", amplitude=amplitude, time_step=float(step), sectors=sectors)
+
+
+def interval_transport(left, right, clocks):
+    """Compare two propagated vertex loads at one amplitude in ordinary dust time."""
+    v = np.asarray([left, right], float)
+    if v.ndim != 5 or v.shape[1] != 2 or v.shape[3:] != (3, 3) or not np.isfinite(v).all():
+        raise ValueError("Expected two finite vertex histories")
+    time = np.asarray(clocks, float)
+    if time.shape != (2, 2) or not np.isfinite(time).all() or not np.all(time[:, 1] > 0):
+        raise ValueError("Invalid endpoint clocks")
+    dt = time[1, 0] - time[0, 0]
+    if dt <= 0:
+        raise ValueError("Expected increasing dust time")
+    n = round(v.shape[2] ** (1 / 3))
+    peak = float(np.max(abs(v[:, :, :, 0])))
+    amplitude = 0.04 / (n * peak) if peak else 1.0
+    loads = [particles(epoch, amplitude) for epoch in v]
+    rows = []
+    for s in range(2):
+        d0, d1 = amplitude * v[:, s, :, 0]
+        delta = d1 - d0
+        # The exact face current on a straight chord is quadratic in its path parameter.
+        flux = sum(current(d0 + t * delta, delta) for t in (0.5 - np.sqrt(3) / 6, 0.5 + np.sqrt(3) / 6)) / 2
+        counts = [deposit(load[0][s], 1.0 / n**3, n).T for load in loads]
+        change = counts[1] - counts[0]
+        residual = change + divergence(flux)
+        np.testing.assert_allclose(residual, 0.0, atol=2e-12, rtol=0.0)
+        # RAMSES drift and force are per code time. Integrate both in tau.
+        u0, u1 = (load[1][s] for load in loads)
+        weights = 0.5 * dt / time[:, 1]**2
+        integrated = sum(w * current(d, u) for w, d, u in zip(weights, (d0, d1), (u0, u1), strict=True))
+        drift = weights[0] * u0 + weights[1] * u1
+        kick = sum(w * load[2][s] for w, load in zip(weights, loads, strict=True))
+        rows.append((change, residual, change + divergence(integrated), delta, delta - drift, u1 - u0, u1 - u0 - kick))
+
+    def summary(values):
+        names = ("count_change", "chord_error", "count_trapezoid_error", "displacement_change",
+                 "displacement_trapezoid_error", "drift_change", "drift_trapezoid_error")
+        return {name + "_max": float(abs(x).max()) for name, x in zip(names, values, strict=True)}
+
+    difference = [x - y for x, y in zip(*rows, strict=True)]
+    return dict(amplitude=amplitude, clocks=time.tolist(), ordinary=summary(rows[0]), twin=summary(rows[1]),
+                ordinary_minus_twin=summary(difference))

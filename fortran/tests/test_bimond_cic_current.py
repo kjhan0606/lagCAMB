@@ -99,3 +99,30 @@ class Current(unittest.TestCase):
             self.assertGreater(row["streaming_max"], 1e-8)
             self.assertGreater(row["acceleration_max"], 1e-8)
             self.assertLess(row["error_max"], 4e-12)
+
+    def test_common_amplitude_and_clock(self):
+        left = np.zeros((2, 64, 3, 3))
+        right = left.copy()
+        # dtau = 0.25, a0=0.5, a1=1. Code drift grows from 1 to 3.
+        # Trapezoidal displacement = (4+3)/8 and kick = (8+8)/8.
+        left[0, 0, :, 0] = [.125, 1., 2.]
+        right[0, 0, :, 0] = [1., 3., 8.]
+        out = self.audit.interval_transport(left, right, [[0., .5], [.25, 1.]])
+        self.assertEqual(out["amplitude"], .01)
+        self.assertEqual(out["ordinary"], out["ordinary_minus_twin"])
+        self.assertGreater(out["ordinary"]["count_change_max"], 0.)
+        for key, value in out["ordinary"].items():
+            if "error" in key:
+                self.assertLess(value, 1.e-13)
+        wrong = self.audit.interval_transport(left, right, [[0., 1.], [.25, 1.]])
+        for key in ("count", "displacement", "drift"):
+            self.assertGreater(wrong["ordinary"][key + "_trapezoid_error_max"], 1.e-4)
+
+    def test_chord_across_periodic_seam(self):
+        left, right = np.random.default_rng(1234).normal(size=(2, 2, 64, 3, 3))
+        left[1], right[1] = left[0], right[0]
+        out = self.audit.interval_transport(left, right, [[0., .5], [.1, .6]])
+        self.assertLess(out["ordinary"]["chord_error_max"], 1.e-13)
+        self.assertEqual(max(out["ordinary_minus_twin"].values()), 0.)
+        with self.assertRaises(ValueError):
+            self.audit.interval_transport(left, right, [[0., .5], [0., .6]])

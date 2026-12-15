@@ -26,8 +26,8 @@ def relative(sample):
     return row(fields["ordinary"]) - row(fields["twin"])
 
 
-def project(sample, constraints):
-    """Find a unit initial perturbation with zero selected inputs and a relative acceleration."""
+def project(sample, constraints, *, target=None):
+    """Find a unit initial perturbation with zero selected inputs and a force response."""
     matrix = mp.zeros(len(constraints), 12)
     for i, r in enumerate(constraints):
         if mp.norm(r):
@@ -36,7 +36,7 @@ def project(sample, constraints):
     if any(mp.mpf("1e-35") < s < mp.mpf("1e-20") for s in singular):
         return dict(status="unresolved_rank", singular=list(singular))
     rank = sum(s >= mp.mpf("1e-20") for s in singular)
-    force = relative(sample)
+    force = relative(sample) if target is None else target
     residual = force.copy()
     if rank:
         span = right[:rank, :]
@@ -52,6 +52,47 @@ def project(sample, constraints):
     if leakage > mp.mpf("1e-25"):
         raise ValueError("Unresolved initial constraints")
     return dict(info, status="independent_response", witness=list(direction), leakage=leakage)
+
+
+def rational_controls(initial, sample, k, mesh, cic):
+    """Null endpoint particle data while fixing initial radiation and relative volume."""
+    with mp.workdps(70):
+        names = ("proper_minus_count_difference", "proper_minus_count_difference_rate")
+        volume = [row(initial["ordinary_volume_chart"][key]) for key in names]
+        constraints = currents(sample)
+        radiation = [mp.eye(12)[i, :] for i in (4, 10)]
+        forces = [row(sample["mesh_acceleration"][s]) for s in ("ordinary", "twin")]
+        total = forces[0] + forces[1]
+        scale = max(map(mp.norm, forces))
+        a = mp.mpf(sample["scale_factor"])
+        if not mp.isfinite(a) or not mp.isfinite(k) or min(a, k) <= 0:
+            raise ValueError("Invalid scale factor or wave number")
+        if mp.norm(total) <= mp.mpf("1e-10") * scale:
+            return dict(status="unresolved_cancellation")
+        units = [1, 1, -k*a**2, -k*a**2]
+        tests = {}
+        for label, extra in (("endpoint_currents", []), ("fixed_initial_radiation", radiation),
+                             ("fixed_initial_radiation_and_volume", volume)):
+            constraints.extend(extra)
+            test = project(sample, constraints, target=total)
+            tests[label] = test
+            if "witness" not in test:
+                continue
+            v = mp.matrix(test["witness"])
+            expected = k * a**4 * (total * v)[0]
+            test["expected_divergence"] = expected
+            for key, data in (("mesh", mesh), ("cic", cic)):
+                rows = [row(data[i, j].tolist()) for j in (0, 1) for i in (0, 1)]
+                leakage = max(abs((r * v)[0]) / max(mp.norm(src)*abs(factor), mp.mpf("1e-50"))
+                              for r, src, factor in zip(rows, constraints[:4], units, strict=True))
+                y = row(data[0, 2].tolist()) + row(data[1, 2].tolist())
+                measured = (y * v)[0]
+                relative_error = abs(measured - expected) / abs(expected)
+                test[key] = dict(normalized_current_leakage=leakage, divergence=measured,
+                                 relative_error=relative_error)
+                if leakage > mp.mpf("1e-9") or relative_error > mp.mpf("1e-7"):
+                    test["status"] = "unresolved_projection"
+        return serialized(dict(status="evaluated", tests=tests), 35)
 
 
 def follow(samples, test, k):

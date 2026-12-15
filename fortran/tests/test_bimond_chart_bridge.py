@@ -69,6 +69,8 @@ class Bridge(unittest.TestCase):
                 result = transport(labels, frames)
                 samples = []
                 for i, (_, _, chart, forces) in enumerate(frames):
+                    chart["proper_minus_count_difference"] = mp.eye(12)[6, :]
+                    chart["proper_minus_count_difference_rate"] = mp.eye(12)[9, :]
                     force = {k: list(v) for k, v in forces.items()}
                     force.update(ordinary_shift=force["ordinary"], twin_lapse=force["twin"],
                                  twin_clock=[0] * 12, twin_shift=[0] * 12)
@@ -130,6 +132,13 @@ class Bridge(unittest.TestCase):
                 self.assertEqual(point["status"], "unverified_endpoint" if bias else "evaluated")
                 if not bias:
                     self.assertEqual(set(point["by_k"]), {"5", "10"})
+                    for k in ("5", "10"):
+                        controls = point["rational_controls"][k]["tests"]
+                        fixed = controls["fixed_initial_radiation_and_volume"]
+                        self.assertEqual(fixed["status"], "independent_response")
+                        self.assertLess(float(fixed["cic"]["relative_error"]), 1.e-9)
+                else:
+                    self.assertNotIn("rational_controls", point)
             for step in dual["steps"]:
                 self.assertLess(max(map(max, step["combined_field_errors"])), 1.e-11)
                 auxiliary = step["auxiliary_check"]

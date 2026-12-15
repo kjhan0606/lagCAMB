@@ -52,3 +52,26 @@ class RadiationTest(unittest.TestCase):
         report["basis"].reverse()
         with self.assertRaises(ValueError):
             audit(report)
+
+    def test_rational_sum_constraints_and_cic_leakage(self):
+        import numpy as np
+        from bimond_fixed_radiation import rational_controls
+
+        sample = fixture()["cases"][0]["samples"][0]
+        sample["scale_factor"] = ".5"
+        mesh = np.zeros((2, 3, 12))
+        mesh[0, 0, 0] = mesh[1, 0, 1] = 1
+        mesh[0, 1, 2] = mesh[1, 1, 3] = -2.5
+        mesh[0, 2] = np.array(sample["mesh_acceleration"]["ordinary"], float) * 10 / 16
+        controls = rational_controls(sample, sample, 10, mesh, mesh)["tests"]
+        for test, square in zip(controls.values(), (14, 5, 1), strict=True):
+            self.assertEqual(test["status"], "independent_response")
+            self.assertAlmostEqual((float(test["expected_divergence"]) * 16 / 10)**2, square)
+        cic = mesh.copy()
+        cic[0, 0, 9] = .01
+        key = "fixed_initial_radiation_and_volume"
+        result = rational_controls(sample, sample, 10, mesh, cic)["tests"][key]
+        self.assertEqual(result["status"], "unresolved_projection")
+        sample["mesh_acceleration"]["twin"] = (-16 * mesh[0, 2] / 10).tolist()
+        mesh[1, 2] = -mesh[0, 2]
+        self.assertEqual(rational_controls(sample, sample, 10, mesh, mesh)["status"], "unresolved_cancellation")

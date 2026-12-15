@@ -755,3 +755,30 @@ differences between the two physical volume elements can invalidate this
 hypothesis. A mismatch does not reject relativistic BIMOND. Agreement
 would still leave the nonlinear difference equation, absolute coupling,
 physical mode selection and cosmological evolution unverified.
+
+### Controlling the initial radiation and volume in the sum test
+
+The rational_controls entries in two_scales.json ask a stricter
+question at each verified wavelength and epoch. Can the summed force
+divergence change at fixed endpoint counts and drifts in both sectors?
+All rows act on the same twelve initial coefficients. Project the
+ordinary plus twin acceleration row off the four endpoint current rows.
+Then constrain the initial radiation coordinates chi and chi_dot to
+zero. Finally constrain the initial relative volume and its rate
+using the two proper_minus_count_difference rows. The constraints
+accumulate. Each projection chooses a new direction, so these tests
+do not track a single perturbation over time.
+
+For every resolved independent direction, compare the signed producer
+response multiplied by k a^4 with the native mesh and the linear CIC
+particle response. Require relative error at most 1e-7 and projected
+current leakage at most 1e-9 of each scaled producer row norm, with a
+1e-50 denominator floor. Severe cancellation of the force sum leaves
+the test unresolved. Unverified endpoints skip the test entirely.
+
+A surviving response would rule out a unique summed acceleration from
+the four instantaneous dust inputs on the tested linear subspace.
+Initial restrictions do not suppress subsequently generated radiation
+or metric perturbations. The witness can include unphysical modes.
+Failure to find a witness does not establish the sign, normalization
+or time dependence required by the rational solver.

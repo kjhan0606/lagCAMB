@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "bimond")
 from chart_cells import divergence
 from bimond_fourier import checked_closure, equal_mass_closure, synthesize
 from bimond_particle_mix import particle_mix
+from bimond_fixed_radiation import rational_controls
 from bimond_cic_current import interval_transport
 from chart_particles import vertex_fields
 from chart_field_replay import endpoint
@@ -174,6 +175,10 @@ def replay(reports, library):
                 sources.extend(samples)
                 test["equal_mass"] = equal_mass_closure(measured, samples)
                 test["rational_sum"] = equal_mass_closure(measured, samples, channel="sum")
+                test["rational_controls"] = {
+                    str(k): rational_controls(case["samples"][0], sample, k, measured[i], particle[i])
+                    for i, (case, (k, sample)) in enumerate(zip(pair, samples, strict=True))
+                }
                 test.update(status="evaluated", shared=checked_closure(measured, samples),
                             by_k={str(k): checked_closure(measured[i:i+1], samples[i:i+1])
                                   for i, (k, _) in enumerate(samples)})

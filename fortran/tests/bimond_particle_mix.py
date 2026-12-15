@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from bimond_cic_current import audit_current
 from chart_particles import cic_tangent, particles, vertex_fields
 from verify_bimond_two_sector import deposit
 
@@ -23,13 +24,14 @@ def particle_mix(fields, modes, project):
     """Compare the exact CIC tangent and the finite positive and negative deposits."""
     n = len(fields)
     vertex = vertex_fields(fields)
+    current_report = audit_current(vertex, fields)
     projected = np.empty((2, 2, 3))
     for s in range(2):
         for j, sign in enumerate((1., 1., -1.)):
             projected[:, s, j] = sign * (project @ cic_tangent(vertex[s, :, j]).ravel())
     peak = np.max(abs(vertex[:, :, 0]))
     if peak == 0:
-        return projected, dict(status="zero_displacement")
+        return projected, dict(status="zero_displacement", current=current_report)
     # One common amplitude preserves sector ratios and the ratio of mode amplitudes.
     amplitude = .04 / (n * peak)
     target = fields[..., 0] * amplitude
@@ -62,4 +64,4 @@ def particle_mix(fields, modes, project):
             finite_error_over_linear=float(abs((plus - target) @ weights).max() / scale) if scale > bound else None,
             quadratic_modes=mixed_modes(quadratic, modes),
         )
-    return projected, dict(status="measured", amplitude=float(amplitude), peak_cells=.04, sectors=rows)
+    return projected, dict(status="measured", amplitude=float(amplitude), peak_cells=.04, sectors=rows, current=current_report)

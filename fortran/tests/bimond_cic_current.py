@@ -1,0 +1,76 @@
+"""Number flux for the periodic, equal-weight BIMOND vertex load."""
+
+import numpy as np
+
+from chart_cells import divergence
+from chart_particles import particles
+from verify_bimond_two_sector import deposit
+
+
+def current(displacement, drift):
+    """Upper-face flux in units of the mean count times the coordinate drift."""
+    d, u = (np.asarray(x, float) for x in (displacement, drift))
+    n = round(len(d) ** (1 / 3))
+    if n < 4 or d.shape != (n**3, 3) or u.shape != d.shape or not np.isfinite([d, u]).all():
+        raise ValueError("Invalid vertex load")
+    if np.max(abs(d)) * n >= 0.5:
+        raise ValueError("Vertex left the original CIC stencil")
+    d = d.reshape(n, n, n, 3) * n
+    u = u.reshape(n, n, n, 3)
+    flux = np.zeros_like(u)
+    for axis in range(3):
+        # A vertex transports count across the face normal to axis. Only
+        # the two transverse CIC factors survive the normal derivative.
+        a, b = [j for j in range(3) if j != axis]
+        for i, j in np.ndindex(2, 2):
+            shift = [0, 0, 0]
+            shift[axis], shift[a], shift[b] = -1, -i, -j
+            weight = (0.5 + (1 - 2*i)*d[..., a]) * (0.5 + (1 - 2*j)*d[..., b])
+            flux[..., axis] += np.roll(u[..., axis]*weight, shift[::-1], axis=(0, 1, 2))
+    return flux
+
+
+def audit_current(vertex, fields):
+    """Differentiate a finite CIC load along the drift at fixed chart epoch."""
+    n = len(fields)
+    d, u = vertex[:, :, 0], vertex[:, :, 1]
+    peak = np.max(abs(d))
+    speed = np.max(abs(u))
+    if not speed:
+        np.testing.assert_array_equal(fields[..., 4:7], 0.)
+        return dict(status="zero_drift")
+    # Independent common normalizations keep the derivative well conditioned
+    # even for a pure velocity basis column. Preserve relative sector sizes.
+    d = d * (0.04 / (n * peak)) if peak else d
+    step = 0.04 / (n * speed)
+    u = u * step
+    scaled = np.zeros_like(vertex)
+    scaled[:, :, 0], scaled[:, :, 1] = d, u
+    position, drift, _ = particles(scaled, 1.)
+    reports = {}
+    rates = []
+    for s in range(2):
+        ref = fields[..., s, 4:7] * step
+        np.testing.assert_allclose(current(np.zeros_like(d[s]), u[s]), ref, atol=1e-13, rtol=0.)
+        flux = current(d[s], u[s])
+        np.testing.assert_allclose(flux.mean(axis=(0, 1, 2)), u[s].mean(axis=0), atol=1e-13, rtol=0.)
+        rate = -divergence(flux)
+        tangent = -divergence(ref)
+
+        def counts(t):
+            return deposit((position[s] + t*drift[s]) % 1., 1. / n**3, n).T
+
+        # Exact on a fixed trilinear stencil, including the cubic term.
+        direct = (8*(counts(0.5) - counts(-0.5)) - (counts(1.) - counts(-1.))) / 6
+        np.testing.assert_allclose(rate, direct, atol=1e-12, rtol=0.)
+        rates.append(np.stack((rate, tangent, direct)))
+
+    def summary(values):
+        actual, linear, direct = values
+        return dict(rate_max=float(abs(actual).max()), finite_minus_linear_max=float(abs(actual-linear).max()),
+                    continuity_error_max=float(abs(actual-direct).max()))
+
+    for key, values in zip(("ordinary", "twin", "ordinary_minus_twin"), [*rates, rates[0]-rates[1]], strict=True):
+        reports[key] = summary(values)
+    return dict(status="measured", drift_step=float(step),
+                displacement_peak_cells=0.04 if peak else 0., sectors=reports)

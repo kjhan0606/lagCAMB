@@ -782,3 +782,40 @@ Initial restrictions do not suppress subsequently generated radiation
 or metric perturbations. The witness can include unphysical modes.
 Failure to find a witness does not establish the sign, normalization
 or time dependence required by the rational solver.
+
+### Evolution from the initial positive kinetic eigenspace
+
+For each branch and dimensionless wavenumber, use the four positive
+eigenvectors of the initial reduced kinetic matrix as a basis for
+initial displacements and coordinate rates separately. Propagate each
+basis with the full scalar evolution operator. At each checkpoint,
+project the propagated displacements and rates onto the two negative
+kinetic eigenvectors at that time. The reported fraction is the
+Euclidean spectral norm of the projected block divided by that of the
+full propagated block in the same reduced coordinates.
+
+At dimensionless time 0.001, initial rates in the positive eigenspace
+produce the following negative projections in the rate block.
+
+| Wavenumber | Interaction branch | Rate projection fraction |
+| --- | --- | --- |
+| 5 | Positive | 0.024884 |
+| 5 | Negative | 0.010944 |
+| 10 | Positive | 0.025587 |
+| 10 | Negative | 0.009992 |
+
+At the initial checkpoint the projected norms are below 1e-80.
+Across all channels and checkpoints the absolute norm of the change in
+the projected block between two and four integration steps is below
+1.2e-22. The initial positive eigenspace therefore fails to evolve
+into the instantaneous positive eigenspace on all four fixtures.
+The fractions depend on the reduced coordinate basis. This test
+concerns the full instantaneous eigenspace prescription and leaves the
+existence of smaller invariant subspaces and physical primordial modes
+open.
+
+Grammar job 1765419 ran lagCAMB revision `a050998` and verified the
+spectra in both checkpoints from job 1764167. The report is
+`/gpfs/kjhan/RAR_QUMOND/analysis/bimond_kinetic_transport_1765419/kinetic_transport.json`
+with SHA-256
+`7b50193674231284dd22aa0b8d6937be2163209527f7622c2e54d93bfa3bf71a`.

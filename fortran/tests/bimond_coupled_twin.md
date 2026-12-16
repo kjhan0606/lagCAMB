@@ -853,3 +853,53 @@ verified inputs as job 1765419. Its report is
 `/gpfs/kjhan/RAR_QUMOND/analysis/bimond_kinetic_transport_1765431/kinetic_transport.json`
 with SHA-256
 `f18d44f3a0d039650e6a38b20c5e69049d4f89a61f09d00e2d2836cdee135c11`.
+
+### Confinement with rates tangent to the moving eigenspace
+
+The preceding test constrains the field and rate independently.
+A field in the moving positive kinetic subspace can carry a rate
+with a negative component. Let (U_+) and (U_-) have orthonormal
+eigenvectors of the reduced kinetic matrix (K) as columns.
+Write the initial displacement as (q=U_+c). Requiring
+(U_-^{\mathsf T} q=0) and differentiating the constraint gives
+(U_-^{\mathsf T}\dot q=\Gamma c), where
+
+```text
+Gamma_ij = (U_minus.T @ K_dot @ U_plus)_ij / (lambda_plus_j - lambda_minus_i).
+```
+
+We test two initial spaces. The tangent space permits the required
+negative component and all positive components of the initial
+rate. The full space permits all twelve initial field and rate
+components. At intervals of (0.000125) in (\tau), we project only
+the propagated displacement onto the instantaneous negative
+eigenspace. The analysis uses eight nonzero times for the tangent
+space and includes (\tau=0) for the full space. The exact
+(\dot K) comes from the reduced scalar operator. A fourth-order
+forward difference of the negative projector along the on-shell
+background verifies the rotation term. A synthetic rotating kinetic
+matrix independently verifies the sign in the tangent constraint.
+
+| Wavenumber | Interaction branch | Tangent-space rank | Full-space rank | Minimum singular value, tangent space | Minimum singular value, full space |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 5 | Positive | 8 / 8 | 12 / 12 | 8.48e-18 | 4.51e-18 |
+| 5 | Negative | 8 / 8 | 12 / 12 | 5.39e-16 | 2.83e-16 |
+| 10 | Positive | 8 / 8 | 12 / 12 | 4.13e-18 | 2.18e-18 |
+| 10 | Negative | 8 / 8 | 12 / 12 | 7.30e-16 | 3.85e-16 |
+
+All ranks agree between eight and sixteen collocation steps.
+The singular values exceed the refinement difference and the
+adopted cutoff in every case. The full-space rank excludes a
+nonzero initial displacement and rate whose subsequent
+displacement lies in the instantaneous positive kinetic space
+at all sampled times. Continuous confinement on the tested interval
+would require satisfying each sampled restriction. The result is
+specific to the four archived fixtures, reduced coordinates and
+kinetic prescription. A different physical constraint, background
+or primordial-mode prescription remains a separate problem.
+
+Grammar array 1766711 completed all four cases in 1 minute 48 seconds
+to 2 minutes 19 seconds per case. The
+[archived JSON and checksums](bimond_validation_2026-11-07/kinetic_tangent_1766711)
+record the fixture and source revisions. The jobs read the scalar
+fixtures and did not generate particle initial conditions.

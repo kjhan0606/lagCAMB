@@ -1003,6 +1003,16 @@ projection at all sampled times. See the `archived scalar
 projection test
 <https://github.com/kjhan0606/lagCAMB/blob/3b564484730b298bf259fd3a752f65b6560fd48f/fortran/tests/bimond_coupled_twin.md#common-kernel-at-four-later-times>`_.
 
+A later test allows the initial rates to follow the moving positive
+kinetic eigenspace. The test projects only the scalar displacements
+at the later times. The tangent-space projection has rank eight.
+The projection from the unrestricted twelve-component initial state
+has rank twelve on each of the four fixtures. The
+`tangent-space analysis
+<https://github.com/kjhan0606/lagCAMB/blob/codex/bimond-background/fortran/tests/bimond_coupled_twin.md#confinement-with-rates-tangent-to-the-moving-eigenspace>`_
+tests confinement in the archived reduced-coordinate basis over the
+same short background interval.
+
 Neither validated local force branch has a matched cosmological
 initial-condition export. A physical export requires a specified
 regular primordial mode and stable scalar evolution, with the

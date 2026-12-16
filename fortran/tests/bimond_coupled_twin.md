@@ -819,3 +819,37 @@ spectra in both checkpoints from job 1764167. The report is
 `/gpfs/kjhan/RAR_QUMOND/analysis/bimond_kinetic_transport_1765419/kinetic_transport.json`
 with SHA-256
 `7b50193674231284dd22aa0b8d6937be2163209527f7622c2e54d93bfa3bf71a`.
+
+### Common kernel at four later times
+
+To test whether a smaller subspace survives, use the eight initial
+coefficients for fields and rates in the positive eigenspace. Stack
+the four negative projection rows (two for fields and two for rates)
+at times 0.00025, 0.00050, 0.00075 and 0.00100. Any initial state
+that stays entirely in the instantaneous positive eigenspace at all
+times must lie in the kernel of this 16-by-8 matrix.
+
+| Wavenumber | Interaction branch | Smallest singular value | Four-to-eight-step matrix difference norm |
+| --- | --- | --- | --- |
+| 5 | Positive | 1.67e-10 | 2.96e-40 |
+| 5 | Negative | 2.07e-8 | 4.56e-26 |
+| 10 | Positive | 1.44e-9 | 5.07e-39 |
+| 10 | Negative | 1.39e-8 | 3.75e-26 |
+
+All four matrices have resolved rank eight with both step sizes.
+The cutoff is the larger of 1e-25 times the largest singular value
+and 32 times the measured refinement difference. Under this
+instantaneous eigenspace condition even a smaller common nonzero
+initial subspace is excluded numerically on these fixtures, so there
+are no force-carrying directions to pass to the mesh under the
+condition. The calculation uses the archived reduced coordinates and
+tests simultaneous restrictions on fields and rates. The finite
+refinement comparison is a numerical check, and the result does not
+classify phase-space constraints or independently selected primordial
+modes for other BIMOND backgrounds.
+
+Grammar job 1765431 used lagCAMB revision `696e655` with the same
+verified inputs as job 1765419. Its report is
+`/gpfs/kjhan/RAR_QUMOND/analysis/bimond_kinetic_transport_1765431/kinetic_transport.json`
+with SHA-256
+`f18d44f3a0d039650e6a38b20c5e69049d4f89a61f09d00e2d2836cdee135c11`.

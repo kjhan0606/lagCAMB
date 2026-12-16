@@ -971,8 +971,44 @@ difference gradient into the interaction derivative independently
 checks the input flux. The test pins the lagCAMB history module from
 revision d098c4f.
 
-Static force agreement leaves the cosmological matching problem open.
-The ordinary dust response lacks an independent twin density and
-velocity. The scalar kinetic problem and the choice of primordial
-modes also remain unresolved. Neither lagRamses branch receives
-particle initial conditions from the archived scalar histories.
+Validation of the lagRamses force law and evolution
+---------------------------------------------------
+
+A `three-dimensional continuum test
+<https://github.com/kjhan0606/LagRamses/tree/4ea3616bee3bb12a5a55052f3183df6a36b5f872/provenance/results/bimond_continuum_1766081>`_
+prescribes distinct oblique modes for the sum and difference
+potentials. On :math:`16^3`, :math:`32^3` and :math:`64^3` meshes,
+the relative force errors in the :math:`L^2` norm fall from 1.22
+to 0.317 and 0.080 per cent for the Newtonian sum, and from 5.84
+to 1.85 and 0.550 per cent for the nonlinear difference.
+A separate `particle test
+<https://github.com/kjhan0606/LagRamses/tree/90f0dccd435ebed8522413618b321171987bb2d6/provenance/results/bimond_rational_restart_1764161>`_
+advances 4096 particles per sector in a nonexpanding periodic box
+and verifies the restart and the Newtonian acceleration sum.
+The continuum test uses prescribed densities. The restart test uses
+local particle dynamics.
+
+Initial conditions for a cosmological run
+----------------------------------------
+
+The coupled scalar diagnostic includes an independent twin dust
+perturbation. Both reduced kinetic matrices retain two negative
+directions on the tested backgrounds. We initialize fields and
+rates in the positive eigenspace and propagate all eight allowed
+coefficients. The negative projections at four later times give
+a matrix of rank eight for each of the two interaction signs at
+both sampled wavenumbers. Under the tested instantaneous
+eigenspace restriction only the zero initial perturbation has zero
+projection at all sampled times. See the `archived scalar
+projection test
+<https://github.com/kjhan0606/lagCAMB/blob/3b564484730b298bf259fd3a752f65b6560fd48f/fortran/tests/bimond_coupled_twin.md#common-kernel-at-four-later-times>`_.
+
+Neither validated local force branch has a matched cosmological
+initial-condition export. A physical export requires a specified
+regular primordial mode and stable scalar evolution, with the
+density and peculiar velocity of each matter sector expressed in
+the coordinates used by the particle solver. The two-sector force
+law must also agree with the corresponding weak-field limit. The
+archived histories provide diagnostic responses for the specified
+backgrounds. The instantaneous projection test leaves other
+backgrounds and primordial-mode prescriptions open.

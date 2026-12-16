@@ -115,16 +115,21 @@ def test_case(system, k, fixture):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint_directory", type=Path)
+    parser.add_argument("--case", type=int, choices=range(4))
     args = parser.parse_args()
     with mp.workdps(100):
         system = constrained_scalar_system(quadratic_action("scalar", include_matter=True), twin_dust=True)
         fields = list(map(str, system.dynamic_fields))
         results = []
-        for k, name in ((5, "coupled_k5.json"), (10, "coupled.json")):
+        for group, (k, name) in enumerate(((5, "coupled_k5.json"), (10, "coupled.json"))):
             archive = json.loads((args.checkpoint_directory / name).read_text())
             if archive["k"] != k or archive["fields"] != fields:
                 raise ValueError("Unexpected fixture scale or ordering")
-            for fixture in archive["cases"]:
+            if len(archive["cases"]) != 2:
+                raise ValueError("Unexpected fixture count")
+            for index, fixture in enumerate(archive["cases"]):
+                if args.case is not None and args.case != 2 * group + index:
+                    continue
                 results.append(test_case(system, k, fixture))
                 print(f"Completed k={k} branch={fixture['branch']}", flush=True)
         report = {

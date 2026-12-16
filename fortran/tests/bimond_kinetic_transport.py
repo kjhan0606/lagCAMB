@@ -5,9 +5,8 @@ import json
 from pathlib import Path
 
 import mpmath as mp
-from verify_bimond_scalar_history import require, serialized
-
 from verify_bimond_coupled_twin import constrained_scalar_system, equal_mass_seed, history, quadratic_action
+from verify_bimond_scalar_history import require, serialized
 
 
 def columns(vectors: mp.matrix, indices: list[int]) -> mp.matrix:
@@ -16,6 +15,50 @@ def columns(vectors: mp.matrix, indices: list[int]) -> mp.matrix:
 
 def spectral_norm(matrix: mp.matrix) -> mp.mpf:
     return mp.svd_r(matrix, compute_uv=False)[0]
+
+
+def common_kernel(bg, basis: mp.matrix, checkpoint: dict, coarse, fine) -> dict:
+    """Measure rank after pulling all sampled negative projections back to the initial state."""
+    n = basis.rows // 2
+    negative_count = n - basis.cols // 2
+    times = coarse.endpoint_times[1:]
+    projection = mp.zeros(2 * negative_count * len(times), basis.cols)
+    difference = projection.copy()
+    for i, t in enumerate(times):
+        values, vectors = mp.eigsy(bg.operator(t).kinetic)
+        negative = columns(vectors, [j for j, value in enumerate(values) if value < 0]).T
+        if negative.rows != negative_count:
+            raise ValueError("Kinetic signature changed")
+        exact, _ = fine.evaluate(t)
+        comparison, _ = coarse.evaluate(t)
+        for block in range(2):
+            projected_rows = slice((2 * i + block) * negative_count, (2 * i + block + 1) * negative_count)
+            state_rows = slice(block * n, (block + 1) * n)
+            projection[projected_rows, :] = negative * exact[state_rows, :] * basis
+            difference[projected_rows, :] = negative * (exact - comparison)[state_rows, :] * basis
+    _, singular, right = mp.svd_r(projection)
+    refinement = spectral_norm(difference)
+    cutoff = max(mp.mpf("1e-25") * singular[0], 32 * refinement)
+    rank = sum(value > cutoff for value in singular)
+    coarse_rank = sum(value > cutoff for value in mp.svd_r(projection - difference, compute_uv=False))
+    if rank != coarse_rank:
+        raise ValueError("Refinement changes the resolved rank")
+    force_samples = []
+    if rank < basis.cols:
+        candidates = basis * right[rank:, :].T
+        for sample in checkpoint["samples"]:
+            force = mp.matrix([[mp.mpf(x) for x in sample["mesh_acceleration"][key]] for key in ("ordinary", "twin")])
+            sv = mp.svd_r(force * candidates, compute_uv=False) / spectral_norm(force)
+            force_samples.append({"tau": sample["tau"], "relative_force_singular_values": list(sv)})
+    return {
+        "times": times,
+        "singular_values": list(singular),
+        "refinement_difference_norm": refinement,
+        "rank_cutoff": cutoff,
+        "resolved_rank": rank,
+        "unresolved_dimension": basis.cols - rank,
+        "candidate_force_samples": force_samples,
+    }
 
 
 def transport_case(system, wave_number: int, checkpoint: dict) -> dict:
@@ -68,7 +111,14 @@ def transport_case(system, wave_number: int, checkpoint: dict) -> dict:
                     "projection_refinement_difference": refinement,
                 }
         results.append(sample)
-    return {"k": wave_number, "branch": branch, "initial_positive_dimension": rank, "samples": results}
+    refined = history.ScalarHistory(bg, steps=8)
+    return {
+        "k": wave_number,
+        "branch": branch,
+        "initial_positive_dimension": rank,
+        "samples": results,
+        "sampled_common_kernel": common_kernel(bg, basis, checkpoint, fine, refined),
+    }
 
 
 def main() -> None:

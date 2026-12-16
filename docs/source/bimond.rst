@@ -989,7 +989,7 @@ The continuum test uses prescribed densities. The restart test uses
 local particle dynamics.
 
 Initial conditions for a cosmological run
-----------------------------------------
+-----------------------------------------
 
 The coupled scalar diagnostic includes an independent twin dust
 perturbation. Both reduced kinetic matrices retain two negative

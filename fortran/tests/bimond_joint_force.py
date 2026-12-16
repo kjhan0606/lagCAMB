@@ -18,7 +18,7 @@ def project_pair(measurements, force):
     scale = mp.norm(force)
     if not scale:
         raise ValueError("The supplied force operator vanishes")
-    _, values, right = mp.svd_r(measurements)
+    mix, values, right = mp.svd_r(measurements)
     cutoff = mp.mpf("1e-20") * values[0]
     if any(cutoff * mp.mpf("1e-4") < s < cutoff for s in values):
         raise ValueError("Unresolved rank in the measured inputs")
@@ -41,6 +41,23 @@ def project_pair(measurements, force):
             or mp.norm(force * unit / scale - strength * left[:, j]) > mp.mpf("1e-40")
         ):
             raise ValueError("A hidden direction does not reproduce the force response")
+    sensitivity = {}
+    for name, rank in (("full", input_rank), ("truncated", sum(s >= mp.mpf("1e-8") * values[0] for s in values))):
+        resolved = right[:rank, :]
+        target = force * resolved.T / scale
+        inverse = mp.diag([1 / values[i] for i in range(rank)])
+        coefficients = target * inverse * mix[:, :rank].T
+        fit = coefficients * measurements
+        projection = target * resolved
+        if mp.norm(fit - projection) > mp.mpf("1e-40"):
+            raise ValueError("Dual reconstruction does not recover the resolved force projection")
+        sensitivity.update({
+            f"{name}_fit_rank": rank,
+            f"{name}_fit_relative_residual": mp.norm(force / scale - fit),
+            f"{name}_fit_l2_gain": max(mp.svd_r(coefficients, compute_uv=False)),
+            f"{name}_fit_minimum_sv": values[rank - 1],
+        })
+
     total = force[0, :] + force[1, :]
     relative = force[0, :] - force[1, :]
 
@@ -58,6 +75,7 @@ def project_pair(measurements, force):
         sum_hidden_fraction=fraction(total),
         relative_hidden_fraction=fraction(relative),
         witness_leakage=leakage,
+        **sensitivity,
     )
 
 

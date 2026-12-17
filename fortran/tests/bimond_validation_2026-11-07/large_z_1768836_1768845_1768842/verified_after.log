@@ -1,0 +1,7 @@
+z=1.0e+210, status=0, actual=-5.0000000171117013e-316, reference=-5.0000000171117013e-316
+z=-1.0e+210, status=0, actual=5.0000000171117013e-316, reference=5.0000000171117013e-316
+z=1.0e+212, status=0, actual=-4.9999937424779992e-319, reference=-4.9999937424779992e-319
+z=-1.0e+212, status=0, actual=4.9999937424779992e-319, reference=4.9999937424779992e-319
+z=1.0e+00, status=0, actual=-0.22360679774997896, reference=-0.22360679774997896
+z=-1.0e+00, status=0, actual=0.22360679774997896, reference=0.22360679774997896
+PASS: signed subnormal and normal second derivatives agree with 100-digit oracle

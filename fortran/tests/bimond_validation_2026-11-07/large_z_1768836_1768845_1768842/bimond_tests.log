@@ -1,0 +1,16 @@
+test_independent_lapse_constraint_and_action_derivatives (camb.tests.bimond_test.ActionTests.test_independent_lapse_constraint_and_action_derivatives) ... ok
+test_singular_hessian_at_s_one_even_with_nonzero_z (camb.tests.bimond_test.ActionTests.test_singular_hessian_at_s_one_even_with_nonzero_z) ... ok
+test_both_constrained_branches_and_tolerance_refinement (camb.tests.bimond_test.IntegrationTests.test_both_constrained_branches_and_tolerance_refinement) ... ok
+test_reject_nonconstrained_initial_state (camb.tests.bimond_test.IntegrationTests.test_reject_nonconstrained_initial_state) ... ok
+test_reject_singular_initial_solve_and_wrong_branch_bracket (camb.tests.bimond_test.IntegrationTests.test_reject_singular_initial_solve_and_wrong_branch_bracket) ... ok
+test_reject_trajectory_approaching_hessian_degeneracy (camb.tests.bimond_test.IntegrationTests.test_reject_trajectory_approaching_hessian_degeneracy) ... ok
+test_excluded_surface (camb.tests.bimond_test.InteractionTests.test_excluded_surface) ... ok
+test_large_z_representable_second_derivative (camb.tests.bimond_test.InteractionTests.test_large_z_representable_second_derivative) ... ok
+test_signed_primitive_quadrature_and_derivatives (camb.tests.bimond_test.InteractionTests.test_signed_primitive_quadrature_and_derivatives) ... ok
+test_determinant_identities_and_regular_fixtures (camb.tests.bimond_test.TensorPrincipalTests.test_determinant_identities_and_regular_fixtures) ... ok
+test_formal_equal_metric_ratio_limit (camb.tests.bimond_test.TensorPrincipalTests.test_formal_equal_metric_ratio_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 2.049s
+
+OK

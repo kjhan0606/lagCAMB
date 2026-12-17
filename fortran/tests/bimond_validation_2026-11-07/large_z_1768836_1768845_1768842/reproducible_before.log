@@ -1,0 +1,3 @@
+z=1.0e+210, status=0, actual_second=-0, mpmath_second=-5.0000000171117013e-316
+z=-1.0e+210, status=0, actual_second=0, mpmath_second=5.0000000171117013e-316
+CONFIRMED: finite representable second derivative was silently returned as zero

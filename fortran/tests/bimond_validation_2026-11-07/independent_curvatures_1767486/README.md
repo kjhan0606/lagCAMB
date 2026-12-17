@@ -1,0 +1,5 @@
+# Independent curvature of two supplementary BIMOND invariants
+
+Grammar job 1767486_0 completed the anchored local curvature scan for scale geometry `(sqrt(2)/2, sqrt(2))`. The regression checks verify the background action and first variation at the centres, independent invariant Hessians, tensor principal action, common algebraic shift, and background time derivatives. The scan evaluates 21 curvature combinations, both signs of the combined argument, both regular relative-lapse roots when available, and two wavenumbers.
+
+All 840 regular cases have a negative scalar kinetic direction. The counts of one, two and three negative scalar kinetic eigenvalues are 244, 490 and 106. There are 252 cases with one negative tensor kinetic eigenvalue. The remaining 588 tensor kinetic forms and all 840 tensor-gradient forms are positive. No fixture passes the combined gate. These measured local results constrain the sampled independent curvature directions and do not prove instability for every smooth three-invariant function or cosmological history.

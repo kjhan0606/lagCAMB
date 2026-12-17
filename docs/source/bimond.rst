@@ -1140,3 +1140,24 @@ necessary conditions on each regular background. Even a positive
 local result would still require vector stability, scalar propagation,
 background evolution and cosmological mode selection before use as
 an initial-condition model.
+
+The scalar reduction gives an isolated relative-shift kinetic
+coefficient :math:`K_{RR}=\lambda a^2\sqrt{X}(ab)^{3/2}` in the
+spatially averaged action. The relative-shift velocity has zero
+kinetic couplings to other coordinates and zero velocity coupling
+to the algebraic common shift. Therefore a negative :math:`\lambda`
+introduces a negative kinetic direction on every regular branch
+admitted by the reduction, independently of :math:`\xi`.
+
+The `two-invariant report
+<https://github.com/kjhan0606/lagCAMB/tree/codex/bimond-background/fortran/tests/bimond_validation_2026-11-07/sq_interaction_1767215_1767228>`_
+checks positive and zero :math:`\lambda` with thirteen values of
+:math:`\xi`, both signs of :math:`Z`, three wavenumbers and three
+metric geometries. Of the 1638 cases, 1329 have positive matter
+mass and pass the constraint and numerical conditions. The scalar
+kinetic form retains one, two or three negative directions in 310,
+929 and 90 cases respectively. Both tensor forms are positive in
+783 regular cases. No regular case has a positive scalar kinetic
+form. The results constrain the sampled local backgrounds in the
+constant-coefficient family. Cosmological scalar initial modes and
+transfer functions are unresolved.

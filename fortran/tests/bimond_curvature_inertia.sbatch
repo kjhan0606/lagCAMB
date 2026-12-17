@@ -29,5 +29,5 @@ sha256sum "${files[@]}" output_policy.txt > source.sha256
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 srun --ntasks=1 env -u LD_LIBRARY_PATH /home/kjhan/miniconda3/bin/python -B fortran/tests/verify_bimond_curvature_inertia.py
 sha256sum -c --status source.sha256
-sha256sum revision.txt source.sha256 curvature_inertia.json > artifacts.sha256
+sha256sum revision.txt source.sha256 curvature_inertia_symbolic.json curvature_inertia.json > artifacts.sha256
 echo BIMOND_CURVATURE_INERTIA_MEASURED > COMPLETE

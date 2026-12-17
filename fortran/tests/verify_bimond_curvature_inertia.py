@@ -20,28 +20,40 @@ def zero(expression):
     return expression == 0 or sp.cancel(expression) == 0
 
 
-def exact_common_basis(derivatives):
-    """Construct a symbolic subspace on which every Hessian derivative vanishes."""
-    size = next(iter(derivatives.values())).rows
-    basis = sp.eye(size)
-    independent = []
+def exact_common_basis(system, derivatives):
+    """Verify a universal subspace and certify that it exhausts the generic kernel."""
+    order = tuple(map(str, system.dynamic_fields + system.auxiliary_fields))
+    if order != ("zeta", "phihat", "R_shift", "zetahat", "ellhat", "chi", "D_twin", "S"):
+        raise AssertionError(f"Unexpected augmented scalar order {order}")
+    # For h = 2*zetahat_dot + ellhat_dot and r = b**2/(a*X)**2, the
+    # first-order invariant gradients involve only phihat_dot,
+    # 3*zeta_dot - h, and 3*zeta_dot - r*h - (1-r)*k*S. Use their
+    # common kernel as an ansatz, then test the actual reduced blocks.
+    k = system.symbols["k"]
+    e = sp.eye(8)
+    basis = sp.Matrix.hstack(
+        e[:, 2], e[:, 5], e[:, 6], e[:, 3] - 2 * e[:, 4], k * (e[:, 0] + e[:, 3] + e[:, 4]) + 3 * e[:, 7]
+    )
+    if basis.extract([2, 5, 6, 3, 7], range(5)).det() != 3:
+        raise AssertionError("The polynomial basis must be independent for all backgrounds")
     for name, matrix in derivatives.items():
-        for index in range(size):
-            row = matrix[index, :]
-            if all(zero(entry) for entry in row * basis):
-                continue
-            independent.append(row.applyfunc(sp.factor_terms))
-            # Only the selected independent rows enter the small symbolic
-            # nullspace problem. Check every remaining row by exact algebra.
-            null = sp.Matrix.vstack(*independent).nullspace(simplify=True)
-            if not null:
-                raise ValueError("No symbolic common Hessian kernel")
-            basis = sp.Matrix.hstack(*null).applyfunc(sp.factor_terms)
-        print(f"Exact kernel after {name}: dimension {basis.cols}", flush=True)
-    for matrix in derivatives.values():
         if any(not zero(entry) for entry in matrix * basis):
-            raise AssertionError("The symbolic subspace is not Hessian-independent")
-    return basis, len(independent)
+            raise AssertionError(f"Nonzero symbolic kernel residual for {name}")
+        print(f"BIMOND_INERTIA_KERNEL_CHECKED derivative={name}", flush=True)
+
+    # Five independent columns bound the stacked rank above by three.
+    # One nonzero exact minor proves the matching generic lower bound.
+    # Exceptional backgrounds may have additional null directions.
+    point = dict(a=1, b=1, X=4, a0bar=1, U=2, V=1, W=1, k=1, trace_weight=0, sq_weight=0)
+    names = ("Msecond", "trace_curvature", "sq_curvature")
+    columns = [0, 1, 7]
+    minor = sp.Matrix.vstack(*(derivatives[name].extract([1], columns) for name in names))
+    witness = minor.xreplace({system.symbols[name]: sp.Integer(value) for name, value in point.items()})
+    determinant = witness.det()
+    if not isinstance(determinant, sp.Rational) or determinant == 0:
+        raise AssertionError(f"Missing exact nonzero rank witness {determinant}")
+    certificate = dict(point=point, derivatives=names, row=1, columns=columns, determinant=str(determinant))
+    return basis, minor.rows, certificate
 
 
 def ortho_columns(matrix):
@@ -111,16 +123,28 @@ def inertia_bound(system, operator, basis, derivatives, fixed_auxiliary):
 
 def main():
     with mp.workdps(80):
+        print("BIMOND_INERTIA_ACTION_STARTED", flush=True)
         action = make_action("scalar", include_matter=True)
         validate_corrections(action)
+        print("BIMOND_INERTIA_ACTION_CHECKED REDUCTION_STARTED", flush=True)
         system, algebraic = reduction(action, trace=True)
         if not algebraic:
             raise AssertionError("The common shift must be algebraic")
+        print("BIMOND_INERTIA_REDUCTION_CHECKED STRUCTURAL_DERIVATIVES_STARTED", flush=True)
         _, derivatives = structural_derivatives(system, action)
         if derivatives is None:
             raise AssertionError("The augmented form must be affine and jet-independent")
-        basis, rank = exact_common_basis(derivatives)
+        print("BIMOND_INERTIA_AFFINE_CHECKED KERNEL_STARTED", flush=True)
+        basis, rank, witness = exact_common_basis(system, derivatives)
         fixed_auxiliary = all(zero(matrix[-1, -1]) for matrix in derivatives.values())
+        symbolic = dict(
+            structural_rank=rank,
+            generic_rank_witness=witness,
+            exact_basis_columns=basis.cols,
+            fixed_auxiliary=fixed_auxiliary,
+            symbolic_basis=[[str(basis[i, j]) for j in range(basis.cols)] for i in range(basis.rows)],
+        )
+        Path("curvature_inertia_symbolic.json").write_text(json.dumps(symbolic, indent=2) + "\n")
         print(f"BIMOND_INERTIA_SYMBOLIC_CHECKED rank={rank} basis={basis.cols}", flush=True)
         rows = []
         for index, geometry in enumerate(GEOMETRIES):
@@ -148,14 +172,14 @@ def main():
                                 else:
                                     rows.append(dict(key, status="regular", **bound))
             regular = [r for r in rows if r["geometry"] == index and r["status"] == "regular"]
-            print(f"geometry={index} regular={len(regular)} forced_negative="
-                  f"{sum(r['reduced_negative_lower_bound'] > 0 for r in regular)}", flush=True)
+            print(
+                f"geometry={index} regular={len(regular)} forced_negative="
+                f"{sum(r['reduced_negative_lower_bound'] > 0 for r in regular)}",
+                flush=True,
+            )
         regular = [r for r in rows if r["status"] == "regular"]
         report = dict(
-            structural_rank=rank,
-            exact_basis_columns=basis.cols,
-            fixed_auxiliary=fixed_auxiliary,
-            symbolic_basis=[[str(basis[i, j]) for j in range(basis.cols)] for i in range(basis.rows)],
+            **symbolic,
             regular=len(regular),
             unresolved_basis=sum(r["status"] == "unresolved_basis" for r in rows),
             forced_negative=sum(r["reduced_negative_lower_bound"] > 0 for r in regular),

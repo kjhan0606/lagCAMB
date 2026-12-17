@@ -1076,3 +1076,17 @@ cosmology, the stability of all relativistic sectors, or consistent
 primordial transfer functions. The extra term can persist in the
 relativistic high-acceleration regime even though the leading static
 force is preserved.
+
+The `trace-interaction report
+<https://github.com/kjhan0606/lagCAMB/tree/codex/bimond-background/fortran/tests/bimond_validation_2026-11-07/trace_interaction_1767130>`_
+contains 84 local fixtures with both signs of :math:`Z`, fourteen
+nonzero coefficients and three nonzero comoving wavenumbers. Of the
+84 cases, 69 have positive matter mass and pass the on-shell and
+conditioning gates. The other 15 fail the positive-mass condition.
+The regular scalar kinetic matrices have one, two or three negative
+eigenvalues in 20, 28 and 21 cases, respectively. The additional
+relative shift is retained explicitly. None of the regular fixtures
+has positive kinetic energy in all seven dynamical directions.
+These tests exclude the sampled local backgrounds for the chosen
+constant-coefficient extension. Other independent invariants or
+backgrounds require their own analysis.

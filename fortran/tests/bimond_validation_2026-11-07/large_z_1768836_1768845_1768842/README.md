@@ -1,0 +1,9 @@
+# BIMOND second derivative at large |Z|
+
+The original expression formed `2*r*y*x` before division. At `Z=±1e210`, this intermediate overflowed, even though the correct second derivative is a nonzero representable subnormal float. Grammar job `1768836` compiled the original Fortran source at `bccffec8890936e0ac5a26741178f20796d64ff8` and reproduced a signed zero with success status, while a 100-digit mpmath calculation gave approximately ∓5e-316. This is a numerical domain bug at an extreme input; no conclusion about cosmological viability or the tensor instability follows.
+
+Revision `221ab6296c2d709ef89dab6693099419aa740fe7` divides in stages and adds a high-precision regression test. Grammar job `1768845` compiled the modified Fortran independently: both signs at `1e210`, `1e212`, and 1 agreed with the high-precision reference. The specific subnormal numbers and output status are recorded in the two compact logs.
+
+Grammar job `1768842` built that exact lagCAMB revision and forutils `1e4a56713c1b42c3d007fa175b8a32ccf7803cb3` in a separate directory. All 11 BIMOND background tests and all 18 default CAMB tests passed. The independent tensor principal-symbol checker passed all nine checks. The original full artifact manifest was verified in the build directory `/gpfs/kjhan/RAR_QUMOND/builds/lagcamb_bimond_1768842`; it references the isolated source, binaries and logs that remain there. The archived logs here cover the measured regression evidence and do not include the compiled library or source archive. No simulation snapshots or cosmological initial conditions were created.
+
+The current fixed BIMOND action and branch retain the documented tensor stability problem. The passing numerical tests do not provide a viable relativistic completion or density/velocity transfer functions.

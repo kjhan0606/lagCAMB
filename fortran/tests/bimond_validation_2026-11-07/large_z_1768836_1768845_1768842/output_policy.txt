@@ -1,0 +1,3 @@
+Purpose: action-derived BIMOND background implementation verification.
+No RAMSES dumps or cosmological IC products. Expected build <2 GiB; reports/logs <20 MiB.
+Frozen source includes the explicit lagCAMB and forutils revisions.

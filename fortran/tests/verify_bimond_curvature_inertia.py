@@ -7,7 +7,7 @@ import mpmath as mp
 import sympy as sp
 
 from verify_bimond_combined_argument import initial_values
-from verify_bimond_curvature_nullspace import augment, structural_derivatives
+from verify_bimond_curvature_nullspace import structural_derivatives
 from verify_bimond_independent_curvatures import fixture_prepare, make_action, validate_corrections
 from verify_bimond_scalar_history import serialized
 from verify_bimond_sq_interaction import GEOMETRIES, reduction
@@ -65,8 +65,12 @@ def ortho_columns(matrix):
 
 
 def inertia_bound(system, operator, basis, derivatives, fixed_auxiliary):
-    W = augment(*(operator.blocks[name] for name in ("Kd", "C", "Ay")))
-    Ay = operator.blocks["Ay"]
+    Kd, C, Ay = (operator.blocks[name] for name in ("Kd", "C", "Ay"))
+    W = mp.matrix(Kd.rows + Ay.rows)
+    W[:Kd.rows, :Kd.rows] = Kd
+    W[:Kd.rows, Kd.rows:] = C
+    W[Kd.rows:, :Kd.rows] = C.T
+    W[Kd.rows:, Kd.rows:] = Ay
     if Ay.rows != 1:
         raise AssertionError("The current inference is for one invertible auxiliary shift")
     evaluated = system._evaluate("inertia_exact_basis", basis, operator.background)

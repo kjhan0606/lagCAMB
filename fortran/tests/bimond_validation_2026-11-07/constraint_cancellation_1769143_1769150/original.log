@@ -1,0 +1,25 @@
+/home/kjhan/BackUP/rar/code/lagCAMB/fortran/tests/bimond_constraint_cancellation_probe.py: OK
+source.tar.gz: OK
+source/BIMOND_SOURCE_IDENTITY.txt: OK
+source/camb/camblib.so: OK
+source/fortran/BimondBackground.f90: OK
+source/camb/bimond.py: OK
+source/camb/tests/bimond_test.py: OK
+job.sbatch: OK
+output_policy.txt: OK
+compiler.txt: OK
+build.log: OK
+import.log: OK
+bimond_tests.log: OK
+bimond_background_report.json: OK
+camb_regression.log: OK
+source/fortran/tests/verify_bimond_tensor_principal.py: OK
+bimond_tensor_report.json: OK
+bimond_tensor.log: OK
+Z=1e+12 original=2.4631029116222635e+01 reference=2.4631029115913549e+01 relerr=1.255e-11
+Z=-1e+12 original=-2.4631029116222635e+01 reference=-2.4631029115913549e+01 relerr=1.255e-11
+Z=1e+24 original=5.2261718750000000e+01 reference=5.2262042231865095e+01 relerr=6.190e-06
+Z=-1e+24 original=-5.2261718750000000e+01 reference=-5.2262042231865095e+01 relerr=6.190e-06
+Z=1e+40 original=0.0000000000000000e+00 reference=8.9103403719761829e+01 relerr=1.000e+00
+Z=-1e+40 original=0.0000000000000000e+00 reference=-8.9103403719761829e+01 relerr=1.000e+00
+Reproduced loss of precision at 4 signed inputs

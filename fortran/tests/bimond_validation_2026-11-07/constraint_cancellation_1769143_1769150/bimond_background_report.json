@@ -1,0 +1,114 @@
+{
+  "action": {
+    "general_lapse_differentiated": true,
+    "max_scaled_symbolic_error": 1.887379141862766e-15
+  },
+  "degenerate_trajectory": {
+    "initial_state": [
+      0.0,
+      0.2,
+      -0.1,
+      1.0,
+      0.4,
+      42.24075978238111
+    ],
+    "max_step": 0.0001,
+    "rejection": "Singular or ill-conditioned homogeneous Hessian: condition=1.02136e+12",
+    "requested_tau_span": [
+      0,
+      0.01
+    ]
+  },
+  "integration_branch_+1": {
+    "final_z": 0.15050900481371848,
+    "initial_state": [
+      0.0,
+      0.2,
+      -0.1,
+      1.0,
+      0.65,
+      0.07879335801231309
+    ],
+    "initial_z": 0.15011002281036612,
+    "loose_vs_tight_max_state_error": 0.0,
+    "max_abs_normalized_constraint": [
+      2.0874950309047617e-16,
+      2.0874950309047617e-16,
+      2.0874950309047617e-16
+    ],
+    "max_hessian_condition": 11.53532426812109,
+    "medium_vs_tight_max_state_error": 0.0,
+    "nfev": [
+      17,
+      17,
+      17
+    ],
+    "tau_span": [
+      0,
+      0.01
+    ]
+  },
+  "integration_branch_-1": {
+    "final_z": -203.49052341685822,
+    "initial_state": [
+      0.0,
+      0.2,
+      -0.1,
+      1.0,
+      1.0,
+      -127.82694706258113
+    ],
+    "initial_z": -157.63340456500546,
+    "loose_vs_tight_max_state_error": 0.0005309408338547428,
+    "max_abs_normalized_constraint": [
+      8.773330822541171e-09,
+      7.540075719514002e-12,
+      2.8340376560587128e-14
+    ],
+    "max_hessian_condition": 86127.35018383984,
+    "medium_vs_tight_max_state_error": 8.78829737871456e-08,
+    "nfev": [
+      104,
+      191,
+      356
+    ],
+    "tau_span": [
+      0,
+      0.01
+    ]
+  },
+  "interaction": {
+    "abs_z_range": [
+      1e-10,
+      10000000000.0
+    ],
+    "max_relative_derivative_error": 2.220446049250313e-16,
+    "max_relative_primitive_error": 6.661338147750939e-16
+  },
+  "tensor_principal_matrices": [
+    {
+      "branch": 1,
+      "gradient_determinant": -0.9454741165554403,
+      "kinetic_determinant": -4.529481494529214,
+      "kinetic_eigenvalues": [
+        -7.178338996139543,
+        0.6309929772005941
+      ],
+      "m": 1.518450199372987,
+      "s": 1.822118800390509,
+      "t": 2.0137527074704766
+    },
+    {
+      "branch": -1,
+      "gradient_determinant": -1.095157548651755,
+      "kinetic_determinant": -2.0799083167557466,
+      "kinetic_eigenvalues": [
+        -2.2749768796035066,
+        0.9142547053569366
+      ],
+      "m": 0.09521044036802992,
+      "s": 1.822118800390509,
+      "t": 2.0137527074704766
+    }
+  ]
+}

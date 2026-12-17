@@ -35,16 +35,31 @@ def check_sq(action):
     expected = 3 * volume * (A-B) * (A+B+2*W)
     if sp.expand(sp.diff(action.lagrangian0, weight) - expected) != 0:
         raise AssertionError("S_q does not reproduce the independently contracted homogeneous invariant")
-    spatial = dict(zip(map(str, action.fields), action.spatial_derivatives))
+    # In the common-Minkowski weak-field limit S_q is a divergence for a
+    # constant coefficient, not identically zero as a local quadratic density.
+    # In particular its time-derivative momentum can be nonzero on a static
+    # metric. Test the Euler--Lagrange variation including both derivatives.
+    q, qt, qz = action.fields, action.time_derivatives, action.spatial_derivatives
+    qtt = tuple(sp.Symbol(f"{field}_tt", real=True) for field in q)
+    qtz = tuple(sp.Symbol(f"{field}_tz", real=True) for field in q)
+    qzz = tuple(sp.Symbol(f"{field}_zz", real=True) for field in q)
+    variables = q + qt + qz
+    flat = {a: 1, b: 1, X: 1, U: 0, V: 0, W: 0}
+    extra = sp.expand(sp.diff(action.lagrangian2, weight).subs(flat, simultaneous=True))
+    for field, temporal, spatial in zip(q, qt, qz):
+        p_t, p_z = sp.diff(extra, temporal), sp.diff(extra, spatial)
+        dt = sum(sp.diff(p_t, variable) * rate for variable, rate in zip(variables, qt + qtt + qtz))
+        dz = sum(sp.diff(p_z, variable) * rate for variable, rate in zip(variables, qz + qtz + qzz))
+        if sp.expand(sp.diff(extra, field) - dt - dz) != 0:
+            raise AssertionError("Constant S_q has a nonzero common-Minkowski Euler--Lagrange variation")
+    # Also preserve the pointwise static single-potential value of S_q.
     dp, dh = sp.symbols("potential_gradient twin_potential_gradient", real=True)
-    variables = action.fields + action.time_derivatives + action.spatial_derivatives
+    spatial = dict(zip(map(str, q), qz))
     static = dict.fromkeys(variables, 0)
-    static.update({a: 1, b: 1, X: 1, U: 0, V: 0, W: 0,
-                   spatial["phi"]: dp, spatial["zeta"]: -dp, spatial["ell"]: -dp,
+    static.update({spatial["phi"]: dp, spatial["zeta"]: -dp, spatial["ell"]: -dp,
                    spatial["phihat"]: dh, spatial["zetahat"]: -dh, spatial["ellhat"]: -dh})
-    extra = sp.diff(action.lagrangian2, weight)
-    if any(sp.expand(item.subs(static, simultaneous=True)) != 0 for item in [extra, *(sp.diff(extra, q) for q in variables)]):
-        raise AssertionError("The S_q invariant changes the leading static single-potential solution")
+    if sp.expand(extra.subs(static, simultaneous=True)) != 0:
+        raise AssertionError("The S_q invariant is nonzero in the leading static single-potential solution")
 
 
 def tensor_matrices():

@@ -51,7 +51,7 @@ def w_roots(coefficients, target):
     return [(-b-root)/(2*a), (-b+root)/(2*a)], "quadratic"
 
 
-def initial_values(system, geometry, trace, sq, sign):
+def initial_values(system, geometry, trace, sq, sign, *, prepare=None):
     """Resolve all real relative-lapse-rate roots and the equal-mass constraint."""
     sy = system.symbols
     r, X = map(number, geometry)
@@ -77,6 +77,8 @@ def initial_values(system, geometry, trace, sq, sign):
         values[W] = root
         z = system._evaluate("combined_Z", system.z, values)
         require(abs(z-target)/max(1,abs(target)), "1e-55", "Background argument root")
+        if prepare is not None:
+            prepare(system, values)
         rho, mass = sy["dust_density"], sy["twin_mass"]
         E0 = system._evaluate("combined_energy", system.energy, values)
         values.update({rho:mp.mpf(1), mass:mp.mpf(1)})

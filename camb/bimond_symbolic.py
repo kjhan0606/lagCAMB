@@ -307,7 +307,8 @@ def _ordinary_matter(
 
 def quadratic_action(
     sector: Literal["scalar", "vector", "tensor"], *, include_matter: bool = False,
-    trace_interaction: bool = False, sq_interaction: bool = False, combined_argument: bool = False
+    trace_interaction: bool = False, sq_interaction: bool = False, combined_argument: bool = False,
+    independent_curvatures: bool = False
 ) -> QuadraticAction:
     """Generate the complete order-two action, optionally with scalar matter.
 
@@ -346,12 +347,19 @@ def quadratic_action(
     the enabled invariants enter Z through (trace_weight*S3+sq_weight*S_q)/a0bar**2
     inside M, instead of being added to the Lagrangian outside M. The returned Z jets
     then refer to the combined argument, including its background derivatives.
+    independent_curvatures=True adds a constant-coefficient quadratic form of
+    the two dimensionless supplementary invariants around constant centres.
+    The interaction value and first derivatives of the additional term vanish
+    at the centres, whereas its background and perturbation Hessians need not.
+    Both supplementary invariants and combined_argument must be enabled.
     The tensor sector returns one cross polarization with no fluid perturbations.
     """
     if sector not in ("scalar", "vector", "tensor"):
         raise ValueError("sector must be 'scalar', 'vector' or 'tensor'")
     if include_matter and sector != "scalar":
         raise ValueError("include_matter is supported only for the scalar sector")
+    if independent_curvatures and not (trace_interaction and sq_interaction and combined_argument):
+        raise ValueError("Independent curvatures require both combined-argument invariants")
     symbols = {name: sp.Symbol(name, positive=True) for name in ("a", "b", "X", "a0bar")}
     symbols.update(
         {
@@ -451,6 +459,17 @@ def quadratic_action(
     )
     if not combined_argument and _nonzero(extra):
         lagrangian = _sum(lagrangian, _product(mixed_volume, extra))
+    if independent_curvatures:
+        for name in ("trace_centre", "sq_centre", "trace_curvature", "sq_curvature", "mixed_curvature"):
+            symbols[name] = sp.Symbol(name, real=True)
+        trace_offset = _sum(_scale(trace,1/a0**2),(-symbols["trace_centre"],sp.S.Zero,sp.S.Zero))
+        sq_offset = _sum(_scale(sq,1/a0**2),(-symbols["sq_centre"],sp.S.Zero,sp.S.Zero))
+        correction = _sum(
+            _scale(_product(trace_offset,trace_offset),symbols["trace_curvature"]/2),
+            _scale(_product(sq_offset,sq_offset),symbols["sq_curvature"]/2),
+            _scale(_product(trace_offset,sq_offset),symbols["mixed_curvature"]),
+        )
+        lagrangian = _sum(lagrangian,_scale(_product(mixed_volume,correction),a0**2))
     if include_matter:
         lagrangian = _sum(
             lagrangian, _ordinary_matter(inverse, volume, symbols, fields, time_derivatives, spatial_derivatives)

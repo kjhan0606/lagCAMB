@@ -1203,3 +1203,37 @@ case passes the common stability gate. A more general interaction
 function may have independent second derivatives with respect to the
 three arguments. The completed scan constrains the rank-one Hessian
 of the rational function of a single combined argument.
+
+Independent supplementary curvature at a local background
+----------------------------------------------------------
+
+The combined-argument candidate restricts the second derivative of the
+interaction with respect to independent scalars to a rank-one form.
+We can measure the effect of two additional independent curvature
+directions without changing the interaction value or its first
+derivatives at the chosen local background. Define
+:math:`s=S_3/a_0^2`, :math:`q=S_q/a_0^2`, and constant centres
+:math:`s_c,q_c`. The diagnostic adds
+
+.. math::
+
+   \Delta\mathcal L = \frac{a_0^2\mathcal V}{2}
+   \left[\kappa_s(s-s_c)^2+\kappa_q(q-q_c)^2
+   +2\kappa_{sq}(s-s_c)(q-q_c)\right].
+
+The correction changes the background Hessian and the quadratic
+scalar action. The constant centres are fixed for the local derivative
+calculation and set to the background invariant values when selecting
+an initial fixture. The common lapse condition is solved again and the
+background accelerations and jerks follow from the full equations.
+The tensor principal action is unchanged at the centre because the
+supplementary scalars have no linear tensor perturbations in FLRW.
+
+Use ``independent_curvatures=True`` with the combined argument and both
+supplementary invariants. The ``bimond_independent_curvatures.sbatch``
+test verifies the anchored action, tensor limit, common-shift constraint
+and time derivatives before evaluating local kinetic matrices. The
+quadratic correction represents a local curvature experiment. A
+physical global completion would require an interaction function with
+an appropriate high-acceleration limit, stable propagating modes and
+a consistent background history.

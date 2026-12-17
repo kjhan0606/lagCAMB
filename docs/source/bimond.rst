@@ -1161,3 +1161,34 @@ kinetic form retains one, two or three negative directions in 310,
 form. The results constrain the sampled local backgrounds in the
 constant-coefficient family. Cosmological scalar initial modes and
 transfer functions are unresolved.
+
+Additional scalars inside the rational interaction function
+----------------------------------------------------------
+
+A different two-coefficient candidate replaces the interaction
+argument by
+
+.. math::
+
+   Z_* = Z+\lambda\frac{S_3}{a_0^2}+\xi\frac{S_q}{a_0^2},
+   \qquad \mathcal L_{\rm int}=a_0^2\mathcal V M(Z_*).
+
+The added scalars vanish on the leading static single-potential
+solution and leave the rational galactic force law unchanged. Unlike
+constant additive terms, the coupling coefficients in the principal
+action now contain the local derivative of the rational function.
+The high-acceleration limit requires large :math:`|Z_*|` and still
+needs a relativistic analysis because cancellations among the
+invariants can leave the argument small.
+
+Set ``combined_argument=True`` when constructing the quadratic
+scalar or tensor action with the two independent invariants. The
+returned interaction jets refer to :math:`Z_*`; the existing local
+background equations differentiate the function of that combined
+argument. The homogeneous lapse-rate condition is now generally
+quadratic. The diagnostic ``bimond_combined_argument.sbatch``
+resolves both regular real roots of the prescribed local argument,
+solves the equal-coordinate-mass background constraint and then
+checks scalar and tensor kinetic forms. A separate zero-trace
+reduction retains the correct algebraic shift structure. No
+cosmological transfer-function prescription is assumed.

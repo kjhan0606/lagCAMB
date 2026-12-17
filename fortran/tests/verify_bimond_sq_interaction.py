@@ -62,9 +62,9 @@ def check_sq(action):
         raise AssertionError("The S_q invariant is nonzero in the leading static single-potential solution")
 
 
-def tensor_matrices():
+def tensor_matrices(*, combined_argument=False):
     """Principal kinetic and gradient matrices for the full two-invariant action."""
-    action = quadratic_action("tensor", trace_interaction=True, sq_interaction=True)
+    action = quadratic_action("tensor", trace_interaction=True, sq_interaction=True, combined_argument=combined_argument)
     sy = action.symbols
     a, b, X = (sy[name] for name in ("a", "b", "X"))
     principal = principal_part(action)
@@ -91,6 +91,8 @@ def tensor_matrices():
     A = (time[0] - s*time[1]) / 2
     B = (time[0] - time[1]) / 2
     expected_sq = volume * (-5*B**2+6*A*B-A**2)
+    if combined_argument:
+        expected_sq *= sy["Mprime"]
     if sp.expand(sp.diff(principal, sy["sq_weight"]) - expected_sq) != 0:
         raise AssertionError("The tensor S_q term differs from its direct velocity contraction")
     symbols = tuple(sorted(K.free_symbols | G.free_symbols, key=str))
@@ -103,7 +105,8 @@ def reduction(action, *, trace):
         action = replace(action, symbols={k:v for k,v in action.symbols.items() if k != "trace_weight"},
                          lagrangian0=action.lagrangian0.subs(weight, 0),
                          lagrangian1=action.lagrangian1.subs(weight, 0),
-                         lagrangian2=action.lagrangian2.subs(weight, 0))
+                         lagrangian2=action.lagrangian2.subs(weight, 0),
+                         Z0=action.Z0.subs(weight, 0), Z1=action.Z1.subs(weight, 0), Z2=action.Z2.subs(weight, 0))
     system = constrained_scalar_system(action, twin_dust=True)
     q, dq = map(sp.Matrix, (system.fields, system.velocities))
     blocks = system.raw_blocks
@@ -113,12 +116,14 @@ def reduction(action, *, trace):
     return system, all(sp.expand(item) == 0 for item in system.auxiliary_gates)
 
 
-def relative_shift_check(system):
+def relative_shift_check(system, *, combined_argument=False):
     """Determine whether the relative shift is an exact isolated kinetic direction."""
     i = tuple(map(str, system.dynamic_fields)).index("R_shift")
     sy = system.symbols
     a, b, X = (sy[name] for name in ("a", "b", "X"))
     expected = sy["trace_weight"] * a**2 * sp.sqrt(X) * (a*b)**sp.Rational(3, 2)
+    if combined_argument:
+        expected *= sy["Mprime"]
     K, C = (system.blocks[name] for name in ("Kd", "C"))
     return bool(sp.expand(K[i,i]-expected) == 0 and all(K[i,j] == 0 for j in range(K.cols) if j != i)
                 and all(C[i,j] == 0 for j in range(C.cols)))
@@ -144,6 +149,11 @@ def sample(system, fixture, trace, sq, wave, tensor):
         op = system.evaluate(values, dps=65, max_condition="1e30")
     except ScalarReductionError as exc:
         return {"status": "rejected", "reason": str(exc)}
+    return operator_signs(op, tensor)
+
+
+def operator_signs(op, tensor):
+    sy = op.system.symbols
     symbols, tensor_function = tensor
     background = {str(k): v for k,v in op.background.items()}
     background.setdefault("trace_weight", mp.mpf(0))

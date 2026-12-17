@@ -61,6 +61,7 @@ class QuadraticAction:
     Z1: sp.Expr
     Z2: sp.Expr
     include_matter: bool = False
+    combined_argument: bool = False
 
 
 def _nonzero(jet: Jet) -> bool:
@@ -306,7 +307,7 @@ def _ordinary_matter(
 
 def quadratic_action(
     sector: Literal["scalar", "vector", "tensor"], *, include_matter: bool = False,
-    trace_interaction: bool = False, sq_interaction: bool = False
+    trace_interaction: bool = False, sq_interaction: bool = False, combined_argument: bool = False
 ) -> QuadraticAction:
     """Generate the complete order-two action, optionally with scalar matter.
 
@@ -341,8 +342,11 @@ def quadratic_action(
     single-potential weak-field solution. The extra invariant changes the shift
     velocity Hessian and requires the corresponding extended constraint analysis.
     sq_interaction=True adds the independent invariant sq_weight*S_q. Both invariants
-    vanish on the leading static single-potential solution. The tensor sector
-    returns one cross polarization of the two metrics with no fluid perturbations.
+    vanish on the leading static single-potential solution. With combined_argument=True,
+    the enabled invariants enter Z through (trace_weight*S3+sq_weight*S_q)/a0bar**2
+    inside M, instead of being added to the Lagrangian outside M. The returned Z jets
+    then refer to the combined argument, including its background derivatives.
+    The tensor sector returns one cross polarization with no fluid perturbations.
     """
     if sector not in ("scalar", "vector", "tensor"):
         raise ValueError("sector must be 'scalar', 'vector' or 'tensor'")
@@ -424,6 +428,17 @@ def quadratic_action(
         if _nonzero(jet):
             difference[indices] = jet
     z = _scale(_contract_upsilon(inverse, difference), -1 / (2 * a0**2))
+    extra = _ZERO
+    if trace_interaction:
+        symbols["trace_weight"] = sp.Symbol("trace_weight", real=True)
+        trace = _contract_connection_trace(metric, inverse, difference)
+        extra = _sum(extra, _scale(trace, symbols["trace_weight"]))
+    if sq_interaction:
+        symbols["sq_weight"] = sp.Symbol("sq_weight", real=True)
+        sq = _contract_sq(metric, inverse, difference)
+        extra = _sum(extra, _scale(sq, symbols["sq_weight"]))
+    if combined_argument:
+        z = _sum(z, _scale(extra, 1 / a0**2))
     interaction_function = (
         symbols["Mbar"],
         symbols["Mprime"] * z[1],
@@ -434,20 +449,15 @@ def quadratic_action(
         _scale(_product(twin_volume, _contract_upsilon(twin_inverse, twin_connection)), symbols["alpha"] / 2),
         _scale(_product(mixed_volume, interaction_function), a0**2),
     )
-    if trace_interaction:
-        symbols["trace_weight"] = sp.Symbol("trace_weight", real=True)
-        trace = _contract_connection_trace(metric, inverse, difference)
-        lagrangian = _sum(lagrangian, _scale(_product(mixed_volume, trace), symbols["trace_weight"]))
-    if sq_interaction:
-        symbols["sq_weight"] = sp.Symbol("sq_weight", real=True)
-        sq = _contract_sq(metric, inverse, difference)
-        lagrangian = _sum(lagrangian, _scale(_product(mixed_volume, sq), symbols["sq_weight"]))
+    if not combined_argument and _nonzero(extra):
+        lagrangian = _sum(lagrangian, _product(mixed_volume, extra))
     if include_matter:
         lagrangian = _sum(
             lagrangian, _ordinary_matter(inverse, volume, symbols, fields, time_derivatives, spatial_derivatives)
         )
     return QuadraticAction(
-        sector, symbols, fields, time_derivatives, spatial_derivatives, *lagrangian, *z, include_matter=include_matter
+        sector, symbols, fields, time_derivatives, spatial_derivatives, *lagrangian, *z,
+        include_matter=include_matter, combined_argument=combined_argument
     )
 
 

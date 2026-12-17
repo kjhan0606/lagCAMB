@@ -10,6 +10,7 @@ import os
 import unittest
 from pathlib import Path
 
+import mpmath as mp
 import numpy as np
 import sympy as sp
 from scipy.integrate import quad
@@ -116,6 +117,19 @@ class InteractionTests(unittest.TestCase):
             "max_relative_derivative_error": max(derivative_errors),
             "abs_z_range": [1e-10, 1e10],
         }
+
+    def test_large_z_representable_second_derivative(self):
+        # At these Z the naive product sqrt(Z)*Z overflows, but M'' is
+        # representable as a subnormal float. Use a high-precision oracle.
+        with mp.workdps(100):
+            for z in (1e210, -1e210, 1e212, -1e212):
+                x = abs(mp.mpf(z))
+                y = mp.sqrt(x)
+                expected = float(-mp.sign(z) / (2 * mp.sqrt(1 + 4 / y) * y * x))
+                actual = interaction_function(z)[2]
+                self.assertNotEqual(expected, 0.0)
+                self.assertNotEqual(actual, 0.0)
+                self.assertLessEqual(abs(actual - expected), 2 * np.nextafter(0.0, 1.0))
 
     def test_excluded_surface(self):
         for z in (0, 1e-12, -1e-12):

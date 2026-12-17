@@ -40,7 +40,8 @@ contains
         end if
         values(1) = m0 + sign(primitive, z)
         values(2) = 2/(y*(r+1))
-        values(3) = -sign(1._c_double, z)/(2*r*y*x)
+        ! Divide in stages: y*x can overflow even when M'' is representable.
+        values(3) = (-sign(1._c_double, z)/(2*r*y))/x
         status = 1
         if (.not.all(ieee_is_finite(values))) return
         status = 0

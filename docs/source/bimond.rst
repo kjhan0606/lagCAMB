@@ -1192,3 +1192,14 @@ solves the equal-coordinate-mass background constraint and then
 checks scalar and tensor kinetic forms. A separate zero-trace
 reduction retains the correct algebraic shift structure. No
 cosmological transfer-function prescription is assumed.
+
+The `completed combined-argument report
+<https://github.com/kjhan0606/lagCAMB/tree/codex/bimond-background/fortran/tests/bimond_validation_2026-11-07/combined_argument_1767337_1767403>`_
+contains 1560 regular cases across three metric geometries. The scalar
+kinetic matrix contains one, two or three negative eigenvalues in 334,
+966 and 260 cases respectively. The tensor kinetic form is positive
+in 1284 cases, and all tensor-gradient forms are positive. No sampled
+case passes the common stability gate. A more general interaction
+function may have independent second derivatives with respect to the
+three arguments. The completed scan constrains the rank-one Hessian
+of the rational function of a single combined argument.

@@ -1022,3 +1022,57 @@ law must also agree with the corresponding weak-field limit. The
 archived histories provide diagnostic responses for the specified
 backgrounds. The instantaneous projection test leaves other
 backgrounds and primordial-mode prescriptions open.
+
+Independent connection-trace interaction
+----------------------------------------
+
+The extended BIMOND class admits independent invariants of the
+connection difference :math:`C^\alpha_{\mu\nu}`. We implement one
+additional invariant from `Milgrom, equations 9 and 55
+<https://arxiv.org/abs/2208.10882>`_, using contractions with the
+ordinary metric as in the existing rational candidate.
+Define :math:`B^\alpha=g^{\mu\nu}C^\alpha_{\mu\nu}` and
+:math:`S_3=g_{\alpha\beta}B^\alpha B^\beta`. The interaction in
+:math:`8\pi G L` becomes
+
+.. math::
+
+   (|g||\hat g|)^{1/4}\left[a_0^2M(Z)+\lambda S_3\right],
+   \qquad \lambda=\mathrm{constant}.
+
+For a static weak field on a common Minkowski background, the
+single-potential metric difference is :math:`h^-_{\mu\nu}=-2(\phi-\hat\phi)\delta_{\mu\nu}`.
+Its linearized contracted connection is
+:math:`B^\alpha=\partial_\nu h^{-\alpha\nu}-\tfrac12\partial^\alpha h^-=0`.
+The new invariant and its first variation therefore vanish on the
+single-potential solution at the leading nonrelativistic order. At
+that order the existing rational two-sector galactic force law
+continues to apply. By contrast, on the flat unequal-metric FLRW
+background with ordinary lapse one the new term in the reduced
+Lagrangian is
+
+.. math::
+
+   -\lambda\sqrt{X}(ab)^{3/2}
+       \left[W+3\left(U-\frac{b^2 V}{a^2 X^2}\right)\right]^2.
+
+The background constraint and Euler--Lagrange equations must be
+derived with the extra term. The new invariant also changes the
+scalar shift velocity Hessian. Activate the extension via
+``quadratic_action('scalar', include_matter=True, trace_interaction=True)``.
+``constrained_scalar_system`` retains the relative shift :math:`R=S-T`
+as a dynamical coordinate and eliminates the common shift only after
+its velocity and symplectic gates pass. Supply a nonzero constant
+``trace_weight`` to the evaluator and background integrator. The
+extended scalar operator is not interchangeable with the original
+five-variable operator or its stored perturbation histories.
+
+Run ``fortran/tests/bimond_trace_interaction.sbatch FULL_REVISION``
+on Grammar to check the homogeneous contraction, static weak-field
+variation, complete finite-wavenumber quadratic action and kinetic
+signs on local constraint-satisfying backgrounds. The constant
+coefficient is a research choice. The test does not establish a viable
+cosmology, the stability of all relativistic sectors, or consistent
+primordial transfer functions. The extra term can persist in the
+relativistic high-acceleration regime even though the leading static
+force is preserved.

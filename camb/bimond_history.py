@@ -272,6 +272,13 @@ class BackgroundHistory:
                 if initial[name] <= 0:
                     raise ValueError(f"Positive {name} is required")
             self.constants = {name: initial[name] for name in ("alpha", "beta", "a0bar", "radiation_kappa")}
+            if "trace_weight" in system.symbols:
+                weight = exact_number(self.initial_exact.get("trace_weight", 0), "trace_weight")
+                if weight == 0:
+                    raise ValueError("The extended shift system requires a nonzero trace_weight")
+                self.constants["trace_weight"] = weight
+            elif "trace_weight" in self.initial_exact:
+                raise ValueError("Build a trace-interaction operator before supplying trace_weight")
             if "twin_mass" in system.symbols:
                 mass = exact_number(self.initial_exact.get("twin_mass", 0), "twin_mass")
                 if mass <= 0:

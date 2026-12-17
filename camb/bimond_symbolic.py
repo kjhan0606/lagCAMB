@@ -228,6 +228,20 @@ def _contract_covector(inverse: SparseMetric, covector: dict[int, Jet]) -> Jet:
     )
 
 
+def _contract_connection_trace(metric: SparseMetric, inverse: SparseMetric, connection: SparseConnection) -> Jet:
+    """S3 = g_(ab) (g^mn C^a_mn) (g^pq C^b_pq), with the ordinary metric."""
+    trace = {
+        upper: _sum(
+            *(
+                _product(inverse_jet, connection.get((upper, mu, nu), _ZERO))
+                for (mu, nu), inverse_jet in inverse.items()
+            )
+        )
+        for upper in range(4)
+    }
+    return _contract_covector(metric, trace)
+
+
 def _ordinary_matter(
     inverse: SparseMetric,
     volume: Jet,
@@ -253,7 +267,9 @@ def _ordinary_matter(
     return _sum(dust, radiation)
 
 
-def quadratic_action(sector: Literal["scalar", "vector"], *, include_matter: bool = False) -> QuadraticAction:
+def quadratic_action(
+    sector: Literal["scalar", "vector"], *, include_matter: bool = False, trace_interaction: bool = False
+) -> QuadraticAction:
     """Generate the complete order-two action, optionally with scalar matter.
 
     All background functions are arbitrary: adot=a*U, bdot=b*V, Xdot=X*W.
@@ -280,6 +296,12 @@ def quadratic_action(sector: Literal["scalar", "vector"], *, include_matter: boo
     Both matter couplings have the same 8*pi*G normalization as the returned
     action. This perfect-fluid audit does not implement a photon/neutrino
     hierarchy, free streaming, recombination, or twin matter.
+
+    trace_interaction=True adds the independent invariant lambda*S3 to a0bar**2*M(Z)
+    under the mixed volume element. S3 uses the ordinary metric and lambda is the
+    constant symbol trace_weight. It vanishes on the static, common-Minkowski
+    single-potential weak-field solution. The extra invariant changes the shift
+    velocity Hessian and requires the corresponding extended constraint analysis.
     """
     if sector not in ("scalar", "vector"):
         raise ValueError("sector must be 'scalar' or 'vector'")
@@ -363,6 +385,10 @@ def quadratic_action(sector: Literal["scalar", "vector"], *, include_matter: boo
         _scale(_product(twin_volume, _contract_upsilon(twin_inverse, twin_connection)), symbols["alpha"] / 2),
         _scale(_product(mixed_volume, interaction_function), a0**2),
     )
+    if trace_interaction:
+        symbols["trace_weight"] = sp.Symbol("trace_weight", real=True)
+        trace = _contract_connection_trace(metric, inverse, difference)
+        lagrangian = _sum(lagrangian, _scale(_product(mixed_volume, trace), symbols["trace_weight"]))
     if include_matter:
         lagrangian = _sum(
             lagrangian, _ordinary_matter(inverse, volume, symbols, fields, time_derivatives, spatial_derivatives)

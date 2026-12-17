@@ -30,10 +30,11 @@ class ScalarSystem:
     """Exact coefficient blocks before any potentially large symbolic inverse.
 
     Raw field order is (zeta,S,phihat,T,zetahat,ellhat,chi). Dynamical order is
-    (zeta,phihat,zetahat,ellhat,chi); algebraic order is (S,T). Fourier scalars
-    use cos(kz), shifts sin(kz), and the action is spatially averaged, giving
-    the usual factor one half. k is constant comoving wavenumber.
-    Coupled twin dust appends D_twin to both raw and dynamical field lists.
+    (zeta,phihat,zetahat,ellhat,chi); algebraic order is (S,T). With the
+    additional trace interaction, replace T by R_shift=S-T. Only S is then
+    algebraic. Fourier scalars use cos(kz), shifts sin(kz), and the action
+    is spatially averaged, giving the usual factor one half. k is constant
+    comoving wavenumber. Coupled twin dust appends D_twin to both field lists.
     """
 
     symbols: dict
@@ -132,7 +133,9 @@ class ScalarSystem:
             "assumptions": [
                 "tau=0 fixes dust clock; ell=zeta fixes ordinary spatial shear",
                 "dust multiplier imposes phi=0; phi equation reconstructs dlambda",
-                "k is nonzero and constant; shifts have no velocity Hessian or antisymmetric symplectic pair",
+                "k is nonzero and constant; the common shift has no velocity Hessian or antisymmetric symplectic pair"
+                if "trace_weight" in self.symbols
+                else "k is nonzero and constant; shifts have no velocity Hessian or antisymmetric symplectic pair",
                 "background energy, tadpole, and invertibility gates are mandatory",
                 "Mbar through Mfourth specify a consistent local interaction-function jet",
                 "ordinary dust, P(Y) radiation and coupled twin dust, alpha=beta=1, no Boltzmann hierarchy"
@@ -176,6 +179,8 @@ class ScalarSystem:
                     raise ScalarReductionError("Coupled twin dust requires alpha=beta=1")
             elif "twin_mass" in supplied:
                 raise ScalarReductionError("Build a coupled operator before supplying twin_mass")
+            if "trace_weight" in self.symbols and local.get(self.symbols["trace_weight"], 0) == 0:
+                raise ScalarReductionError("The extended shift system requires a nonzero trace_weight")
             diagnostics = {}
 
             def inverse(matrix, label):
@@ -276,7 +281,7 @@ class ScalarOperator:
             return -self.kinetic_inverse * (self.damping * mp.matrix(velocity) + self.stiffness * mp.matrix(position))
 
     def reconstruct(self, position, velocity, acceleration=None, *, shift_acceleration=None):
-        """Reconstruct S,T, their rates, and dlambda from the original lapse equation.
+        """Reconstruct the algebraic shifts, their rates, and dlambda from the lapse equation.
 
         Dynamic accelerations default to the reduced equation. Shift second
         derivatives are immaterial to the retained equations (their Hessian
@@ -461,10 +466,23 @@ def constrained_scalar_system(action, *, twin_dust=False) -> ScalarSystem:
         q += (number,)
         dq += (number_dot,)
         ddq += (number_ddot,)
+    aux = (1, 3)
+    if "trace_weight" in sy:
+        # Both original shifts acquire time derivatives through S3. Retain
+        # S as the common shift and R=S-T as the dynamical relative shift.
+        # The auxiliary gates below prove that S can still be eliminated.
+        relative = sp.symbols("R_shift R_shift_dot R_shift_ddot", real=True)
+        shift_transform = {q[3]: q[1] - relative[0], dq[3]: dq[1] - relative[1], ddq[3]: ddq[1] - relative[2]}
+        L = sp.expand(L.subs(shift_transform, simultaneous=True))
+        density_expression = sp.expand(density_expression.subs(shift_transform, simultaneous=True))
+        reconstructed_lapse = sp.expand(reconstructed_lapse.subs(shift_transform, simultaneous=True))
+        q = (*q[:3], relative[0], *q[4:])
+        dq = (*dq[:3], relative[1], *dq[4:])
+        ddq = (*ddq[:3], relative[2], *ddq[4:])
+        aux = (1,)
     K = sp.hessian(L, dq)
     B = sp.Matrix([[sp.diff(L, speed, item) for item in q] for speed in dq])
     D = sp.hessian(L, q)
-    aux = (1, 3)
     dyn = tuple(i for i in range(len(q)) if i not in aux)
     Baa = B.extract(aux, aux)
     gates = sp.Matrix(

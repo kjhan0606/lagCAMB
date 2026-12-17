@@ -26,7 +26,7 @@ def load_module(name, path):
     return module
 
 
-def established_fixture(system, sign):
+def established_fixture(system, sign, *, scale_ratio=1 / sp.sqrt(2), twin_lapse=sp.sqrt(2)):
     sy = system.symbols
     magnitude = sp.Symbol("fixture_abs_Z", positive=True)
     y = 4 * (sp.sqrt(2) - 1)
@@ -36,8 +36,8 @@ def established_fixture(system, sign):
         sy["beta"]: 1,
         sy["a0bar"]: 1,
         sy["a"]: 1,
-        sy["b"]: 1 / sp.sqrt(2),
-        sy["X"]: sp.sqrt(2),
+        sy["b"]: scale_ratio,
+        sy["X"]: twin_lapse,
         sy["U"]: 1,
         sy["V"]: sp.Rational(1, 2),
         sy["radiation_rate"]: 1,

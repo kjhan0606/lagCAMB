@@ -1090,3 +1090,53 @@ has positive kinetic energy in all seven dynamical directions.
 These tests exclude the sampled local backgrounds for the chosen
 constant-coefficient extension. Other independent invariants or
 backgrounds require their own analysis.
+
+Two independent additional interaction invariants
+-------------------------------------------------
+
+A further term can be added without changing the leading static
+single-potential equations. We use the ordinary-metric contractions
+of the connection differences and the combination from `Milgrom,
+equation 55 <https://arxiv.org/abs/2208.10882>`_
+
+.. math::
+
+   S_q=\frac12(3S_1-2S_2-S_3-S_4+S_5),
+   \qquad C_\mu=C^\alpha_{\mu\alpha},
+   \qquad B^\mu=g^{\alpha\beta}C^\mu_{\alpha\beta},
+
+   S_1=g^{\mu\nu}C^\alpha_{\mu\beta}C^\beta_{\nu\alpha},
+   \quad S_2=B^\mu C_\mu,\quad S_4=g^{\mu\nu}C_\mu C_\nu,
+
+   S_5=g_{\alpha\beta}g^{\mu\rho}g^{\nu\sigma}
+       C^\alpha_{\mu\nu}C^\beta_{\rho\sigma}.
+
+The mixed-volume term now contains :math:`a_0^2 M(Z)+\lambda S_3+
+\xi S_q`. Both extra coefficients are constant. On the flat
+homogeneous background, write :math:`A=U-b^2V/(a^2 X^2)` and
+:math:`B=U-V`. The additional homogeneous term is
+
+.. math::
+
+   3\xi\sqrt{X}(ab)^{3/2}(A-B)(A+B+2W).
+
+Use ``quadratic_action('scalar', include_matter=True,
+trace_interaction=True, sq_interaction=True)`` for the two-invariant
+action. Supply ``trace_weight`` and ``sq_weight`` as the two constants.
+The special surface with zero trace coefficient requires a separate
+constraint reduction with ``trace_interaction=False``. The
+``tensor`` sector computes the two principal tensor matrices for one
+cross polarization along the same propagation axis as the scalar
+and vector calculations. The test compares the full action against
+independent FLRW and principal-tensor contractions and checks both
+additional terms in the static weak-field limit.
+
+The Grammar runner ``fortran/tests/bimond_sq_interaction.sbatch``
+checks the coupled scalar system and both tensor forms across three
+metric geometries. It evaluates the scalar constraint structure
+separately on the zero-trace surface. Positive scalar and tensor
+kinetic forms together with a positive tensor gradient form are
+necessary conditions on each regular background. Even a positive
+local result would still require vector stability, scalar propagation,
+background evolution and cosmological mode selection before use as
+an initial-condition model.

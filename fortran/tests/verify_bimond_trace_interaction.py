@@ -39,9 +39,9 @@ def check_trace(action):
         raise AssertionError("Trace invariant changes the leading static single-potential solution")
 
 
-def equal_mass_fixture(system, sign):
+def equal_mass_fixture(system, sign, **geometry):
     """Solve the modified common-lapse constraint at equal ordinary and twin coordinate masses."""
-    values = established_fixture(system, sign)
+    values = established_fixture(system, sign, **geometry)
     sy = system.symbols
     rho, mass = sy["dust_density"], sy["twin_mass"]
     roots = sp.solve(values[sy["a"]] ** 3 * values[rho] - mass, mass)

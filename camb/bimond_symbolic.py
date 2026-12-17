@@ -49,7 +49,7 @@ class QuadraticAction:
     symbols; the density and kappa include the action's 8*pi*G normalization.
     """
 
-    sector: Literal["scalar", "vector"]
+    sector: Literal["scalar", "vector", "tensor"]
     symbols: Mapping[str, sp.Symbol]
     fields: tuple[sp.Symbol, ...]
     time_derivatives: tuple[sp.Symbol, ...]
@@ -114,6 +114,15 @@ def _vector_metric(scale: sp.Symbol, lapse: sp.Expr, fields: tuple[sp.Symbol, ..
     for direction in (1, 2, 3):
         _symmetric_entry(metric, direction, direction, (scale**2, sp.S.Zero, sp.S.Zero))
     _symmetric_entry(metric, 1, 3, (sp.S.Zero, scale**2 * perturbation, sp.S.Zero))
+    return metric
+
+
+def _tensor_metric(scale: sp.Symbol, lapse: sp.Expr, field: sp.Symbol) -> SparseMetric:
+    """One transverse cross polarization, with propagation along z."""
+    metric: SparseMetric = {(0, 0): (-lapse**2, sp.S.Zero, sp.S.Zero)}
+    for direction in (1, 2, 3):
+        metric[direction, direction] = (scale**2, sp.S.Zero, sp.S.Zero)
+    _symmetric_entry(metric, 1, 2, (sp.S.Zero, scale**2 * field, sp.S.Zero))
     return metric
 
 
@@ -228,9 +237,9 @@ def _contract_covector(inverse: SparseMetric, covector: dict[int, Jet]) -> Jet:
     )
 
 
-def _contract_connection_trace(metric: SparseMetric, inverse: SparseMetric, connection: SparseConnection) -> Jet:
-    """S3 = g_(ab) (g^mn C^a_mn) (g^pq C^b_pq), with the ordinary metric."""
-    trace = {
+def _connection_trace_vector(inverse: SparseMetric, connection: SparseConnection) -> dict[int, Jet]:
+    """B^a = g^mn C^a_mn."""
+    return {
         upper: _sum(
             *(
                 _product(inverse_jet, connection.get((upper, mu, nu), _ZERO))
@@ -239,7 +248,35 @@ def _contract_connection_trace(metric: SparseMetric, inverse: SparseMetric, conn
         )
         for upper in range(4)
     }
-    return _contract_covector(metric, trace)
+
+
+def _contract_connection_trace(metric: SparseMetric, inverse: SparseMetric, connection: SparseConnection) -> Jet:
+    """S3 = g_(ab) B^a B^b, with the ordinary metric."""
+    return _contract_covector(metric, _connection_trace_vector(inverse, connection))
+
+
+def _contract_sq(metric: SparseMetric, inverse: SparseMetric, connection: SparseConnection) -> Jet:
+    """S_q = (3*S1-2*S2-S3-S4+S5)/2 using the ordinary metric."""
+    upper_trace = _connection_trace_vector(inverse, connection)
+    lower_trace = {
+        mu: _sum(*(connection.get((index, mu, index), _ZERO) for index in range(4)))
+        for mu in range(4)
+    }
+    s2 = _sum(*(_product(upper_trace[mu], lower_trace[mu]) for mu in range(4)))
+    s3 = _contract_covector(metric, upper_trace)
+    s4 = _contract_covector(inverse, lower_trace)
+    # S5 contracts both lower connection indices with inverse metrics and
+    # both upper indices with the covariant metric. Keep all order-two jets.
+    products = []
+    for (alpha, beta, gamma), left in connection.items():
+        for (lam, mu, nu), right in connection.items():
+            if (alpha, lam) not in metric or (beta, mu) not in inverse or (gamma, nu) not in inverse:
+                continue
+            factors = _product(metric[alpha, lam], _product(inverse[beta, mu], inverse[gamma, nu]))
+            products.append(_product(factors, _product(left, right)))
+    s5 = _sum(*products)
+    upsilon = _contract_upsilon(inverse, connection)
+    return _scale(_sum(_scale(upsilon, 3), s2, _scale(s3, -1), _scale(s4, -1), s5), sp.Rational(1, 2))
 
 
 def _ordinary_matter(
@@ -268,7 +305,8 @@ def _ordinary_matter(
 
 
 def quadratic_action(
-    sector: Literal["scalar", "vector"], *, include_matter: bool = False, trace_interaction: bool = False
+    sector: Literal["scalar", "vector", "tensor"], *, include_matter: bool = False,
+    trace_interaction: bool = False, sq_interaction: bool = False
 ) -> QuadraticAction:
     """Generate the complete order-two action, optionally with scalar matter.
 
@@ -302,9 +340,12 @@ def quadratic_action(
     constant symbol trace_weight. It vanishes on the static, common-Minkowski
     single-potential weak-field solution. The extra invariant changes the shift
     velocity Hessian and requires the corresponding extended constraint analysis.
+    sq_interaction=True adds the independent invariant sq_weight*S_q. Both invariants
+    vanish on the leading static single-potential solution. The tensor sector
+    returns one cross polarization of the two metrics with no fluid perturbations.
     """
-    if sector not in ("scalar", "vector"):
-        raise ValueError("sector must be 'scalar' or 'vector'")
+    if sector not in ("scalar", "vector", "tensor"):
+        raise ValueError("sector must be 'scalar', 'vector' or 'tensor'")
     if include_matter and sector != "scalar":
         raise ValueError("include_matter is supported only for the scalar sector")
     symbols = {name: sp.Symbol(name, positive=True) for name in ("a", "b", "X", "a0bar")}
@@ -324,9 +365,11 @@ def quadratic_action(
         }
     )
     a, b, X, a0 = (symbols[name] for name in ("a", "b", "X", "a0bar"))
-    names = (
-        ("phi", "S", "zeta", "ell", "phihat", "T", "zetahat", "ellhat") if sector == "scalar" else ("P", "S", "Q", "T")
-    )
+    names = {
+        "scalar": ("phi", "S", "zeta", "ell", "phihat", "T", "zetahat", "ellhat"),
+        "vector": ("P", "S", "Q", "T"),
+        "tensor": ("h", "hhat"),
+    }[sector]
     if include_matter:
         symbols.update(
             {
@@ -354,12 +397,18 @@ def quadratic_action(
             (sp.S.One, mixed_exponent, mixed_exponent**2 / 2), sp.sqrt(X) * (a * b) ** sp.Rational(3, 2)
         )
     else:
-        metric = _vector_metric(a, sp.S.One, fields[:2])
-        twin_metric = _vector_metric(b, X, fields[2:])
-        volume = (a**3, sp.S.Zero, -(a**3) * fields[0] ** 2 / 2)
-        twin_volume = (X * b**3, sp.S.Zero, -X * b**3 * fields[2] ** 2 / 2)
+        if sector == "vector":
+            metric = _vector_metric(a, sp.S.One, fields[:2])
+            twin_metric = _vector_metric(b, X, fields[2:])
+            h, hhat = fields[0], fields[2]
+        else:
+            h, hhat = fields
+            metric = _tensor_metric(a, sp.S.One, h)
+            twin_metric = _tensor_metric(b, X, hhat)
+        volume = (a**3, sp.S.Zero, -(a**3) * h**2 / 2)
+        twin_volume = (X * b**3, sp.S.Zero, -X * b**3 * hhat**2 / 2)
         mixed_volume = _scale(
-            (sp.S.One, sp.S.Zero, -(fields[0] ** 2 + fields[2] ** 2) / 4),
+            (sp.S.One, sp.S.Zero, -(h**2 + hhat**2) / 4),
             sp.sqrt(X) * (a * b) ** sp.Rational(3, 2),
         )
     inverse, twin_inverse = _inverse(metric), _inverse(twin_metric)
@@ -389,6 +438,10 @@ def quadratic_action(
         symbols["trace_weight"] = sp.Symbol("trace_weight", real=True)
         trace = _contract_connection_trace(metric, inverse, difference)
         lagrangian = _sum(lagrangian, _scale(_product(mixed_volume, trace), symbols["trace_weight"]))
+    if sq_interaction:
+        symbols["sq_weight"] = sp.Symbol("sq_weight", real=True)
+        sq = _contract_sq(metric, inverse, difference)
+        lagrangian = _sum(lagrangian, _scale(_product(mixed_volume, sq), symbols["sq_weight"]))
     if include_matter:
         lagrangian = _sum(
             lagrangian, _ordinary_matter(inverse, volume, symbols, fields, time_derivatives, spatial_derivatives)

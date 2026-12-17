@@ -279,6 +279,10 @@ class BackgroundHistory:
                 self.constants["trace_weight"] = weight
             elif "trace_weight" in self.initial_exact:
                 raise ValueError("Build a trace-interaction operator before supplying trace_weight")
+            if "sq_weight" in system.symbols:
+                self.constants["sq_weight"] = exact_number(self.initial_exact["sq_weight"], "sq_weight")
+            elif "sq_weight" in self.initial_exact:
+                raise ValueError("Build an Sq interaction operator before supplying sq_weight")
             if "twin_mass" in system.symbols:
                 mass = exact_number(self.initial_exact.get("twin_mass", 0), "twin_mass")
                 if mass <= 0:

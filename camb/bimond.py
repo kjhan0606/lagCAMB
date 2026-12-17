@@ -26,6 +26,9 @@ _matrix = ndpointer(dtype=np.float64, ndim=2, flags="F_CONTIGUOUS")
 _function = CDLL.__getitem__(camblib, "camb_bimond_function")
 _function.argtypes = [POINTER(c_double)] * 3 + [_vector, POINTER(c_int)]
 _function.restype = None
+_constraint_function = CDLL.__getitem__(camblib, "camb_bimond_constraint_function")
+_constraint_function.argtypes = [POINTER(c_double)] * 4 + [POINTER(c_int)]
+_constraint_function.restype = None
 _background = CDLL.__getitem__(camblib, "camb_bimond_background")
 _background.argtypes = [
     _vector,
@@ -147,6 +150,16 @@ def interaction_function(z, m0=0.0, *, zmin=1e-12):
     return values
 
 
+def interaction_constraint(z, m0=0.0, *, zmin=1e-12):
+    """Return 2*Z*M'(Z)-M(Z) without subtracting large nearly equal terms."""
+    _positive(zmin, "zmin")
+    value = c_double()
+    status = c_int()
+    _constraint_function(byref(c_double(z)), byref(c_double(m0)), byref(c_double(zmin)), byref(value), byref(status))
+    _check_status(status)
+    return value.value
+
+
 def tensor_principal_matrices(q, z, parameters, *, zmin=1e-12):
     """Return the two-metric tensor principal matrices, without evolving modes.
 
@@ -240,8 +253,7 @@ def constraint_initial_velocity(
     target = -(kinetic + density) / amplitude
 
     def residual(z):
-        m, mp, _ = interaction_function(z, parameters.m0, zmin=zmin)
-        return 2 * z * mp - m - target
+        return interaction_constraint(z, parameters.m0, zmin=zmin) - target
 
     try:
         z = brentq(residual, *bracket, xtol=np.nextafter(0.0, 1.0), rtol=8 * np.finfo(float).eps)

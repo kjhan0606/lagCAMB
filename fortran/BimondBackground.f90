@@ -5,7 +5,7 @@ module BimondBackground
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
     implicit none
     private
-    public :: bimond_function, bimond_background
+    public :: bimond_function, bimond_constraint_function, bimond_background
 
 contains
 
@@ -13,10 +13,30 @@ contains
         real(c_double), intent(in) :: z, m0, zmin
         real(c_double), intent(out) :: values(3)
         integer(c_int), intent(out) :: status
+        real(c_double) :: constraint_term
+
+        call bimond_interaction_values(z, m0, zmin, values, constraint_term, status)
+    end subroutine bimond_function
+
+    subroutine bimond_constraint_function(z, m0, zmin, constraint_term, status) &
+            bind(C, name="camb_bimond_constraint_function")
+        real(c_double), intent(in) :: z, m0, zmin
+        real(c_double), intent(out) :: constraint_term
+        integer(c_int), intent(out) :: status
+        real(c_double) :: values(3)
+
+        call bimond_interaction_values(z, m0, zmin, values, constraint_term, status)
+    end subroutine bimond_constraint_function
+
+    subroutine bimond_interaction_values(z, m0, zmin, values, constraint_term, status)
+        real(c_double), intent(in) :: z, m0, zmin
+        real(c_double), intent(out) :: values(3), constraint_term
+        integer(c_int), intent(out) :: status
         real(c_double) :: x, y, t, r, primitive, coefficient, series
         integer :: n
 
         values = 0
+        constraint_term = 0
         status = 1
         if (.not.all(ieee_is_finite([z, m0, zmin]))) return
         if (zmin <= 0) return
@@ -35,17 +55,22 @@ contains
                 series = series + 4*coefficient/(3+2*n)
             end do
             primitive = t*y*series - x/2
+            constraint_term = 4*t*y/(sqrt(y+4)+t) - primitive
         else
             primitive = y*(r + 2/(r+1)) - 4*asinh(t/2)
+            ! 2*|Z|*M' - primitive, with the O(sqrt(|Z|)) terms cancelled analytically.
+            constraint_term = 4*asinh(t/2) - 4/(r+1) - 4/(r+1)**2
         end if
         values(1) = m0 + sign(primitive, z)
+        constraint_term = sign(constraint_term, z) - m0
         values(2) = 2/(y*(r+1))
         ! Divide in stages: y*x can overflow even when M'' is representable.
         values(3) = (-sign(1._c_double, z)/(2*r*y))/x
         status = 1
         if (.not.all(ieee_is_finite(values))) return
+        if (.not.ieee_is_finite(constraint_term)) return
         status = 0
-    end subroutine bimond_function
+    end subroutine bimond_interaction_values
 
     subroutine bimond_background(q, velocity, parameters, zmin, scalars, gradient, mixed, hessian, status) &
             bind(C, name="camb_bimond_background")
@@ -56,7 +81,7 @@ contains
         real(c_double), intent(in) :: q(3), velocity(3), parameters(4), zmin
         real(c_double), intent(out) :: scalars(4), gradient(3), mixed(3,3), hessian(3,3)
         integer(c_int), intent(out) :: status
-        real(c_double) :: a3, b3x, s, k, amplitude, radiation, density, kinetic, z
+        real(c_double) :: a3, b3x, s, k, amplitude, radiation, density, kinetic, z, constraint_term
         real(c_double) :: u, v, w, functions(3), direction(3), cq(3), tq(3), zq(3), zv(3)
         real(c_double) :: zvv(3,3), zvq(3,3), tvq(3,3), tvv(3,3), ds(3), dzvds(3)
         integer :: i, j
@@ -84,12 +109,12 @@ contains
         w = velocity(3)
         kinetic = -3*a3*u*u + 3*b3x*v*v
         z = k*(2*u*u-(3+s)*u*v+(1+s)*v*v+(s-1)*v*w)
-        call bimond_function(z, parameters(4), zmin, functions, status)
+        call bimond_interaction_values(z, parameters(4), zmin, functions, constraint_term, status)
         if (status /= 0) return
         scalars(1) = kinetic + amplitude*functions(1) - density
-        scalars(2) = kinetic + amplitude*(2*z*functions(2)-functions(1)) + density
+        scalars(2) = kinetic + amplitude*constraint_term + density
         scalars(3) = 3*a3*u*u + 3*b3x*v*v + &
-            amplitude*(abs(2*z*functions(2))+abs(functions(1))) + density
+            amplitude*(2*abs(z*functions(2))+abs(functions(1))) + density
         scalars(4) = z
 
         direction = [-1._c_double, 1._c_double, -1._c_double]

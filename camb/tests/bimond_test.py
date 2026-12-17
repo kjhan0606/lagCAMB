@@ -21,6 +21,7 @@ from camb.bimond import (
     constraint_initial_velocity,
     evaluate_background,
     integrate_background,
+    interaction_constraint,
     interaction_function,
     tensor_principal_matrices,
 )
@@ -131,10 +132,27 @@ class InteractionTests(unittest.TestCase):
                 self.assertNotEqual(actual, 0.0)
                 self.assertLessEqual(abs(actual - expected), 2 * np.nextafter(0.0, 1.0))
 
+    def test_lapse_constraint_avoids_large_z_cancellation(self):
+        with mp.workdps(500):
+            for magnitude in (1e-240, 1e-12, 0.0099, 0.01, 0.0101, 1.0, 1e12, 1e24, 1e40, 1e306):
+                for sign in (-1, 1):
+                    z = sign * magnitude
+                    x = abs(mp.mpf(z))
+                    y = mp.sqrt(x)
+                    root = mp.sqrt(1 + 4 / y)
+                    primitive = y * (root + 2 / (root + 1)) - 4 * mp.asinh(mp.sqrt(y) / 2)
+                    term = sign * (4 * y / (root + 1) - primitive)
+                    for m0 in (0.0, 0.7):
+                        expected = float(term - mp.mpf(m0))
+                        actual = interaction_constraint(z, m0, zmin=1e-250)
+                        np.testing.assert_allclose(actual, expected, rtol=2e-12, atol=0)
+
     def test_excluded_surface(self):
         for z in (0, 1e-12, -1e-12):
             with self.assertRaises(BIMONDDomainError):
                 interaction_function(z)
+            with self.assertRaises(BIMONDDomainError):
+                interaction_constraint(z)
 
 
 class ActionTests(unittest.TestCase):

@@ -1,0 +1,19 @@
+/home/kjhan/BackUP/rar/code/lagCAMB/fortran/tests/bimond_wide_domain.py: OK
+source.tar.gz: OK
+source/BIMOND_SOURCE_IDENTITY.txt: OK
+source/camb/camblib.so: OK
+source/fortran/BimondBackground.f90: OK
+source/camb/bimond.py: OK
+source/camb/tests/bimond_test.py: OK
+job.sbatch: OK
+output_policy.txt: OK
+compiler.txt: OK
+build.log: OK
+import.log: OK
+bimond_tests.log: OK
+bimond_background_report.json: OK
+camb_regression.log: OK
+source/fortran/tests/verify_bimond_tensor_principal.py: OK
+bimond_tensor_report.json: OK
+bimond_tensor.log: OK
+PASS: 366 signed inputs; max normal relative error [4.0357395787688756e-16, 2.2014032827239667e-16, 3.4619490853460046e-16]

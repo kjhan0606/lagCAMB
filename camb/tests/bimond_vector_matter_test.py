@@ -34,8 +34,8 @@ class TransverseDustTest(unittest.TestCase):
         transformed = total.subs({s: s + gauge_rate, t: t + gauge_rate,
                                   ud: ud - gauge_rate, utd: utd - gauge_rate}, simultaneous=True)
         self.assertEqual(sp.expand(transformed - total), 0)
-        self.assertEqual(sp.diff(total, ud), m * a**2 * (s + ud))
-        self.assertEqual(sp.diff(total, utd), mt * b**2 * (t + utd) / lapse)
+        self.assertEqual(sp.simplify(sp.diff(total, ud) - m * a**2 * (s + ud)), 0)
+        self.assertEqual(sp.simplify(sp.diff(total, utd) - mt * b**2 * (t + utd) / lapse), 0)
         self.assertEqual(sp.diff(total, s) - sp.diff(total, ud), 0)
         self.assertEqual(sp.diff(total, t) - sp.diff(total, utd), 0)
         self.assertEqual(sp.diff(total, ud, utd), 0)

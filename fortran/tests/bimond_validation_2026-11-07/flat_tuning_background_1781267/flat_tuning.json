@@ -1,0 +1,20 @@
+{
+  "correction_background_zero": true,
+  "correction_tadpole_zero": true,
+  "full_quadratic_correction_identity": true,
+  "static_equation_residuals": {},
+  "static_correction_zero": true,
+  "cases": [
+    {
+      "candidate": 0,
+      "interaction_constant_shift": "1.21855372431528205282195283317068191154424561",
+      "fixed_FLRW_energy_constraint_change": "-0.861647601703458702098447886626370732544636166"
+    },
+    {
+      "candidate": 1,
+      "interaction_constant_shift": "-646.794504273339622358734669715849936218790069",
+      "fixed_FLRW_energy_constraint_change": "457.352780005869838054103355776358702408652852"
+    }
+  ],
+  "scope": "Only the centred curvature correction with a separate global M0 shift on common Minkowski. A constant shift changes the original FLRW energy constraint at fixed background; a new solution is required. No full vacuum solution, nonlinear rational M limit or cosmological transfer function is established."
+}

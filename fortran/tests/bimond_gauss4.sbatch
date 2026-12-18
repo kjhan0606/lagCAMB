@@ -11,7 +11,7 @@ umask 077
 repo=/home/kjhan/BackUP/rar/code/lagCAMB
 base=/gpfs/kjhan/RAR_QUMOND/analysis
 rev=${1:?pinned revision}
-test "$#" = 1
+test "$#" = 1 || { test "$#" = 2 && test "$2" = refine; } || exit 2
 runner=fortran/tests/bimond_gauss4.sbatch
 cmp "$0" <(git -C "$repo" show "$rev:$runner")
 root=$base/bimond_gauss4_${SLURM_JOB_ID:?}
@@ -31,7 +31,7 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 env -u LD_LIBRARY_PATH -u PYTHONPATH -u PYTHONOPTIMIZE /home/kjhan/miniconda3/bin/python -sB \
     camb/tests/bimond_bordered_test.py -v > unittest.log 2>&1
 srun --ntasks=1 env -u LD_LIBRARY_PATH -u PYTHONPATH -u PYTHONOPTIMIZE /home/kjhan/miniconda3/bin/python -sB \
-    fortran/tests/verify_bimond_gauss4.py
+    fortran/tests/verify_bimond_gauss4.py "${@:2}"
 sha256sum --strict --status -c source.sha256
-sha256sum revision.txt source.sha256 unittest.log gauss4.json > artifacts.sha256
+sha256sum revision.txt source.sha256 unittest.log gauss4.json refinement_*.json > artifacts.sha256
 echo BIMOND_GAUSS4_MEASURED > COMPLETE

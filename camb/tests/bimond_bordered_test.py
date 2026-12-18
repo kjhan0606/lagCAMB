@@ -43,6 +43,22 @@ class Background:
         return test_operator(time)
 
 
+class SmoothBackground(Background):
+    """The same time-varying system on an interval away from the pole."""
+
+    end_time = mp.mpf("0.25")
+    system = SimpleNamespace(dynamic_fields=("x",))
+
+    def operator(self, time):
+        op = test_operator(time)
+        ay = op.blocks["Ay"][0, 0]
+        kinetic = 1 - 1 / ay
+        return SimpleNamespace(
+            blocks=op.blocks, kinetic=scalar(kinetic), kinetic_inverse=scalar(1 / kinetic),
+            auxiliary_inverse=scalar(1 / ay), damping=scalar(1 / ay**2), stiffness=scalar(0),
+        )
+
+
 class BorderedTests(unittest.TestCase):
     def test_constraint_derivative_through_shift_zero(self):
         for t in (mp.mpf(0), mp.mpf("0.5"), mp.mpf(1)):
@@ -110,6 +126,17 @@ class BorderedTests(unittest.TestCase):
             self.assertLess(ef, mp.mpf("1e-5"))
             self.assertLess(fine.maximum_shift_constraint, coarse.maximum_shift_constraint)
             self.assertLess(fine.maximum_shift_constraint, mp.mpf("1e-5"))
+
+    def test_integrated_history_matches_reduced_history_before_pole(self):
+        with mp.workdps(60):
+            bg = SmoothBackground()
+            errors = []
+            for steps in (4, 8):
+                reduced = history.ScalarHistory(bg, steps=steps, stages=3)
+                bordered = history.BorderedScalarHistory(bg, steps=steps, stages=3)
+                errors.append(mp.norm(bordered.endpoint_matrices[-1][:2, :] - reduced.endpoint_matrices[-1]))
+            self.assertLess(errors[1], errors[0] / 20)
+            self.assertLess(errors[1], mp.mpf("1e-8"))
 
     def test_two_auxiliary_shifts(self):
         with mp.workdps(60):

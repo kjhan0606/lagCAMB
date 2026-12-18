@@ -141,8 +141,9 @@ class BorderedVectorTest(unittest.TestCase):
             coarse, fine = evolve(8), evolve(16)
             self.assertLess(fine[0], coarse[0] / 20)
             self.assertLess(fine[0], mp.mpf("1e-5"))
-            self.assertLess(fine[1], coarse[1])
-            self.assertLess(fine[1], mp.mpf("1e-5"))
+            # This manufactured invariant is preserved to roundoff; comparing
+            # two roundoff-level residuals for monotonicity is meaningless.
+            self.assertLess(max(coarse[1], fine[1]), mp.mpf("1e-45"))
 
     def test_refuses_singular_bordered_system(self):
         with mp.workdps(70):

@@ -247,6 +247,7 @@ class BackgroundHistory:
         self.maximum_tadpole = mp.mpf(0)
         self.maximum_conditions = {}
         self._operator_cache = {}
+        self._unreduced_cache = {}
         self._state_cache = {}
         self.degree = degree
         with mp.workdps(dps):
@@ -375,6 +376,18 @@ class BackgroundHistory:
             if time not in self._operator_cache:
                 self._operator_cache[time] = self.operator_from_state(self.state(time))
             return self._operator_cache[time]
+
+    def unreduced_operator(self, time):
+        """Evaluate on-shell blocks without eliminating the auxiliary shifts."""
+        with mp.workdps(self.dps):
+            time = mp.mpf(time)
+            if time not in self._unreduced_cache:
+                values, _ = self.values_from_state(self.state(time))
+                self._unreduced_cache[time] = self.system.evaluate(
+                    values, dps=max(self.dps, mp.mp.dps), tolerance=self.on_shell_tolerance,
+                    max_condition=self.max_condition, reduce=False,
+                )
+            return self._unreduced_cache[time]
 
     def flow(self, state, operator=None):
         operator = operator or self.operator_from_state(state)
@@ -545,6 +558,136 @@ class ScalarHistory:
             time = mp.mpf(time)
             if not 0 <= time <= self.background.end_time:
                 raise HistoryDomainError("Time outside the scalar history")
+            width = self.steps[0].width
+            index = min(len(self.steps) - 1, int(mp.floor(time / width)))
+            return self.steps[index].evaluate(time)
+
+
+def bordered_first_order_matrix(operator, max_condition):
+    """Evolve fields, rates and shifts without inverting the shift block.
+
+    The differentiated shift constraint and the dynamical equations form one
+    bordered system. A solution is physical only if its initial state obeys
+    the original, undifferentiated shift constraint. The condition number
+    applies to the bordered matrix, not to the shift block by itself.
+    """
+    blocks, dot = operator.blocks, operator.derivatives
+    K, B, D, C, E, Ay = (blocks[name] for name in ("Kd", "Bd", "Dd", "C", "E", "Ay"))
+    n, m = K.rows, Ay.rows
+    if K.cols != n or Ay.cols != m or (C.rows, C.cols) != (n, m) or (E.rows, E.cols) != (n, m):
+        raise HistoryDomainError("Inconsistent bordered scalar dimensions")
+    joint = mp.matrix(n + m)
+    joint[:n, :n], joint[:n, n:] = K, C
+    joint[n:, :n], joint[n:, n:] = C.T, Ay
+    singular = mp.svd(joint, compute_uv=False)
+    high, low = max(singular), min(singular)
+    if low <= 0 or not mp.isfinite(high / low) or high / low > max_condition:
+        raise HistoryDomainError("Singular or unresolved bordered scalar system")
+    rhs = mp.matrix(n + m, 2 * n + m)
+    rhs[:n, :n] = D - dot["Bd"]
+    rhs[:n, n:2 * n] = -(dot["Kd"] + B - B.T)
+    rhs[:n, 2 * n:] = E - dot["C"]
+    rhs[n:, :n] = -dot["E"].T
+    rhs[n:, n:2 * n] = -(dot["C"].T + E.T)
+    rhs[n:, 2 * n:] = -dot["Ay"]
+    solved = solve_multiple(joint, rhs)
+    residual = mp.norm(joint * solved - rhs) / max(1, mp.norm(rhs))
+    matrix = mp.matrix(2 * n + m)
+    matrix[:n, n:2 * n] = mp.eye(n)
+    matrix[n:, :] = solved
+    constraint = mp.matrix(m, 2 * n + m)
+    constraint[:, :n], constraint[:, n:2 * n], constraint[:, 2 * n:] = E.T, C.T, Ay
+    return matrix, constraint, high / low, residual
+
+
+class BorderedScalarHistory:
+    """Finite-interval basis evolution with the undivided shift constraint.
+
+    The initial shift block must be invertible to construct a basis from the
+    independent fields and rates. Later points need only an invertible
+    bordered system. Constraint drift and integration defects are reported;
+    this diagnostic does not by itself admit physical primordial modes.
+    """
+
+    def __init__(self, background, *, steps, stages=6):
+        if not isinstance(steps, int) or steps <= 0:
+            raise ValueError("steps must be a positive integer")
+        self.background = background
+        self.dps = background.dps
+        self.stage_count = stages
+        self.steps = []
+        self.endpoint_times = []
+        self.endpoint_matrices = []
+        self.maximum_linear_solve_residual = mp.mpf(0)
+        self.maximum_bordered_condition = mp.mpf(0)
+        self.maximum_shift_constraint = mp.mpf(0)
+        self.maximum_dense_defect_relative = mp.mpf(0)
+        with mp.workdps(self.dps):
+            nodes, weights, A, polynomials, integrated = gauss_coefficients(stages)
+            width = background.end_time / steps
+            initial = background.operator(0)
+            n, m = initial.kinetic.rows, initial.blocks["Ay"].rows
+            size = 2 * n + m
+            fundamental = mp.zeros(size, 2 * n)
+            fundamental[:2 * n, :] = mp.eye(2 * n)
+            fundamental[2 * n:, :n] = -initial.auxiliary_inverse * initial.blocks["E"].T
+            fundamental[2 * n:, n:] = -initial.auxiliary_inverse * initial.blocks["C"].T
+            self.endpoint_times.append(mp.mpf(0))
+            self.endpoint_matrices.append(fundamental.copy())
+
+            def point(time, state=None):
+                operator = background.unreduced_operator(time)
+                matrix, constraint, condition, residual = bordered_first_order_matrix(
+                    operator, background.max_condition
+                )
+                self.maximum_bordered_condition = max(self.maximum_bordered_condition, condition)
+                self.maximum_linear_solve_residual = max(self.maximum_linear_solve_residual, residual)
+                if state is not None:
+                    error = mp.norm(constraint * state) / max(1, mp.norm(constraint) * mp.norm(state))
+                    self.maximum_shift_constraint = max(self.maximum_shift_constraint, error)
+                return matrix
+
+            point(mp.mpf(0), fundamental)
+            for index in range(steps):
+                start = index * width
+                operators = [point(start + node * width) for node in nodes]
+                block = mp.eye(size * stages)
+                rhs = mp.matrix(size * stages, 2 * n)
+                for i in range(stages):
+                    for row in range(size):
+                        for column in range(size):
+                            for j in range(stages):
+                                block[size * i + row, size * j + column] -= width * A[i, j] * operators[j][row, column]
+                        for column in range(2 * n):
+                            rhs[size * i + row, column] = fundamental[row, column]
+                stage_values = solve_multiple(block, rhs)
+                residual = mp.norm(block * stage_values - rhs) / max(1, mp.norm(rhs))
+                self.maximum_linear_solve_residual = max(self.maximum_linear_solve_residual, residual)
+                if residual > background.on_shell_tolerance:
+                    raise HistoryDomainError("Bordered collocation solve failed its residual tolerance")
+                derivatives = [operators[i] * stage_values[size * i:size * (i + 1), :] for i in range(stages)]
+                step = CollocationStep(start, width, fundamental.copy(), derivatives, polynomials, integrated)
+                self.steps.append(step)
+                for i, node in enumerate(nodes):
+                    point(start + node * width, stage_values[size * i:size * (i + 1), :])
+                for weight, derivative in zip(weights, derivatives):
+                    fundamental += width * weight * derivative
+                time = (index + 1) * width
+                point(time, fundamental)
+                self.endpoint_times.append(time)
+                self.endpoint_matrices.append(fundamental.copy())
+                mid = start + width / 2
+                value, derivative = step.evaluate(mid)
+                expected = point(mid, value) * value
+                relative = mp.norm(derivative - expected) / max(1, mp.norm(derivative), mp.norm(expected))
+                self.maximum_dense_defect_relative = max(self.maximum_dense_defect_relative, relative)
+
+    def evaluate(self, time):
+        """Evaluate the collocation polynomial and its derivative at one time."""
+        with mp.workdps(self.dps):
+            time = mp.mpf(time)
+            if not 0 <= time <= self.background.end_time:
+                raise HistoryDomainError("Time outside the bordered scalar history")
             width = self.steps[0].width
             index = min(len(self.steps) - 1, int(mp.floor(time / width)))
             return self.steps[index].evaluate(time)

@@ -1,0 +1,121 @@
+"""Algebra and convergence tests for undivided scalar-shift evolution."""
+
+import importlib.util
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import unittest
+
+import mpmath as mp
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("bimond_history_bordered_test", ROOT / "camb/bimond_history.py")
+history = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = history
+spec.loader.exec_module(history)
+
+
+def scalar(value):
+    return mp.matrix([[value]])
+
+
+def test_operator(time):
+    return SimpleNamespace(
+        blocks={"Kd": scalar(1), "Bd": scalar(0), "Dd": scalar(0), "C": scalar(1),
+                "E": scalar(0), "Ay": scalar(time - mp.mpf("0.5"))},
+        derivatives={"Kd": scalar(0), "Bd": scalar(0), "Dd": scalar(0), "C": scalar(0),
+                     "E": scalar(0), "Ay": scalar(1)},
+    )
+
+
+class Background:
+    dps = 60
+    end_time = mp.mpf(1)
+    max_condition = mp.mpf("1e30")
+    on_shell_tolerance = mp.mpf("1e-40")
+
+    def operator(self, time):
+        assert time == 0
+        op = test_operator(time)
+        return SimpleNamespace(kinetic=scalar(3), blocks=op.blocks, auxiliary_inverse=scalar(-2))
+
+    def unreduced_operator(self, time):
+        return test_operator(time)
+
+
+class BorderedTests(unittest.TestCase):
+    def test_constraint_derivative_through_shift_zero(self):
+        for t in (mp.mpf(0), mp.mpf("0.5"), mp.mpf(1)):
+            op = test_operator(t)
+            matrix, constraint, _, residual = history.bordered_first_order_matrix(op, mp.mpf("1e30"))
+            gradient_dot = mp.matrix([[0, 0, 1]])
+            self.assertLess(mp.norm(gradient_dot + constraint * matrix), mp.mpf("1e-14"))
+            self.assertLess(residual, mp.mpf("1e-14"))
+
+    def test_matches_schur_equation_away_from_crossing(self):
+        with mp.workdps(60):
+            op = test_operator(mp.mpf("0.1"))
+            matrix, constraint, _, _ = history.bordered_first_order_matrix(op, mp.mpf("1e30"))
+            ay = op.blocks["Ay"][0, 0]
+            embed = mp.matrix([[1, 0], [0, 1], [0, -1 / ay]])
+            kinetic = 1 - 1 / ay
+            kinetic_dot = 1 / ay**2
+            schur = mp.matrix([[0, 1], [0, -kinetic_dot / kinetic]])
+            self.assertLess(mp.norm(constraint * embed), mp.mpf("1e-50"))
+            self.assertLess(mp.norm(matrix[:2, :] * embed - schur), mp.mpf("1e-50"))
+
+    def test_multifield_equivalence_with_time_dependent_couplings(self):
+        with mp.workdps(60):
+            K = mp.matrix([[4, 1], [1, 3]])
+            B = mp.matrix([[0, 1], [-2, 0]])
+            D = mp.matrix([[2, 1], [1, 5]])
+            C, E, Ay = mp.matrix([[1], [2]]), mp.matrix([[3], [-1]]), scalar(5)
+            dotK = mp.matrix([[1, 2], [2, 1]])
+            dotB = mp.matrix([[1, -1], [2, 0]])
+            dotC, dotE, dotAy = mp.matrix([[2], [-1]]), mp.matrix([[1], [4]]), scalar(3)
+            op = SimpleNamespace(
+                blocks=dict(Kd=K, Bd=B, Dd=D, C=C, E=E, Ay=Ay),
+                derivatives=dict(Kd=dotK, Bd=dotB, C=dotC, E=dotE, Ay=dotAy),
+            )
+            matrix, constraint, _, residual = history.bordered_first_order_matrix(op, mp.mpf("1e30"))
+            ai = Ay**-1
+            aidot = -ai * dotAy * ai
+            kred = K - C * ai * C.T
+            bred = B - C * ai * E.T
+            dred = D - E * ai * E.T
+            kdot = dotK - dotC * ai * C.T - C * aidot * C.T - C * ai * dotC.T
+            bdot = dotB - dotC * ai * E.T - C * aidot * E.T - C * ai * dotE.T
+            schur = mp.zeros(4)
+            schur[:2, 2:] = mp.eye(2)
+            schur[2:, :2] = -(kred**-1) * (bdot - dred)
+            schur[2:, 2:] = -(kred**-1) * (kdot + bred - bred.T)
+            embed = mp.zeros(5, 4)
+            embed[:4, :] = mp.eye(4)
+            embed[4:, :2], embed[4:, 2:] = -ai * E.T, -ai * C.T
+            constraint_dot = mp.zeros(1, 5)
+            constraint_dot[:, :2], constraint_dot[:, 2:4], constraint_dot[:, 4:] = dotE.T, dotC.T, dotAy
+            self.assertLess(residual, mp.mpf("1e-50"))
+            self.assertLess(mp.norm(constraint * embed), mp.mpf("1e-50"))
+            self.assertLess(mp.norm(constraint_dot + constraint * matrix), mp.mpf("1e-50"))
+            self.assertLess(mp.norm(matrix[:4, :] * embed - schur), mp.mpf("1e-50"))
+
+    def test_evolution_crosses_shift_zero_and_converges(self):
+        with mp.workdps(60):
+            coarse = history.BorderedScalarHistory(Background(), steps=8, stages=3)
+            fine = history.BorderedScalarHistory(Background(), steps=16, stages=3)
+            exact = mp.matrix([[1, 3 + 3 * mp.log(mp.mpf(1) / 3)], [0, -3], [0, 6]])
+            ec = mp.norm(coarse.endpoint_matrices[-1] - exact)
+            ef = mp.norm(fine.endpoint_matrices[-1] - exact)
+            self.assertLess(ef, ec / 20)
+            self.assertLess(ef, mp.mpf("1e-5"))
+            self.assertLess(fine.maximum_shift_constraint, coarse.maximum_shift_constraint)
+            self.assertLess(fine.maximum_shift_constraint, mp.mpf("1e-5"))
+
+    def test_singular_bordered_system_is_rejected(self):
+        op = test_operator(mp.mpf("1.5"))
+        with self.assertRaisesRegex(history.HistoryDomainError, "bordered scalar"):
+            history.bordered_first_order_matrix(op, mp.mpf("1e30"))
+
+
+if __name__ == "__main__":
+    unittest.main()

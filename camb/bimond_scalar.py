@@ -144,13 +144,15 @@ class ScalarSystem:
             ],
         }
 
-    def evaluate(self, values, *, dps=80, tolerance="1e-45", max_condition="1e40"):
+    def evaluate(self, values, *, dps=80, tolerance="1e-45", max_condition="1e40", reduce=True):
         """Evaluate the full operator on a supplied on-shell local background.
 
         Supply background symbols, k, and interaction derivatives Mbar through
         Mfourth as exact SymPy numbers or decimal strings. Accelerations and
         jerks are solved internally, never accepted as independently frozen
-        inputs. No inverse is regularized. All matrices use mpmath arithmetic.
+        inputs. With reduce=False, return the original coefficient blocks
+        without inverting the shift or reduced kinetic matrices. No inverse is
+        regularized. All matrices use mpmath arithmetic.
         """
         if dps < 50:
             raise ValueError("Use at least 50 digits for the cancellation-sensitive scalar reduction")
@@ -224,6 +226,8 @@ class ScalarSystem:
             for name in ("Kd", "Dd", "Ay"):
                 if mp.norm(blocks[name] - blocks[name].T) > tol * max(1, mp.norm(blocks[name])):
                     raise ScalarReductionError(f"Nonsymmetric {name}")
+            if not reduce:
+                return ScalarUnreducedOperator(self, dps, local, blocks, derivatives, diagnostics)
             Ai = inverse(blocks["Ay"], "shift_block")
             Kd, Bd, Dd, C, E = (blocks[name] for name in ("Kd", "Bd", "Dd", "C", "E"))
             K = Kd - C * Ai * C.T
@@ -235,6 +239,18 @@ class ScalarSystem:
             Ki = inverse(K, "reduced_kinetic")
             raw = {name: self._evaluate(f"raw_{name}", matrix, local) for name, matrix in self.raw_blocks.items()}
             return ScalarOperator(self, dps, local, blocks, derivatives, raw, K, B, D, Kdot, Bdot, Ki, Ai, diagnostics)
+
+
+@dataclass
+class ScalarUnreducedOperator:
+    """Local on-shell blocks without an inverse of the auxiliary shift."""
+
+    system: ScalarSystem
+    dps: int
+    background: dict
+    blocks: dict
+    derivatives: dict
+    diagnostics: dict
 
 
 @dataclass

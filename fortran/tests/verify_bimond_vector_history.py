@@ -32,9 +32,11 @@ def number(value):
 
 
 with mp.workdps(80):
-    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--retuned-growth"):
-        raise ValueError("Expected no arguments or --retuned-growth")
-    retuned = len(sys.argv) == 2
+    valid = ("--retuned-growth", "--refine-original")
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] not in valid):
+        raise ValueError("Expected no arguments, --retuned-growth or --refine-original")
+    retuned = len(sys.argv) == 2 and sys.argv[1] == "--retuned-growth"
+    refine_original = len(sys.argv) == 2 and sys.argv[1] == "--refine-original"
     system, ok = reduction(make_action("scalar", include_matter=True), trace=True)
     if not ok:
         raise ValueError("Scalar background auxiliary gate failed")
@@ -99,6 +101,7 @@ with mp.workdps(80):
         max_stage = max_endpoint = max_dense = max_dense_constraint = max_linear = max_condition = mp.mpf(0)
         max_absolute_stage = max_absolute_endpoint = max_absolute_dense = mp.mpf(0)
         max_original = mp.mpf(0)
+        intervals = []
         for index in range(steps):
             print(f"VECTOR_HISTORY steps={steps} step={index + 1}/{steps}", flush=True)
             start = index * width
@@ -116,10 +119,12 @@ with mp.workdps(80):
                 raise ValueError("Vector collocation solve failed its linear residual gate")
             derivatives = [points[i][0] * stages[6*i:6*(i+1), :] for i in range(3)]
             step = CollocationStep(start, width, state.copy(), derivatives, polynomials, integrated)
+            interval_stage = interval_original = interval_dense = interval_dense_constraint = mp.mpf(0)
             for i, weight in enumerate(weights):
                 y = stages[6*i:6*(i+1), :]
                 absolute, scaled = constraint_error(points[i][1], y)
                 max_stage, max_absolute_stage = max(max_stage, scaled), max(max_absolute_stage, absolute)
+                interval_stage = max(interval_stage,scaled)
                 max_condition = max(max_condition, points[i][2]["bordered_condition"])
                 K, B, D, Kd, Bd, _, _ = points[i][3]
                 position = mp.matrix([y[0], y[4], y[1]])
@@ -131,6 +136,7 @@ with mp.workdps(80):
                 original = mp.norm(inertia + rate + field - source) / max(
                     1, mp.norm(inertia), mp.norm(rate), mp.norm(field), mp.norm(source))
                 max_original = max(max_original, original)
+                interval_original = max(interval_original,original)
                 state += width * weight * derivatives[i]
             end = (index + 1) * width
             absolute, scaled = constraint_error(point(end)[1], state)
@@ -141,20 +147,42 @@ with mp.workdps(80):
                 probe = start + width * fraction
                 dense_state, dense_derivative = step.evaluate(probe)
                 dense_point = point(probe)
-                max_dense = max(max_dense, relative(dense_derivative, dense_point[0] * dense_state))
+                defect = relative(dense_derivative, dense_point[0] * dense_state)
+                max_dense = max(max_dense,defect)
+                interval_dense = max(interval_dense,defect)
                 absolute, scaled = constraint_error(dense_point[1], dense_state)
                 max_dense_constraint = max(max_dense_constraint, scaled)
+                interval_dense_constraint = max(interval_dense_constraint,scaled)
                 max_absolute_dense = max(max_absolute_dense, absolute)
+            midpoint = point(start+width/2)
+            Kmid,Bmid,Dmid,Kdmid,Bdmid,_,_ = midpoint[3]
+            algebraic = (Bdmid-Dmid)[1,1]
+            intervals.append(dict(start=start,end=end,max_stage_constraint=interval_stage,
+                                  max_original_equation_residual=interval_original,
+                                  max_dense_defect=interval_dense,max_dense_constraint=interval_dense_constraint,
+                                  common_shift_coefficient=algebraic,
+                                  bordered_condition=midpoint[2]["bordered_condition"]))
         return dict(steps=steps, max_stage_constraint=max_stage, max_endpoint_constraint=max_endpoint,
                     max_original_equation_residual=max_original, max_dense_defect=max_dense,
                     max_dense_constraint=max_dense_constraint, max_absolute_stage_constraint=max_absolute_stage,
                     max_absolute_endpoint_constraint=max_absolute_endpoint, max_absolute_dense_constraint=max_absolute_dense,
                     max_linear_residual=max_linear, max_stage_bordered_condition=max_condition,
-                    endpoint_states=endpoint_states)
+                    endpoint_states=endpoint_states,intervals=intervals)
 
     histories = []
-    for steps in (2, 4, 8):
+    for steps in ((8, 16, 32) if refine_original else (2, 4, 8)):
         result = evolve(steps)
+        if refine_original and steps == 8:
+            prior_path = Path("fortran/tests/bimond_validation_2026-11-07/vector_history_1781597/vector_history.json")
+            prior = json.loads(prior_path.read_text())
+            old, = [item for item in prior["histories"] if item["steps"] == 8]
+            if prior["candidate"] != 1 or len(old["endpoint_states"]) != len(result["endpoint_states"]):
+                raise ValueError("Archived original 8-step trajectory does not match this fixture")
+            differences = [relative(mp.matrix([mp.mpf(v) for v in before]),after)
+                           for before,after in zip(old["endpoint_states"],result["endpoint_states"],strict=True)]
+            result["previous_8_step_endpoint_max_error"] = max(differences)
+            if max(differences) > mp.mpf("1e-30"):
+                raise ValueError("Refined run does not reproduce the archived 8-step trajectory")
         snapshot = dict(result)
         snapshot["endpoint_states"] = [list(state) for state in result["endpoint_states"]]
         Path(f"vector_history_steps_{steps}.json").write_text(
@@ -187,7 +215,8 @@ with mp.workdps(80):
                       initial_rate_over_k=rate/10000,
                       note="The actual finite-k constrained initial shift is reconstructed; the frozen "
                            "principal mode supplies relative metric positions and velocities only.")
-    report = dict(candidate=0 if retuned else 1, retuned=retuned, interaction_constant_shift=shift,
+    report = dict(candidate=0 if retuned else 1, retuned=retuned, refine_original=refine_original,
+                  interaction_constant_shift=shift,
                   k=10000, end=background.end_time, sources=list(source), growth=growth,
                   initial=list(initial), histories=histories, refinements=refinements,
                   runtime={"python": platform.python_version(), "mpmath": mp.__version__, "sympy": sp.__version__},

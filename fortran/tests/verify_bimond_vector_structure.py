@@ -49,8 +49,8 @@ with mp.workdps(80):
     fourier = {P: 0, Pd: 0, Pz: 0, Q: Q * cosine, Qd: Qd * cosine, Qz: -k * Q * sine,
                S: S * sine, Sd: Sd * sine, Sz: k * S * cosine,
                T: T * sine, Td: Td * sine, Tz: k * T * cosine}
-    def average(expression):
-        unaveraged = sp.expand(expression.subs(fourier, simultaneous=True))
+    def average(expression, modes=fourier):
+        unaveraged = sp.expand(expression.subs(modes, simultaneous=True))
         return sp.expand((unaveraged.subs({cosine: 1, sine: 0}) +
                           unaveraged.subs({cosine: 0, sine: 1})) / 2)
 
@@ -99,6 +99,13 @@ with mp.workdps(80):
     dp = change.T * sp.hessian(principal, q) * change
     if any(sp.expand(kp[1, i]) != 0 for i in range(3)) or sp.expand(bp[1, 1]) != 0:
         raise ValueError("Principal common shift is not algebraic")
+    unfixed_modes = dict(fourier)
+    unfixed_modes.update({P: P * cosine, Pd: Pd * cosine, Pz: -k * P * sine})
+    unfixed = average(principal_part(action), unfixed_modes)
+    full_q, full_dq = (P, S, Q, T), (Pd, Sd, Qd, Td)
+    full_k = sp.hessian(unfixed, full_dq)
+    full_b = sp.Matrix([[sp.diff(unfixed, v, x) for x in full_q] for v in full_dq])
+    full_d = sp.hessian(unfixed, full_q)
     roots = []
     for wave in (1000, 10000):
         values["k"] = mp.mpf(wave)
@@ -128,7 +135,39 @@ with mp.workdps(80):
                 raise ValueError("Full and shift-reduced vector determinants disagree")
         discriminant = p2**2 - 4 * p4 * p0
         squared_rates = [(-p2 + sign * mp.sqrt(discriminant)) / (2 * p4 * wave**2) for sign in (1, -1)]
+        fk, fb, fd = (numeric(expr, values) for expr in (full_k, full_b, full_d))
+        gauge_checks = []
+        for trial in (mp.mpf(0), mp.mpf(wave) / 3, mp.mpf(wave)):
+            raw = fk * trial**2 + (fb - fb.T) * trial - fd
+            gauge = mp.matrix([wave, trial, wave, trial])
+            error = mp.norm(raw * gauge) / max(1, mp.norm(raw) * mp.norm(gauge))
+            if error > mp.mpf("1e-60"):
+                raise ValueError("Unfixed vector principal equations fail the common gauge identity")
+            gauge_checks.append(mp.nstr(error, 45))
+        growing = [x for x in squared_rates if mp.im(x) == 0 and mp.re(x) > 0]
+        mode_checks = []
+        for squared in growing:
+            rate = mp.sqrt(squared) * wave
+            reduced_matrix = kr * rate**2 + gyro * rate - dr
+            row = max(range(2), key=lambda i: mp.norm(reduced_matrix[i, :]))
+            physical = mp.matrix([-reduced_matrix[row, 1], reduced_matrix[row, 0]])
+            if mp.norm(physical) == 0:
+                raise ValueError("Could not reconstruct a vector eigenmode")
+            physical /= mp.norm(physical)
+            common_shift = ((-c.T * rate - e.T) * physical)[0] / a
+            Qmode, Rmode = physical[0], physical[1]
+            mode = mp.matrix([0, common_shift, Qmode, common_shift - Rmode])
+            raw = fk * rate**2 + (fb - fb.T) * rate - fd
+            scale = max(1, mp.norm(raw) * mp.norm(mode))
+            error, omitted = mp.norm(raw * mode) / scale, abs((raw * mode)[0]) / scale
+            if error > mp.mpf("1e-55"):
+                raise ValueError("Growing vector mode fails the unfixed principal equations")
+            mode_checks.append(dict(rate_over_k=mp.nstr(rate / wave, 45),
+                                    full_residual=mp.nstr(error, 45), omitted_P_residual=mp.nstr(omitted, 45),
+                                    gauge_invariant_Q_minus_P=mp.nstr(Qmode, 45),
+                                    gauge_invariant_S_minus_T=mp.nstr(Rmode, 45)))
         roots.append(dict(k=wave, reduced_kinetic=matrix_rows(kr),
+                          unfixed_gauge_residuals=gauge_checks, growing_modes=mode_checks,
                           scaled_squared_rates=[dict(real=mp.nstr(mp.re(x), 45),
                                                      imag=mp.nstr(mp.im(x), 45)) for x in squared_rates]))
     report = dict(candidate=1, time="0", k="10000", z=mp.nstr(z, 45),

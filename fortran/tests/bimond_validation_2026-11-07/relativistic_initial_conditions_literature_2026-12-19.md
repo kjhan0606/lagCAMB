@@ -78,3 +78,10 @@ system rather than label a fixed linear response an exact MOND transfer.
    realization only after those checks. Equal phases alone do not imply equal
    physical perturbations, and GR-derived baryon-only seeds must retain their
    current provisional label.
+
+## Independent review
+
+Astra reviewed the branch labels, sector assumptions, covariance statement,
+and the cited symmetric-BIMOND and khronon results on 2026-12-19. The review
+found no clear error or overstatement. This is a research check, not a proof
+that the current implementation realizes a physically viable cosmology.

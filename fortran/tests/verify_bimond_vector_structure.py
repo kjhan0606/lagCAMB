@@ -31,13 +31,30 @@ def matrix_rows(matrix):
 
 
 with mp.workdps(80):
-    params = json.loads(Path("case_01.json").read_text())["parameters"]
+    candidate = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    if candidate not in (0, 1) or len(sys.argv) > 2:
+        raise ValueError("Select archived candidate 0 or 1")
+    params = json.loads(Path(f"case_{candidate:02d}.json").read_text())["parameters"]
     values = {key: mp.mpf(value) for key, value in params.items()}
     action = quadratic_action("vector", trace_interaction=True, sq_interaction=True,
                               combined_argument=True, independent_curvatures=True)
     if sp.expand(action.Z1) != 0 or sp.expand(action.lagrangian1) != 0:
         raise ValueError("The transverse first-order action did not vanish")
+    invariant_weights = ("trace_weight", "sq_weight")
+    first_order_zero = {
+        weight: sp.expand(sp.diff(action.Z1, action.symbols[weight])) == 0
+        for weight in invariant_weights
+    }
+    if not all(first_order_zero.values()):
+        raise ValueError("A transverse invariant has a nonzero first-order variation")
     z = numeric(action.Z0, values)
+    offsets = {}
+    for weight, centre in (("trace_weight", "trace_centre"), ("sq_weight", "sq_centre")):
+        invariant = numeric(sp.diff(action.Z0, action.symbols[weight]), values)
+        difference = invariant - values[centre]
+        if abs(difference) > mp.mpf("1e-65") * max(1, abs(invariant)):
+            raise ValueError(f"The initial {centre} is not anchored to its invariant")
+        offsets[centre] = mp.nstr(difference, 45)
     for name, value in zip(("Mbar", "Mprime", "Msecond"), SignedRationalInteraction().jet(z)[:3], strict=True):
         values[name] = value
     values["k"] = mp.mpf(10000)
@@ -170,7 +187,9 @@ with mp.workdps(80):
                           unfixed_gauge_residuals=gauge_checks, growing_modes=mode_checks,
                           scaled_squared_rates=[dict(real=mp.nstr(mp.re(x), 45),
                                                      imag=mp.nstr(mp.im(x), 45)) for x in squared_rates]))
-    report = dict(candidate=1, time="0", k="10000", z=mp.nstr(z, 45),
+    report = dict(candidate=candidate, time="0", k="10000", z=mp.nstr(z, 45),
+                  supplementary_centre_offsets=offsets,
+                  supplementary_first_order_zero=first_order_zero,
                   variables=["Q", "S", "T"], gauge="P=0",
                   kinetic=matrix_rows(kinetic), mixed=matrix_rows(mixed), potential=matrix_rows(potential),
                   kinetic_eigenvalues=[mp.nstr(x, 45) for x in eigenvalues],
@@ -184,4 +203,18 @@ with mp.workdps(80):
                   reduced_kinetic_eigenvalues=[mp.nstr(x, 45) for x in reduced_eigenvalues],
                   principal_frozen_coefficients=roots,
                   scope="Gauge-fixed gravitational action only. Matter vorticity and physical constraint reduction are absent.")
+    reference = Path("reference_vector.json")
+    if candidate == 0 and reference.is_file():
+        prior = json.loads(reference.read_text())
+        assert prior["candidate"] == 1
+        differences = []
+        for actual, expected in zip(roots, prior["principal_frozen_coefficients"], strict=True):
+            assert actual["k"] == expected["k"]
+            for a, b in zip(actual["scaled_squared_rates"], expected["scaled_squared_rates"], strict=True):
+                delta = mp.mpc(a["real"], a["imag"]) - mp.mpc(b["real"], b["imag"])
+                differences.append(abs(delta))
+        max_difference = max(differences)
+        if max_difference > mp.mpf("1e-40"):
+            raise ValueError("Candidates 0 and 1 disagree in their initial principal roots")
+        report["maximum_absolute_root_difference_from_candidate_1"] = mp.nstr(max_difference, 45)
     Path("vector_structure.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -40,15 +40,16 @@ def summarize(case):
                 dense_defect=number(case["fine"]["dense_defect"]))
 
 
-rows = [summarize(json.loads(p.read_text())) for p in sorted(Path("parent").glob("case_*.json"))]
-assert [r["candidate"] for r in rows] == list(range(12))
-with open("summary.csv", "x") as f:
-    writer = csv.DictWriter(f, fieldnames=rows[0], lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(rows)
-for key in ("fine", "relative_difference", "constraint", "final_min_kinetic", "radiation_over_dust", "dense_defect"):
-    values = [abs(r[key]) if key == "fine" else r[key] for r in rows if r[key] is not None]
-    print(key, float(min(values)), float(max(values)))
-print("same sign and within one percent", sum(r["fine"]*r["coarse"] > 0 and r["relative_difference"] < D(".01")
-                                             for r in rows))
-print("negative kinetic endpoint", [r["candidate"] for r in rows if r["final_min_kinetic"] < 0])
+if __name__ == "__main__":
+    rows = [summarize(json.loads(p.read_text())) for p in sorted(Path("parent").glob("case_*.json"))]
+    assert [r["candidate"] for r in rows] == list(range(12))
+    with open("summary.csv", "x") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    for key in ("fine", "relative_difference", "constraint", "final_min_kinetic", "radiation_over_dust", "dense_defect"):
+        values = [abs(r[key]) if key == "fine" else r[key] for r in rows if r[key] is not None]
+        print(key, float(min(values)), float(max(values)))
+    print("same sign and within one percent", sum(r["fine"]*r["coarse"] > 0 and r["relative_difference"] < D(".01")
+                                                 for r in rows))
+    print("negative kinetic endpoint", [r["candidate"] for r in rows if r["final_min_kinetic"] < 0])

@@ -76,3 +76,75 @@ def vector_routhian(action, background_system):
         raise ValueError("Unexpected transverse momentum sources")
     return VectorRouthian(fields, rates, (po, pt), lagrangian, K, B, D,
                           K.applyfunc(background_system.dt), B.applyfunc(background_system.dt), source)
+
+
+def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
+                        state, source, *, tolerance="1e-30", max_condition="1e40"):
+    """Evaluate constrained vector rates without dividing by the shift coefficient.
+
+    Fields are (Q,S,R), with state (Q,R,Qdot,Rdot,S). The source must be
+    time-independent. Differentiating the common-shift constraint gives a
+    bordered 3-by-3 solve for (Qddot,Rddot,Sdot), which remains applicable
+    when the instantaneous shift coefficient crosses zero if the full system
+    is regular. Callers must use sufficient precision, supply on-shell
+    coefficient derivatives, and monitor the constraint along integration.
+    No regularization or projection is performed.
+    """
+    import mpmath as mp
+
+    matrices = [mp.matrix(x) for x in
+                (kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot)]
+    K, B, D, Kd, Bd, Bdd, Dd = matrices
+    y, f = mp.matrix(state), mp.matrix(source)
+    if any((matrix.rows, matrix.cols) != (3, 3) for matrix in matrices) or y.rows != 5 or y.cols != 1:
+        raise ValueError("Expected 3x3 vector blocks and a five-component state")
+    if (f.rows, f.cols) != (3, 1) or any(not mp.isfinite(value) for matrix in matrices + [y, f] for value in matrix):
+        raise ValueError("Vector blocks, state and source must be finite")
+    tol, limit = mp.mpf(tolerance), mp.mpf(max_condition)
+    if not 0 < tol < 1 or limit <= 1:
+        raise ValueError("Invalid vector tolerance or condition limit")
+    scale = max(1, *(mp.norm(matrix) for matrix in matrices))
+    auxiliary_entries = [K[1, i] for i in range(3)] + [K[i, 1] for i in range(3)]
+    auxiliary_entries += [Kd[1, i] for i in range(3)] + [Kd[i, 1] for i in range(3)]
+    auxiliary_entries += [B[1, 1], Bd[1, 1]]
+    if max(map(abs, auxiliary_entries)) > tol * scale:
+        raise ValueError("The common shift is not an algebraic variable")
+    dyn = (0, 2)
+    x, velocity, shift = mp.matrix([y[0], y[1]]), mp.matrix([y[2], y[3]]), y[4]
+    H, G, Gd = Kd + B - B.T, Bd - D, Bdd - Dd
+    C = mp.matrix([[H[1, i] for i in dyn]])
+    Cd = mp.matrix([[(Bd - Bd.T)[1, i] for i in dyn]])
+    R = mp.matrix([[G[1, i] for i in dyn]])
+    Rd = mp.matrix([[Gd[1, i] for i in dyn]])
+    A, Ad = G[1, 1], Gd[1, 1]
+    residual = A * shift + (R * x)[0] + (C * velocity)[0] - f[1]
+    constraint_scale = max(1, abs(A * shift), abs((R * x)[0]), abs((C * velocity)[0]), abs(f[1]))
+    if abs(residual) > tol * constraint_scale:
+        raise ValueError("Vector state violates the common-shift constraint")
+    system = mp.matrix(3, 3)
+    rhs = mp.matrix(3, 1)
+    for row, i in enumerate(dyn):
+        for col, j in enumerate(dyn):
+            system[row, col] = K[i, j]
+        system[row, 2] = H[i, 1]
+        rhs[row] = f[i] - sum(H[i, j] * velocity[col] + G[i, j] * x[col]
+                              for col, j in enumerate(dyn)) - G[i, 1] * shift
+    for col in range(2):
+        system[2, col] = C[col]
+    system[2, 2] = A
+    rhs[2] = -(Cd * velocity)[0] - (Rd * x)[0] - (R * velocity)[0] - Ad * shift
+    singular = mp.svd(system, compute_uv=False)
+    if min(singular) <= 0:
+        raise ValueError("Singular bordered vector system")
+    condition = max(singular) / min(singular)
+    if not mp.isfinite(condition) or condition > limit:
+        raise ValueError("Unresolved bordered vector system")
+    solved = mp.lu_solve(system, rhs)
+    linear_residual = mp.norm(system * solved - rhs) / max(1, mp.norm(rhs), mp.norm(system) * mp.norm(solved))
+    if linear_residual > tol:
+        raise ValueError("Bordered vector solve did not meet the residual gate")
+    return mp.matrix([velocity[0], velocity[1], solved[0], solved[1], solved[2]]), {
+        "constraint_residual": abs(residual) / constraint_scale,
+        "linear_residual": linear_residual,
+        "bordered_condition": condition,
+    }

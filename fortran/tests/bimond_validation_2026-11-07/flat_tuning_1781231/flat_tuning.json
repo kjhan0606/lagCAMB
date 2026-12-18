@@ -1,0 +1,18 @@
+{
+  "correction_background_zero": true,
+  "correction_tadpole_zero": true,
+  "full_quadratic_correction_identity": true,
+  "static_equation_residuals": {},
+  "static_correction_zero": true,
+  "cases": [
+    {
+      "candidate": 0,
+      "interaction_constant_shift": "1.21855372431528205282195283317068191154424561"
+    },
+    {
+      "candidate": 1,
+      "interaction_constant_shift": "-646.794504273339622358734669715849936218790069"
+    }
+  ],
+  "scope": "Only the centred curvature correction with a separate global M0 shift on common Minkowski. No full vacuum solution, nonlinear rational M limit, existing FLRW background, or cosmological transfer function is established."
+}

@@ -75,19 +75,21 @@ class BorderedVectorTest(unittest.TestCase):
             action = (rates.T * K * rates)[0] / 2 + (rates.T * B * fields)[0] + (fields.T * D * fields)[0] / 2
             action += (source.T * fields)[0]
             equations = [sp.diff(sp.diff(action, v), t) - sp.diff(action, x) for x, v in zip(fields, rates)]
-            values = {t: sp.Rational(2, 5), q: sp.Rational(1, 5), r: -sp.Rational(3, 10),
-                      qv: sp.Rational(3, 5), rv: sp.Rational(2, 5)}
-            shift = sp.solve(equations[1].subs(values), s)[0]
-            values[s] = shift
+            q0, r0, vq0, vr0, s0 = sp.symbols("q0 r0 vq0 vr0 s0", real=True)
+            replacements = {q: q0, r: r0, s: s0, qv: vq0, rv: vr0}
+            values = {t: sp.Rational(2, 5), q0: sp.Rational(1, 5), r0: -sp.Rational(3, 10),
+                      vq0: sp.Rational(3, 5), vr0: sp.Rational(2, 5)}
+            shift = sp.solve(equations[1].xreplace(replacements).subs(values), s0)[0]
+            values[s0] = shift
             unknowns = sp.symbols("qacc racc srate", real=True)
             derivatives = {sp.diff(q, t, 2): unknowns[0], sp.diff(r, t, 2): unknowns[1], sv: unknowns[2]}
             direct_equations = (equations[0], equations[2], sp.diff(equations[1], t))
-            direct = sp.solve([expr.xreplace(derivatives).subs(values) for expr in direct_equations],
-                              unknowns, dict=True)[0]
+            direct = sp.solve([expr.xreplace(derivatives).xreplace(replacements).subs(values)
+                               for expr in direct_equations], unknowns, dict=True)[0]
             as_mp = lambda x: mp.mpf(str(sp.N(x.subs(t, values[t]), 65)))
             mat = lambda x: mp.matrix([[as_mp(x[i, j]) for j in range(3)] for i in range(3)])
             args = [mat(x) for x in (K, B, D, K.diff(t), B.diff(t), B.diff(t, 2), D.diff(t))]
-            state = mp.matrix([as_mp(values[x]) for x in (q, r, qv, rv, s)])
+            state = mp.matrix([as_mp(values[x]) for x in (q0, r0, vq0, vr0, s0)])
             rhs, _ = bordered_vector_rhs(*args, state, mp.matrix([0, as_mp(po + pt), as_mp(-pt)]))
             for actual, unknown in zip(rhs[2:], unknowns, strict=True):
                 self.assertLess(abs(actual - as_mp(direct[unknown])), mp.mpf("1e-55"))

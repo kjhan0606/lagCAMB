@@ -1,0 +1,154 @@
+"""Short constrained vector histories on one evolving BIMOND background."""
+
+import json
+import platform
+import sys
+from pathlib import Path
+
+import mpmath as mp
+import sympy as sp
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
+from bimond_history import BackgroundHistory, CollocationStep, gauss_coefficients
+from bimond_vector_evolution import bordered_vector_operator, vector_routhian
+from verify_bimond_independent_curvatures import make_action
+from verify_bimond_sq_interaction import reduction
+
+
+def compiler(expr):
+    symbols = sorted(expr.free_symbols, key=str)
+    fn = sp.lambdify(symbols, expr, modules="mpmath", cse=True)
+    return lambda values: fn(*(values[symbol] for symbol in symbols))
+
+
+def relative(left, right):
+    return mp.norm(left - right) / max(1, mp.norm(left), mp.norm(right))
+
+
+def number(value):
+    if not mp.isfinite(value):
+        raise ValueError("Nonfinite vector history diagnostic")
+    return mp.nstr(value, 40)
+
+
+with mp.workdps(80):
+    params = json.loads(Path("case_01.json").read_text())["parameters"]
+    system, ok = reduction(make_action("scalar", include_matter=True), trace=True)
+    if not ok:
+        raise ValueError("Scalar background auxiliary gate failed")
+    vector = vector_routhian(make_action("vector"), system)
+    Bddot, Ddot = vector.bordered_derivatives(system)
+    expressions = (vector.kinetic, vector.mixed, vector.potential, vector.kinetic_dot,
+                   vector.mixed_dot, Bddot, Ddot)
+    functions = [compiler(expr) for expr in expressions]
+    background = BackgroundHistory(system, params, k=10000, end_time="0.00001", dps=80, degree=24,
+                                   background_tolerance="1e-52", on_shell_tolerance="1e-30", max_condition="1e40")
+    source = mp.matrix([0, mp.mpf("0.0000003"), mp.mpf("-0.0000002")])
+    nodes, weights, tableau, polynomials, integrated = gauss_coefficients(3)
+    cache = {}
+
+    def point(time):
+        if time not in cache:
+            local = background.unreduced_operator(time).background
+            blocks = [function(local) for function in functions]
+            matrix, constraint, diagnostics = bordered_vector_operator(*blocks, source, max_condition="1e40")
+            cache[time] = (matrix, constraint, diagnostics, blocks)
+        return cache[time]
+
+    initial_matrix, initial_constraint, _, _ = point(mp.mpf(0))
+    initial = mp.matrix([mp.mpf("0.0001"), mp.mpf("-0.0001"), mp.mpf("0.0002"),
+                         mp.mpf("-0.0001"), 0, 1])
+    shift_coefficient = initial_constraint[0, 4]
+    if abs(shift_coefficient) <= mp.mpf("1e-40") * max(1, mp.norm(initial_constraint)):
+        raise ValueError("Cannot construct the initial common shift reliably")
+    initial[4] = -(initial_constraint * initial)[0] / shift_coefficient
+    if abs((initial_constraint * initial)[0]) > mp.mpf("1e-30"):
+        raise ValueError("Initial vector constraint is not satisfied")
+
+    def constraint_error(constraint, state):
+        absolute = abs((constraint * state)[0])
+        scale = max(1, sum(abs(constraint[0, j] * state[j]) for j in range(state.rows)))
+        return absolute, absolute / scale
+
+    def evolve(steps):
+        width = background.end_time / steps
+        state = initial.copy()
+        endpoint_states = [state.copy()]
+        max_stage = max_endpoint = max_dense = max_dense_constraint = max_linear = max_condition = mp.mpf(0)
+        max_absolute_stage = max_absolute_endpoint = max_absolute_dense = mp.mpf(0)
+        max_original = mp.mpf(0)
+        for index in range(steps):
+            start = index * width
+            times = [start + node * width for node in nodes]
+            points = [point(t) for t in times]
+            block, right = mp.eye(18), mp.zeros(18, 1)
+            for i in range(3):
+                right[6*i:6*(i+1), :] = state
+                for j in range(3):
+                    block[6*i:6*(i+1), 6*j:6*(j+1)] -= width * tableau[i, j] * points[j][0]
+            stages = mp.lu_solve(block, right)
+            linear = mp.norm(block * stages - right) / max(1, mp.norm(right), mp.norm(block) * mp.norm(stages))
+            max_linear = max(max_linear, linear)
+            if linear > mp.mpf("1e-30"):
+                raise ValueError("Vector collocation solve failed its linear residual gate")
+            derivatives = [points[i][0] * stages[6*i:6*(i+1), :] for i in range(3)]
+            step = CollocationStep(start, width, state.copy(), derivatives, polynomials, integrated)
+            for i, weight in enumerate(weights):
+                y = stages[6*i:6*(i+1), :]
+                absolute, scaled = constraint_error(points[i][1], y)
+                max_stage, max_absolute_stage = max(max_stage, scaled), max(max_absolute_stage, absolute)
+                max_condition = max(max_condition, points[i][2]["bordered_condition"])
+                K, B, D, Kd, Bd, _, _ = points[i][3]
+                position = mp.matrix([y[0], y[4], y[1]])
+                velocity = mp.matrix([y[2], derivatives[i][4], y[3]])
+                acceleration = mp.matrix([derivatives[i][2], 0, derivatives[i][3]])
+                inertia = K * acceleration
+                rate = (Kd + B - B.T) * velocity
+                field = (Bd - D) * position
+                original = mp.norm(inertia + rate + field - source) / max(
+                    1, mp.norm(inertia), mp.norm(rate), mp.norm(field), mp.norm(source))
+                max_original = max(max_original, original)
+                state += width * weight * derivatives[i]
+            end = (index + 1) * width
+            absolute, scaled = constraint_error(point(end)[1], state)
+            max_endpoint, max_absolute_endpoint = max(max_endpoint, scaled), max(max_absolute_endpoint, absolute)
+            endpoint_states.append(state.copy())
+            # Three-stage Gauss includes the midpoint; use off-node points.
+            for fraction in (mp.mpf("0.25"), mp.mpf("0.75")):
+                probe = start + width * fraction
+                dense_state, dense_derivative = step.evaluate(probe)
+                dense_point = point(probe)
+                max_dense = max(max_dense, relative(dense_derivative, dense_point[0] * dense_state))
+                absolute, scaled = constraint_error(dense_point[1], dense_state)
+                max_dense_constraint = max(max_dense_constraint, scaled)
+                max_absolute_dense = max(max_absolute_dense, absolute)
+        return dict(steps=steps, max_stage_constraint=max_stage, max_endpoint_constraint=max_endpoint,
+                    max_original_equation_residual=max_original, max_dense_defect=max_dense,
+                    max_dense_constraint=max_dense_constraint, max_absolute_stage_constraint=max_absolute_stage,
+                    max_absolute_endpoint_constraint=max_absolute_endpoint, max_absolute_dense_constraint=max_absolute_dense,
+                    max_linear_residual=max_linear, max_stage_bordered_condition=max_condition,
+                    endpoint_states=endpoint_states)
+
+    histories = [evolve(steps) for steps in (2, 4, 8)]
+    def scaled_state(state):
+        return mp.matrix([state[0], state[1], state[2] / 10000, state[3] / 10000, state[4]])
+    refinements = []
+    for coarse, fine in zip(histories, histories[1:], strict=False):
+        pairs = list(zip(coarse["endpoint_states"], fine["endpoint_states"][::2], strict=True))
+        changes = [relative(a, b) for a, b in pairs]
+        scaled_changes = []
+        for left, right in pairs:
+            a, b = scaled_state(left), scaled_state(right)
+            scaled_changes.append(mp.norm(a - b) / max(mp.mpf("1e-70"), mp.norm(a), mp.norm(b)))
+        refinements.append(dict(coarse_steps=coarse["steps"], fine_steps=fine["steps"],
+                                common_endpoint_changes=changes, scaled_vector_state_changes=scaled_changes))
+    for result in histories:
+        result["endpoint_states"] = [list(state) for state in result["endpoint_states"]]
+    report = dict(candidate=1, k=10000, end=background.end_time, sources=list(source),
+                  initial=list(initial), histories=histories, refinements=refinements,
+                  runtime={"python": platform.python_version(), "mpmath": mp.__version__, "sympy": sp.__version__},
+                  background_energy_residual=background.maximum_constraint,
+                  background_tadpole_residual=background.maximum_tadpole,
+                  scope="One arbitrary small vector state on a short background interval. "
+                        "No primordial modes, full radiation sector, or transfer functions.")
+    Path("vector_history.json").write_text(json.dumps(report, default=number, indent=2, allow_nan=False) + "\n")

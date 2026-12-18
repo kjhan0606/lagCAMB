@@ -123,6 +123,9 @@ with mp.workdps(80):
             expected = p4 * trial**4 + p2 * trial**2 + p0
             if abs(actual - expected) > mp.mpf("1e-60") * max(1, abs(actual), abs(expected)):
                 raise ValueError("Principal characteristic polynomial mismatch")
+            full = mp.det(km * trial**2 + (bm - bm.T) * trial - dm)
+            if abs(full + a * actual) > mp.mpf("1e-60") * max(1, abs(full), abs(a * actual)):
+                raise ValueError("Full and shift-reduced vector determinants disagree")
         discriminant = p2**2 - 4 * p4 * p0
         squared_rates = [(-p2 + sign * mp.sqrt(discriminant)) / (2 * p4 * wave**2) for sign in (1, -1)]
         roots.append(dict(k=wave, reduced_kinetic=matrix_rows(kr),

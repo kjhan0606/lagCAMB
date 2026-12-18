@@ -8,6 +8,17 @@ the switch retains the five-field reduction. A zero-mass sixth field
 would have a singular kinetic term. The opposite-sign homogeneous
 Fortran evaluator and the CAMB Boltzmann API remain separate.
 
+For the extended-action candidate 1 at k = 10000, the common-shift
+coefficient changes sign during the tested interval. The
+[unreduced-matrix diagnostic](bimond_validation_2026-11-07/kinetic_crossing_1779696/)
+places the crossing near tau = 4.795e-7. Earlier reduced-coordinate
+histories propagated across that interval cannot establish a valid
+evolution or transfer function. `ScalarHistory` now rejects a shift
+determinant sign change sampled at a step's endpoints, midpoint and
+collocation points. Equal sampled signs do not exclude an even number
+of zeros between samples. Resolving the crossing requires an independent
+formulation that does not divide by the vanishing coefficient.
+
 Take cold single-stream twin particles labelled by uniform coordinate
 position q. Write the longitudinal trajectory as
 z = q − D sin(kq)/k. The coordinate number contrast is D cos(kq).

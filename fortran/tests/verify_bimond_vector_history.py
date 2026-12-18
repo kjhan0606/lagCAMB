@@ -78,6 +78,7 @@ with mp.workdps(80):
         max_absolute_stage = max_absolute_endpoint = max_absolute_dense = mp.mpf(0)
         max_original = mp.mpf(0)
         for index in range(steps):
+            print(f"VECTOR_HISTORY steps={steps} step={index + 1}/{steps}", flush=True)
             start = index * width
             times = [start + node * width for node in nodes]
             points = [point(t) for t in times]
@@ -129,7 +130,15 @@ with mp.workdps(80):
                     max_linear_residual=max_linear, max_stage_bordered_condition=max_condition,
                     endpoint_states=endpoint_states)
 
-    histories = [evolve(steps) for steps in (2, 4, 8)]
+    histories = []
+    for steps in (2, 4, 8):
+        result = evolve(steps)
+        snapshot = dict(result)
+        snapshot["endpoint_states"] = [list(state) for state in result["endpoint_states"]]
+        Path(f"vector_history_steps_{steps}.json").write_text(
+            json.dumps(snapshot, default=number, indent=2, allow_nan=False) + "\n")
+        histories.append(result)
+        print(f"VECTOR_HISTORY_COMPLETED steps={steps}", flush=True)
     def scaled_state(state):
         return mp.matrix([state[0], state[1], state[2] / 10000, state[3] / 10000, state[4]])
     refinements = []

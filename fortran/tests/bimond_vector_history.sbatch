@@ -34,5 +34,5 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 srun --ntasks=1 env -u LD_LIBRARY_PATH -u PYTHONPATH -u PYTHONOPTIMIZE /home/kjhan/miniconda3/bin/python -sB \
     fortran/tests/verify_bimond_vector_history.py
 sha256sum --strict --status -c source.sha256
-sha256sum revision.txt source.sha256 vector_history.json > artifacts.sha256
+sha256sum revision.txt source.sha256 vector_history.json vector_history_steps_{2,4,8}.json > artifacts.sha256
 echo BIMOND_VECTOR_HISTORY_MEASURED > COMPLETE

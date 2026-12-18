@@ -1,0 +1,27 @@
+{
+  "records": [
+    {
+      "candidate": 0,
+      "nondust_energy": "-4.636471676592887078540544987489719629153103977482020749609761828473678",
+      "ordinary_density_coefficient": "1.000",
+      "twin_mass_coefficient": "1.41421356237309504880168872420969807856967187537694807317667973799073247846210703885",
+      "equal_sector_density": "1.9204894500034964071121236449581781194219534",
+      "source_energy_residual": "-1.02786429946497601437398596999882685325172123E-80",
+      "sign_guard": "4.636471676592887078540544987489719629153103977482020749609761828473678E-35",
+      "energy_only_feasibility": "energy_constraint_allows_positive_dust_pairs",
+      "prior_full_constraint_status": "local_scalar_operator_evaluated"
+    },
+    {
+      "candidate": 1,
+      "nondust_energy": "453.5779559309804096776612586754953535120443856826836319705397281553237",
+      "ordinary_density_coefficient": "1.000",
+      "twin_mass_coefficient": "1.41421356237309504880168872420969807856967187537694807317667973799073247846210703885",
+      "equal_sector_density": "-187.878140940078111248242695241077366869714873",
+      "source_energy_residual": "-1.42469634999354517721572108158024572624469153E-76",
+      "sign_guard": "4.535779559309804096776612586754953535120443856826836319705397281553237E-33",
+      "energy_only_feasibility": "no_nonnegative_dust_pair",
+      "prior_full_constraint_status": "nonpositive_equal_coordinate_dust"
+    }
+  ],
+  "scope": "Fixed archived geometry, lapse and rates after a hypothetical M0 retuning. Energy-only nonnegative dust feasibility; no tadpole, perturbation or time-evolution verdict."
+}

@@ -1,0 +1,37 @@
+{
+  "records": [
+    {
+      "candidate": 0,
+      "shift": "1.21855372431528205282195283317068191154424561",
+      "original_density": "1.56358332739167305638861869841386694042234395",
+      "fixed_old_density_energy_change": "-0.861647601703458702098447886626370732544636166",
+      "energy_density_slope": "2.41421356237309504880168872420969807856967188",
+      "refitted_equal_coordinate_density": "1.9204894500034964071121236449581781194219534",
+      "refitted_energy": "-1.02786429946497601437398596999882685325172123e-80",
+      "status": "local_scalar_operator_evaluated",
+      "scalar_kinetic_eigenvalues": [
+        "0.0000000033949777318461436545860318104101170619079502",
+        "0.0199748450128859517018739030270875253151544092",
+        "0.025",
+        "0.04",
+        "0.225943566340604905121331669270214266565813356",
+        "2.18546067069834330432136083819004001031124419",
+        "70.5616008107732501610040505374867198916591424"
+      ],
+      "negative_scalar_directions": 0,
+      "energy_residual": "1.35965281088895728992144933054515372423581102e-82",
+      "tadpole_residual": "7.89478848473675807963403839264483548439879733e-78"
+    },
+    {
+      "candidate": 1,
+      "shift": "-646.794504273339622358734669715849936218790069",
+      "original_density": "1.56358332739167305638861869841386694042234395",
+      "fixed_old_density_energy_change": "457.352780005869838054103355776358702408652852",
+      "energy_density_slope": "2.41421356237309504880168872420969807856967188",
+      "refitted_equal_coordinate_density": "-187.878140940078111248242695241077366869714873",
+      "refitted_energy": "-1.42469634999354517721572108158024572624469153e-76",
+      "status": "nonpositive_equal_coordinate_dust"
+    }
+  ],
+  "scope": "Two fixed geometries and lapse rates, positive ordinary and twin dust with equal coordinate mass. Local screening only; no full retuned background history, vector/tensor admission, Boltzmann transfer or galaxy formation."
+}

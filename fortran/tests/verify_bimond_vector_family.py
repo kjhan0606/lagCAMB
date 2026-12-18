@@ -70,6 +70,7 @@ d = (m-3*q)*(1-s)
 alpha = u-v**2/L
 beta = u-(v-d)**2/L
 gamma = u-v*(v-d)/L
+require_zero(denominator-L/4,"common-shift denominator")
 expectedK = sp.diag(beta/4,l)
 expectedD = sp.diag(l,alpha/4)
 expectedGyro = sp.Matrix([[0,l+gamma/4],[-l-gamma/4,0]])
@@ -85,6 +86,8 @@ p4,p2,p0 = (simp(poly.nth(i)) for i in (4,2,0))
 for actual,expected,label in ((p4,l*beta/4,"p4"),(p2,l*gamma/2+u*d**2/(16*L),"p2"),
                               (p0,l*alpha/4,"p0")):
     require_zero(actual-expected,label)
+delta = u*d**2/L
+require_zero(p2**2-4*p4*p0-delta*(l**2/4+l*gamma/16+delta/256),"characteristic discriminant")
 print("VECTOR_FAMILY_IDENTITIES_VERIFIED",flush=True)
 tensor = make_action("tensor")
 ts = tensor.symbols
@@ -130,6 +133,8 @@ report = dict(symbolic_identities_verified=True,
               principal_branch_conditions=("For u,L,l,beta>0 and nonzero common-shift denominator, "
                     "alpha<0 implies one positive lambda^2. For alpha>0 and d!=0, gamma>0 and "
                     "both lambda^2 roots are negative. Degenerate surfaces need separate analysis."),
+              energy_scope="A negative pair of lambda^2 roots does not imply a positive Hamiltonian; "
+                           "when the reduced D form is positive its frozen quadratic energy is indefinite.",
               examples=examples,
               scope="Anchored-curvature positive-EH family, one polarization, frozen principal gravity. "
                     "The counterexample is only a local coefficient set: no compatible on-shell background, "

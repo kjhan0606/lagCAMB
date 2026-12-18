@@ -82,6 +82,7 @@ contains
         real(c_double), intent(out) :: scalars(4), gradient(3), mixed(3,3), hessian(3,3)
         integer(c_int), intent(out) :: status
         real(c_double) :: a3, b3x, s, k, amplitude, radiation, density, kinetic, z, constraint_term
+        real(c_double) :: d, log_ratio, sm1
         real(c_double) :: u, v, w, functions(3), direction(3), cq(3), tq(3), zq(3), zv(3)
         real(c_double) :: zvv(3,3), zvq(3,3), tvq(3,3), tvv(3,3), ds(3), dzvds(3)
         integer :: i, j
@@ -99,7 +100,10 @@ contains
         if (maxval(abs(q)) > 100._c_double .or. maxval(abs(velocity)) > 1.e50_c_double) return
         a3 = exp(3*q(1))
         b3x = exp(3*q(2)-q(3))
-        s = exp(2*(q(2)-q(1)-q(3)))
+        log_ratio = q(2)-q(1)-q(3)
+        s = exp(2*log_ratio)
+        sm1 = s-1
+        if (abs(log_ratio) < 0.5_c_double) sm1 = 2*exp(log_ratio)*sinh(log_ratio)
         k = 1.5_c_double/parameters(1)**2
         amplitude = parameters(1)**2*exp(1.5_c_double*(q(1)+q(2))+q(3)/2)
         radiation = parameters(3)*exp(-q(1))
@@ -108,7 +112,9 @@ contains
         v = velocity(2)
         w = velocity(3)
         kinetic = -3*a3*u*u + 3*b3x*v*v
-        z = k*(2*u*u-(3+s)*u*v+(1+s)*v*v+(s-1)*v*w)
+        ! Factor the rate difference so equal rates with w=0 give exactly Z=0.
+        d = u-v
+        z = k*(2*d*d+sm1*v*(w-d))
         call bimond_interaction_values(z, parameters(4), zmin, functions, constraint_term, status)
         if (status /= 0) return
         scalars(1) = kinetic + amplitude*functions(1) - density
@@ -122,8 +128,8 @@ contains
         cq = amplitude*[1.5_c_double, 1.5_c_double, 0.5_c_double]
         tq = [-9*a3*u*u, 9*b3x*v*v, -3*b3x*v*v]
         zq = k*v*(v-u+w)*ds
-        zv = k*[4*u-(3+s)*v, -(3+s)*u+2*(1+s)*v+(s-1)*w, (s-1)*v]
-        dzvds = k*[-v, -u+2*v+w, v]
+        zv = k*[4*d-sm1*v, -4*d+sm1*(v+(w-d)), sm1*v]
+        dzvds = k*[-v, v+(w-d), v]
         gradient = tq + cq*functions(1) + amplitude*functions(2)*zq
         gradient(1) = gradient(1) + radiation
         tvq = 0
@@ -138,7 +144,7 @@ contains
         zvv(1,2) = -(3+s)*k
         zvv(2,1) = zvv(1,2)
         zvv(2,2) = 2*(1+s)*k
-        zvv(2,3) = (s-1)*k
+        zvv(2,3) = sm1*k
         zvv(3,2) = zvv(2,3)
         do j = 1, 3
             do i = 1, 3

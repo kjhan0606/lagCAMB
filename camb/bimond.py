@@ -246,7 +246,6 @@ def constraint_initial_velocity(
     denominator = s_minus_one * twin_rate
     if abs(denominator) <= 32 * np.finfo(float).eps * max(1, abs(twin_rate), abs(s_minus_one)):
         raise BIMONDDomainError("Cannot solve the constraint where (s-1)*V is singular")
-    s = s_minus_one + 1
     kinetic = -3 * np.exp(3 * u) * ordinary_rate**2 + 3 * np.exp(3 * v - w) * twin_rate**2
     amplitude = parameters.a0bar**2 * np.exp(1.5 * (u + v) + 0.5 * w)
     density = parameters.baryons + parameters.radiation * np.exp(-u)
@@ -260,9 +259,8 @@ def constraint_initial_velocity(
     except ValueError as error:
         raise BIMONDDomainError("The specified Z bracket does not contain a regular constraint root") from error
     k = 1.5 / parameters.a0bar**2
-    lapse_rate = (
-        z / k - 2 * ordinary_rate**2 + (3 + s) * ordinary_rate * twin_rate - (1 + s) * twin_rate**2
-    ) / denominator
+    rate_difference = ordinary_rate - twin_rate
+    lapse_rate = rate_difference + (z / k - 2 * rate_difference**2) / denominator
     velocity = np.array([ordinary_rate, twin_rate, lapse_rate])
     evaluation = evaluate_background(q, velocity, parameters, zmin=zmin, max_condition=max_condition)
     if branch * evaluation.z <= zmin or abs(evaluation.normalized_constraint) > constraint_tolerance:

@@ -187,6 +187,17 @@ class ActionTests(unittest.TestCase):
             errors.append(float(np.max(abs(actual - expected) / np.maximum(1, abs(expected)))))
         _REPORT["action"] = {"max_scaled_symbolic_error": max(errors), "general_lapse_differentiated": True}
 
+    def test_equal_expansion_rates(self):
+        parameters = BIMONDParameters(1.0, 0.3, 0.02)
+        q = [0.0, 0.3, 0.0]
+        for rate in (1.1, 1.5):
+            with self.assertRaisesRegex(BIMONDDomainError, "excluded"):
+                evaluate_background(q, [rate, rate, 0.0], parameters, zmin=1e-20)
+            for w in (-1e-6, 1e-6):
+                result = evaluate_background(q, [rate, rate, w], parameters)
+                expected = 1.5 * np.expm1(0.6) * rate * w
+                np.testing.assert_allclose(result.z, expected, rtol=2e-15, atol=0)
+
     def test_singular_hessian_at_s_one_even_with_nonzero_z(self):
         with self.assertRaisesRegex(BIMONDDomainError, "Hessian"):
             evaluate_background([0, 0, 0], [1, 0.3, 0.2], BIMONDParameters(1, 0.3, 0.02))

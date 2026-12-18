@@ -1,0 +1,10 @@
+test_constraint_derivative_through_shift_zero (__main__.BorderedTests.test_constraint_derivative_through_shift_zero) ... ok
+test_evolution_crosses_shift_zero_and_converges (__main__.BorderedTests.test_evolution_crosses_shift_zero_and_converges) ... ok
+test_matches_schur_equation_away_from_crossing (__main__.BorderedTests.test_matches_schur_equation_away_from_crossing) ... ok
+test_multifield_equivalence_with_time_dependent_couplings (__main__.BorderedTests.test_multifield_equivalence_with_time_dependent_couplings) ... ok
+test_singular_bordered_system_is_rejected (__main__.BorderedTests.test_singular_bordered_system_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.284s
+
+OK

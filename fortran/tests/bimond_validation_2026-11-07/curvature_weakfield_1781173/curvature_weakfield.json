@@ -1,0 +1,21 @@
+{
+  "nonzero_derivative_equations": {},
+  "restricted_derivative_correction_zero": true,
+  "cases": [
+    {
+      "candidate": 0,
+      "minkowski_background_correction": "-1.21855372431528205282195283317068191154424561",
+      "invariant_gradient_trace": "-0.266883198149960009943596554089607743497811906",
+      "invariant_gradient_sq": "-0.0370360293023015049498883555044335688842717101",
+      "derivative_equation_coefficients": {}
+    },
+    {
+      "candidate": 1,
+      "minkowski_background_correction": "646.794504273339622358734669715849936218790069",
+      "invariant_gradient_trace": "1.24906830737574448080240346288440461276758675",
+      "invariant_gradient_sq": "1.03630347857707740893614157199997770453946312",
+      "derivative_equation_coefficients": {}
+    }
+  ],
+  "scope": "Common Minkowski, static single-potential ansatz, quadratic derivative contribution of the centred independent-curvature polynomial only. No background solution, full nonlinear weak-field matching, or cosmological evolution is established."
+}

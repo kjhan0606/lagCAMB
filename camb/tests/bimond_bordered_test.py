@@ -113,6 +113,7 @@ class BorderedTests(unittest.TestCase):
             self.assertLess(residual, mp.mpf("1e-50"))
             self.assertLess(mp.norm(constraint * embed), mp.mpf("1e-50"))
             self.assertLess(mp.norm(constraint_dot + constraint * matrix), mp.mpf("1e-50"))
+            self.assertLess(history.bordered_constraint_derivative_residual(op, matrix, constraint), mp.mpf("1e-50"))
             self.assertLess(mp.norm(matrix[:4, :] * embed - schur), mp.mpf("1e-50"))
 
     def test_evolution_crosses_shift_zero_and_converges(self):
@@ -126,6 +127,7 @@ class BorderedTests(unittest.TestCase):
             self.assertLess(ef, mp.mpf("1e-5"))
             self.assertLess(fine.maximum_shift_constraint, coarse.maximum_shift_constraint)
             self.assertLess(fine.maximum_shift_constraint, mp.mpf("1e-5"))
+            self.assertLess(fine.maximum_constraint_derivative_residual, mp.mpf("1e-50"))
 
     def test_integrated_history_matches_reduced_history_before_pole(self):
         with mp.workdps(60):

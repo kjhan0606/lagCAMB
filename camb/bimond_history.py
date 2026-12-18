@@ -606,6 +606,18 @@ def bordered_first_order_matrix(operator, max_condition):
     return matrix, constraint, high / low, residual
 
 
+def bordered_constraint_derivative_residual(operator, matrix, constraint):
+    """Check that the bordered system differentiates the shift constraint."""
+    dot = operator.derivatives
+    n = operator.blocks["Kd"].rows
+    derivative = mp.matrix(constraint.rows, constraint.cols)
+    derivative[:, :n] = dot["E"].T
+    derivative[:, n:2 * n] = dot["C"].T
+    derivative[:, 2 * n:] = dot["Ay"]
+    scale = max(1, mp.norm(derivative), mp.norm(constraint) * mp.norm(matrix))
+    return mp.norm(derivative + constraint * matrix) / scale
+
+
 class BorderedScalarHistory:
     """Finite-interval basis evolution with the undivided shift constraint.
 
@@ -627,6 +639,7 @@ class BorderedScalarHistory:
         self.maximum_linear_solve_residual = mp.mpf(0)
         self.maximum_bordered_condition = mp.mpf(0)
         self.maximum_shift_constraint = mp.mpf(0)
+        self.maximum_constraint_derivative_residual = mp.mpf(0)
         self.maximum_dense_defect_relative = mp.mpf(0)
         with mp.workdps(self.dps):
             nodes, weights, A, polynomials, integrated = gauss_coefficients(stages)
@@ -650,6 +663,12 @@ class BorderedScalarHistory:
                 self.maximum_linear_solve_residual = max(self.maximum_linear_solve_residual, residual)
                 if residual > background.on_shell_tolerance:
                     raise HistoryDomainError("Bordered scalar solve failed its residual tolerance")
+                derivative_residual = bordered_constraint_derivative_residual(operator, matrix, constraint)
+                self.maximum_constraint_derivative_residual = max(
+                    self.maximum_constraint_derivative_residual, derivative_residual
+                )
+                if derivative_residual > background.on_shell_tolerance:
+                    raise HistoryDomainError("Bordered shift-constraint derivative failed its residual tolerance")
                 if state is not None:
                     error = mp.norm(constraint * state) / max(1, mp.norm(constraint) * mp.norm(state))
                     self.maximum_shift_constraint = max(self.maximum_shift_constraint, error)

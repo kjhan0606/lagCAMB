@@ -14,7 +14,7 @@ import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
 from bimond_history import SignedRationalInteraction
-from bimond_symbolic import quadratic_action
+from bimond_symbolic import principal_part, quadratic_action
 
 
 def numeric(expression, supplied):
@@ -49,9 +49,12 @@ with mp.workdps(80):
     fourier = {P: 0, Pd: 0, Pz: 0, Q: Q * cosine, Qd: Qd * cosine, Qz: -k * Q * sine,
                S: S * sine, Sd: Sd * sine, Sz: k * S * cosine,
                T: T * sine, Td: Td * sine, Tz: k * T * cosine}
-    unaveraged = sp.expand(action.lagrangian2.subs(fourier, simultaneous=True))
-    lagrangian = sp.expand((unaveraged.subs({cosine: 1, sine: 0}) +
-                            unaveraged.subs({cosine: 0, sine: 1})) / 2)
+    def average(expression):
+        unaveraged = sp.expand(expression.subs(fourier, simultaneous=True))
+        return sp.expand((unaveraged.subs({cosine: 1, sine: 0}) +
+                          unaveraged.subs({cosine: 0, sine: 1})) / 2)
+
+    lagrangian = average(action.lagrangian2)
     q, dq = (Q, S, T), (Qd, Sd, Td)
     if sp.Poly(lagrangian, *(q + dq)).total_degree() != 2:
         raise ValueError("Vector action is not quadratic in the perturbations")
@@ -87,6 +90,44 @@ with mp.workdps(80):
     bare = mp.matrix([[k_eval[i, j] for j in dynamic] for i in dynamic])
     reduced = bare - coupling * coupling.T / shift_coefficient
     reduced_eigenvalues = mp.eigsy(reduced, eigvals_only=True)
+    # Freeze background coefficients and retain only terms with two
+    # perturbation derivatives. This is a local principal-symbol diagnostic,
+    # not the finite-frequency evolution on a time-dependent background.
+    principal = average(principal_part(action))
+    kp = change.T * sp.hessian(principal, dq) * change
+    bp = change.T * sp.Matrix([[sp.diff(principal, v, x) for x in q] for v in dq]) * change
+    dp = change.T * sp.hessian(principal, q) * change
+    if any(sp.expand(kp[1, i]) != 0 for i in range(3)) or sp.expand(bp[1, 1]) != 0:
+        raise ValueError("Principal common shift is not algebraic")
+    roots = []
+    for wave in (1000, 10000):
+        values["k"] = mp.mpf(wave)
+        km, bm, dm = (numeric(expr, values) for expr in (kp, bp, dp))
+        a = dm[1, 1]
+        if abs(a) <= mp.mpf("1e-65"):
+            raise ValueError("Principal common-shift constraint is singular")
+        c = mp.matrix([bm[i, 1] - bm[1, i] for i in dynamic])
+        e = mp.matrix([dm[i, 1] for i in dynamic])
+        kr = mp.matrix([[km[i, j] for j in dynamic] for i in dynamic]) - c * c.T / a
+        br = mp.matrix([[bm[i, j] for j in dynamic] for i in dynamic]) - c * e.T / a
+        dr = mp.matrix([[dm[i, j] for j in dynamic] for i in dynamic]) - e * e.T / a
+        gyro = br - br.T
+        p4 = mp.det(kr)
+        p2 = -(kr[0, 0] * dr[1, 1] + dr[0, 0] * kr[1, 1]
+               - kr[0, 1] * dr[1, 0] - dr[0, 1] * kr[1, 0]) - gyro[0, 1] * gyro[1, 0]
+        p0 = mp.det(dr)
+        if abs(p4) <= mp.mpf("1e-65"):
+            raise ValueError("Principal reduced kinetic form is singular")
+        for trial in (mp.mpf(0), mp.mpf(wave) / 3, mp.mpf(wave)):
+            actual = mp.det(kr * trial**2 + gyro * trial - dr)
+            expected = p4 * trial**4 + p2 * trial**2 + p0
+            if abs(actual - expected) > mp.mpf("1e-60") * max(1, abs(actual), abs(expected)):
+                raise ValueError("Principal characteristic polynomial mismatch")
+        discriminant = p2**2 - 4 * p4 * p0
+        squared_rates = [(-p2 + sign * mp.sqrt(discriminant)) / (2 * p4 * wave**2) for sign in (1, -1)]
+        roots.append(dict(k=wave, reduced_kinetic=matrix_rows(kr),
+                          scaled_squared_rates=[dict(real=mp.nstr(mp.re(x), 45),
+                                                     imag=mp.nstr(mp.im(x), 45)) for x in squared_rates]))
     report = dict(candidate=1, time="0", k="10000", z=mp.nstr(z, 45),
                   variables=["Q", "S", "T"], gauge="P=0",
                   kinetic=matrix_rows(kinetic), mixed=matrix_rows(mixed), potential=matrix_rows(potential),
@@ -99,5 +140,6 @@ with mp.workdps(80):
                   shift_coefficient=mp.nstr(shift_coefficient, 45),
                   reduced_variables=["Q", "R=S-T"], reduced_kinetic=matrix_rows(reduced),
                   reduced_kinetic_eigenvalues=[mp.nstr(x, 45) for x in reduced_eigenvalues],
+                  principal_frozen_coefficients=roots,
                   scope="Gauge-fixed gravitational action only. Matter vorticity and physical constraint reduction are absent.")
     Path("vector_structure.json").write_text(json.dumps(report, indent=2) + "\n")

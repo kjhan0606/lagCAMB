@@ -111,6 +111,40 @@ class BorderedTests(unittest.TestCase):
             self.assertLess(fine.maximum_shift_constraint, coarse.maximum_shift_constraint)
             self.assertLess(fine.maximum_shift_constraint, mp.mpf("1e-5"))
 
+    def test_two_auxiliary_shifts(self):
+        with mp.workdps(60):
+            K = mp.matrix([[4, 1], [1, 3]])
+            B = mp.matrix([[0, 1], [-2, 0]])
+            D = mp.matrix([[2, 1], [1, 5]])
+            C = mp.matrix([[1, 2], [0, 1]])
+            E = mp.matrix([[1, -1], [2, 3]])
+            ay = mp.matrix([[3, 1], [1, 2]])
+            dk = mp.matrix([[1, 2], [2, 1]])
+            db = mp.matrix([[1, -1], [2, 0]])
+            dc = mp.matrix([[2, -1], [-1, 3]])
+            de = mp.matrix([[1, 4], [4, 2]])
+            da = mp.matrix([[3, 1], [1, 1]])
+            op = SimpleNamespace(blocks=dict(Kd=K, Bd=B, Dd=D, C=C, E=E, Ay=ay),
+                                 derivatives=dict(Kd=dk, Bd=db, C=dc, E=de, Ay=da))
+            matrix, constraint, _, residual = history.bordered_first_order_matrix(op, mp.mpf("1e30"))
+            ai = ay**-1
+            aidot = -ai * da * ai
+            kred = K - C * ai * C.T
+            bred = B - C * ai * E.T
+            dred = D - E * ai * E.T
+            kdot = dk - dc * ai * C.T - C * aidot * C.T - C * ai * dc.T
+            bdot = db - dc * ai * E.T - C * aidot * E.T - C * ai * de.T
+            reduced = mp.zeros(4)
+            reduced[:2, 2:] = mp.eye(2)
+            reduced[2:, :2] = -(kred**-1) * (bdot - dred)
+            reduced[2:, 2:] = -(kred**-1) * (kdot + bred - bred.T)
+            embed = mp.zeros(6, 4)
+            embed[:4, :] = mp.eye(4)
+            embed[4:, :2], embed[4:, 2:] = -ai * E.T, -ai * C.T
+            self.assertLess(residual, mp.mpf("1e-50"))
+            self.assertLess(mp.norm(constraint * embed), mp.mpf("1e-50"))
+            self.assertLess(mp.norm(matrix[:4, :] * embed - reduced), mp.mpf("1e-50"))
+
     def test_singular_bordered_system_is_rejected(self):
         op = test_operator(mp.mpf("1.5"))
         with self.assertRaisesRegex(history.HistoryDomainError, "bordered scalar"):

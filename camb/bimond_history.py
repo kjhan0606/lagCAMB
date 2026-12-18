@@ -383,10 +383,16 @@ class BackgroundHistory:
             time = mp.mpf(time)
             if time not in self._unreduced_cache:
                 values, _ = self.values_from_state(self.state(time))
-                self._unreduced_cache[time] = self.system.evaluate(
+                operator = self.system.evaluate(
                     values, dps=max(self.dps, mp.mp.dps), tolerance=self.on_shell_tolerance,
                     max_condition=self.max_condition, reduce=False,
                 )
+                self.maximum_constraint = max(self.maximum_constraint, operator.diagnostics["energy_residual"])
+                self.maximum_tadpole = max(self.maximum_tadpole, operator.diagnostics["tadpole_residual"])
+                for name, value in operator.diagnostics.items():
+                    if name.endswith("_condition"):
+                        self.maximum_conditions[name] = max(value, self.maximum_conditions.get(name, 0))
+                self._unreduced_cache[time] = operator
             return self._unreduced_cache[time]
 
     def flow(self, state, operator=None):
@@ -642,6 +648,8 @@ class BorderedScalarHistory:
                 )
                 self.maximum_bordered_condition = max(self.maximum_bordered_condition, condition)
                 self.maximum_linear_solve_residual = max(self.maximum_linear_solve_residual, residual)
+                if residual > background.on_shell_tolerance:
+                    raise HistoryDomainError("Bordered scalar solve failed its residual tolerance")
                 if state is not None:
                     error = mp.norm(constraint * state) / max(1, mp.norm(constraint) * mp.norm(state))
                     self.maximum_shift_constraint = max(self.maximum_shift_constraint, error)

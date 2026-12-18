@@ -64,16 +64,22 @@ with mp.workdps(80):
     kinetic = sp.hessian(lagrangian, rates)
     mixed = sp.Matrix([[sp.diff(lagrangian, x, y) for y in fields] for x in rates])
     potential = sp.hessian(lagrangian, fields)
+    gravity_kinetic = sp.hessian(gravity, rates)
+    gravity_mixed = sp.Matrix([[sp.diff(gravity, x, y) for y in fields] for x in rates])
+    gravity_potential = sp.hessian(gravity, fields)
     results = []
     for reference in prior["principal_frozen_coefficients"]:
         wave = mp.mpf(reference["k"])
         values["k"] = wave
         K, B, D = (numeric(x, values) for x in (kinetic, mixed, potential))
+        GK, GB, GD = (numeric(x, values) for x in (gravity_kinetic, gravity_mixed, gravity_potential))
+        if K[4, 4] <= 0 or K[5, 5] <= 0 or K[4, 5] != 0 or K[5, 4] != 0:
+            raise ValueError("The independent dust kinetic coefficients must be positive")
         if len(reference["growing_modes"]) != 1:
             raise ValueError("Expected one archived positive-rate vector branch")
         expected = reference["growing_modes"][0]
         rate = wave * mp.mpf(expected["rate_over_k"])
-        gauge_checks = []
+        gauge_checks, elimination_checks = [], []
         for trial in (mp.mpf(0), wave / 3, wave):
             matrix = K * trial**2 + (B - B.T) * trial - D
             gauge = mp.matrix([wave, trial, wave, trial, -1, -1])
@@ -81,6 +87,14 @@ with mp.workdps(80):
             if residual > mp.mpf("1e-60"):
                 raise ValueError("Combined gravitational and dust gauge identity failed")
             gauge_checks.append(mp.nstr(residual, 45))
+            if trial != 0:
+                dust = matrix[4:6, 4:6]
+                reduced = matrix[:4, :4] - matrix[:4, 4:6] * dust**-1 * matrix[4:6, :4]
+                reference_gravity = GK[:4, :4] * trial**2 + (GB - GB.T)[:4, :4] * trial - GD[:4, :4]
+                error = mp.norm(reduced - reference_gravity) / max(1, mp.norm(reference_gravity))
+                if error > mp.mpf("1e-60"):
+                    raise ValueError("Eliminating conserved dust momenta did not recover gravity")
+                elimination_checks.append(mp.nstr(error, 45))
         matrix = K * rate**2 + (B - B.T) * rate - D
         q = mp.mpf(expected["gauge_invariant_Q_minus_P"])
         r = mp.mpf(expected["gauge_invariant_S_minus_T"])
@@ -99,9 +113,11 @@ with mp.workdps(80):
         if max(abs(momentum_ordinary), abs(momentum_twin)) > mp.mpf("1e-60"):
             raise ValueError("Dust momentum constraints were not satisfied")
         results.append(dict(k=int(wave), rate_over_k=expected["rate_over_k"],
-                            gauge_residuals=gauge_checks, mode_residual=mp.nstr(residual, 45),
-                            ordinary_momentum_residual=mp.nstr(momentum_ordinary, 45),
-                            twin_momentum_residual=mp.nstr(momentum_twin, 45),
+                            gauge_residuals=gauge_checks, dust_elimination_residuals=elimination_checks,
+                            dust_kinetic_coefficients=[mp.nstr(K[4, 4], 45), mp.nstr(K[5, 5], 45)],
+                            mode_residual=mp.nstr(residual, 45),
+                            ordinary_momentum_residual=mp.nstr(K[4, 4] * momentum_ordinary, 45),
+                            twin_momentum_residual=mp.nstr(K[5, 5] * momentum_twin, 45),
                             gauge_invariant_Q_minus_P=expected["gauge_invariant_Q_minus_P"],
                             gauge_invariant_S_minus_T=expected["gauge_invariant_S_minus_T"]))
     report = dict(candidate=1, time="0", waves=results,

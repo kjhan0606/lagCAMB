@@ -1,0 +1,89 @@
+{
+  "structural_rank": 3,
+  "generic_rank_witness": {
+    "point": {
+      "a": 1,
+      "b": 1,
+      "X": 4,
+      "a0bar": 1,
+      "U": 2,
+      "V": 1,
+      "W": 1,
+      "k": 1,
+      "trace_weight": 0,
+      "sq_weight": 0
+    },
+    "derivatives": [
+      "Msecond",
+      "trace_curvature",
+      "sq_curvature"
+    ],
+    "row": 1,
+    "columns": [
+      0,
+      1,
+      7
+    ],
+    "determinant": "865042243875/33554432"
+  },
+  "exact_basis_columns": 5,
+  "fixed_auxiliary": false,
+  "symbolic_basis": [
+    [
+      "0",
+      "0",
+      "0",
+      "0",
+      "k"
+    ],
+    [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    [
+      "1",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    [
+      "0",
+      "0",
+      "0",
+      "1",
+      "k"
+    ],
+    [
+      "0",
+      "0",
+      "0",
+      "-2",
+      "k"
+    ],
+    [
+      "0",
+      "1",
+      "0",
+      "0",
+      "0"
+    ],
+    [
+      "0",
+      "0",
+      "1",
+      "0",
+      "0"
+    ],
+    [
+      "0",
+      "0",
+      "0",
+      "0",
+      "3"
+    ]
+  ]
+}

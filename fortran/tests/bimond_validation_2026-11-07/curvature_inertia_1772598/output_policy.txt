@@ -1,0 +1,1 @@
+Symbolic common Hessian kernel and high-precision inertia lower bound on the same local scalar background fixtures. No simulation snapshots, backups, or claimed physical transfer functions.

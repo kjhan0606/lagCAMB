@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import mpmath as mp
+import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bimond_vector_evolution import bordered_vector_rhs
@@ -57,6 +58,49 @@ class BorderedVectorTest(unittest.TestCase):
             shift_rate = -(acceleration + cd * shift) / c
             self.assertLess(mp.norm(out - mp.matrix([vq, vr, acceleration, -pt, shift_rate])), mp.mpf("1e-60"))
             self.assertTrue(mp.isfinite(diag["bordered_condition"]))
+
+    def test_general_time_dependent_action_against_direct_variation(self):
+        with mp.workdps(70):
+            t = sp.symbols("t", real=True)
+            q, s, r = (sp.Function(name)(t) for name in ("q", "s", "r"))
+            qv, sv, rv = (sp.diff(x, t) for x in (q, s, r))
+            po, pt = sp.Rational(3, 10), -sp.Rational(1, 10)
+            K = sp.diag(2 + t, 0, 3 + t**2)
+            B = sp.Matrix([[sp.Rational(1, 5) + t**2, 1 + t, sp.Rational(1, 20)],
+                           [sp.Rational(2, 5) + t / 10, 0, sp.Rational(1, 10) - t / 10],
+                           [sp.Rational(1, 20) + t, -sp.Rational(3, 10) + t / 5, 0]])
+            D = sp.Matrix([[1 + t, t / 7, -t / 3], [t / 7, 4 + t, t / 5], [-t / 3, t / 5, 2 + t**2]])
+            fields, rates = sp.Matrix([q, s, r]), sp.Matrix([qv, sv, rv])
+            source = sp.Matrix([0, po + pt, -pt])
+            action = (rates.T * K * rates)[0] / 2 + (rates.T * B * fields)[0] + (fields.T * D * fields)[0] / 2
+            action += (source.T * fields)[0]
+            equations = [sp.diff(sp.diff(action, v), t) - sp.diff(action, x) for x, v in zip(fields, rates)]
+            values = {t: sp.Rational(2, 5), q: sp.Rational(1, 5), r: -sp.Rational(3, 10),
+                      qv: sp.Rational(3, 5), rv: sp.Rational(2, 5)}
+            shift = sp.solve(equations[1].subs(values), s)[0]
+            values[s] = shift
+            unknowns = sp.symbols("qacc racc srate", real=True)
+            derivatives = {sp.diff(q, t, 2): unknowns[0], sp.diff(r, t, 2): unknowns[1], sv: unknowns[2]}
+            direct_equations = (equations[0], equations[2], sp.diff(equations[1], t))
+            direct = sp.solve([expr.xreplace(derivatives).subs(values) for expr in direct_equations],
+                              unknowns, dict=True)[0]
+            as_mp = lambda x: mp.mpf(str(sp.N(x.subs(t, values[t]), 65)))
+            mat = lambda x: mp.matrix([[as_mp(x[i, j]) for j in range(3)] for i in range(3)])
+            args = [mat(x) for x in (K, B, D, K.diff(t), B.diff(t), B.diff(t, 2), D.diff(t))]
+            state = mp.matrix([as_mp(values[x]) for x in (q, r, qv, rv, s)])
+            rhs, _ = bordered_vector_rhs(*args, state, mp.matrix([0, as_mp(po + pt), as_mp(-pt)]))
+            for actual, unknown in zip(rhs[2:], unknowns, strict=True):
+                self.assertLess(abs(actual - as_mp(direct[unknown])), mp.mpf("1e-55"))
+
+    def test_rejects_singular_crossing_and_nonfinite_limits(self):
+        with mp.workdps(70):
+            zero = mp.matrix(3)
+            K = mp.matrix([[1, 0, 0], [0, 0, 0], [0, 0, 1]])
+            with self.assertRaisesRegex(ValueError, "Singular bordered"):
+                bordered_vector_rhs(K, zero, zero, zero, zero, zero, zero, mp.matrix(5, 1), mp.matrix(3, 1))
+            with self.assertRaisesRegex(ValueError, "tolerance or condition"):
+                bordered_vector_rhs(K, zero, zero, zero, zero, zero, zero, mp.matrix(5, 1), mp.matrix(3, 1),
+                                    max_condition="inf")
 
     def test_refuses_singular_bordered_system(self):
         with mp.workdps(70):

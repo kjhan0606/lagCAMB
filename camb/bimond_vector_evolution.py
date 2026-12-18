@@ -88,7 +88,9 @@ def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed
     when the instantaneous shift coefficient crosses zero if the full system
     is regular. Callers must use sufficient precision, supply on-shell
     coefficient derivatives, and monitor the constraint along integration.
-    No regularization or projection is performed.
+    No regularization or projection is performed. This evaluates states on
+    the constraint surface; generic Runge-Kutta predictor stages can leave
+    that surface and require a constraint-consistent integration method.
     """
     import mpmath as mp
 
@@ -101,14 +103,15 @@ def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed
     if (f.rows, f.cols) != (3, 1) or any(not mp.isfinite(value) for matrix in matrices + [y, f] for value in matrix):
         raise ValueError("Vector blocks, state and source must be finite")
     tol, limit = mp.mpf(tolerance), mp.mpf(max_condition)
-    if not 0 < tol < 1 or limit <= 1:
+    if not mp.isfinite(tol) or not mp.isfinite(limit) or not 0 < tol < 1 or limit <= 1:
         raise ValueError("Invalid vector tolerance or condition limit")
-    scale = max(1, *(mp.norm(matrix) for matrix in matrices))
-    auxiliary_entries = [K[1, i] for i in range(3)] + [K[i, 1] for i in range(3)]
-    auxiliary_entries += [Kd[1, i] for i in range(3)] + [Kd[i, 1] for i in range(3)]
-    auxiliary_entries += [B[1, 1], Bd[1, 1]]
-    if max(map(abs, auxiliary_entries)) > tol * scale:
-        raise ValueError("The common shift is not an algebraic variable")
+    for matrix in (K, Kd):
+        entries = [matrix[1, i] for i in range(3)] + [matrix[i, 1] for i in range(3)]
+        if max(map(abs, entries)) > tol * max(1, mp.norm(matrix)):
+            raise ValueError("The common shift is not an algebraic variable")
+    for matrix in (B, Bd):
+        if abs(matrix[1, 1]) > tol * max(1, mp.norm(matrix)):
+            raise ValueError("The common shift has a nonzero self-mixed term")
     dyn = (0, 2)
     x, velocity, shift = mp.matrix([y[0], y[1]]), mp.matrix([y[2], y[3]]), y[4]
     H, G, Gd = Kd + B - B.T, Bd - D, Bdd - Dd

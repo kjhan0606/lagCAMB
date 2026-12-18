@@ -32,18 +32,28 @@ def number(value):
 
 
 with mp.workdps(80):
-    params = json.loads(Path("case_01.json").read_text())["parameters"]
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--retuned-growth"):
+        raise ValueError("Expected no arguments or --retuned-growth")
+    retuned = len(sys.argv) == 2
     system, ok = reduction(make_action("scalar", include_matter=True), trace=True)
     if not ok:
         raise ValueError("Scalar background auxiliary gate failed")
+    if retuned:
+        from bimond_retuned_fixture import retuned_fixture
+        params, interaction, shift = retuned_fixture(system)
+    else:
+        params = json.loads(Path("case_01.json").read_text())["parameters"]
+        interaction, shift = None, mp.mpf(0)
     vector = vector_routhian(make_action("vector"), system)
     Bddot, Ddot = vector.bordered_derivatives(system)
     expressions = (vector.kinetic, vector.mixed, vector.potential, vector.kinetic_dot,
                    vector.mixed_dot, Bddot, Ddot)
     functions = [compiler(expr) for expr in expressions]
     background = BackgroundHistory(system, params, k=10000, end_time="0.00001", dps=80, degree=24,
-                                   background_tolerance="1e-52", on_shell_tolerance="1e-30", max_condition="1e40")
-    source = mp.matrix([0, mp.mpf("0.0000003"), mp.mpf("-0.0000002")])
+                                   background_tolerance="1e-52", on_shell_tolerance="1e-30", max_condition="1e40",
+                                   interaction=interaction)
+    source = (mp.matrix([0, 0, 0]) if retuned else
+              mp.matrix([0, mp.mpf("0.0000003"), mp.mpf("-0.0000002")]))
     nodes, weights, tableau, polynomials, integrated = gauss_coefficients(3)
     cache = {}
 
@@ -56,8 +66,20 @@ with mp.workdps(80):
         return cache[time]
 
     initial_matrix, initial_constraint, _, _ = point(mp.mpf(0))
-    initial = mp.matrix([mp.mpf("0.0001"), mp.mpf("-0.0001"), mp.mpf("0.0002"),
-                         mp.mpf("-0.0001"), 0, 1])
+    if retuned:
+        reference = json.loads(Path("reference_vector.json").read_text())
+        if not reference.get("retuned") or reference["candidate"] != 0:
+            raise ValueError("Reference is not the retuned candidate-0 vector result")
+        wave, = [row for row in reference["principal_frozen_coefficients"] if row["k"] == 10000]
+        mode, = wave["growing_modes"]
+        rate = mp.mpf(10000)*mp.mpf(mode["rate_over_k"])
+        amplitude = mp.mpf("0.0001")
+        q0 = amplitude*mp.mpf(mode["gauge_invariant_Q_minus_P"])
+        r0 = amplitude*mp.mpf(mode["gauge_invariant_S_minus_T"])
+        initial = mp.matrix([q0, r0, rate*q0, rate*r0, 0, 1])
+    else:
+        initial = mp.matrix([mp.mpf("0.0001"), mp.mpf("-0.0001"), mp.mpf("0.0002"),
+                             mp.mpf("-0.0001"), 0, 1])
     shift_coefficient = initial_constraint[0, 4]
     if abs(shift_coefficient) <= mp.mpf("1e-40") * max(1, mp.norm(initial_constraint)):
         raise ValueError("Cannot construct the initial common shift reliably")
@@ -153,11 +175,24 @@ with mp.workdps(80):
                                 common_endpoint_changes=changes, scaled_vector_state_changes=scaled_changes))
     for result in histories:
         result["endpoint_states"] = [list(state) for state in result["endpoint_states"]]
-    report = dict(candidate=1, k=10000, end=background.end_time, sources=list(source),
+    growth = None
+    if retuned:
+        def relative_metric_norm(state):
+            return mp.sqrt(state[0]**2+state[1]**2)
+        growth = dict(initial_norm=relative_metric_norm(initial),
+                      final_norms=[relative_metric_norm(result["endpoint_states"][-1]) for result in histories],
+                      measured_norm_ratios=[relative_metric_norm(result["endpoint_states"][-1]) /
+                                            relative_metric_norm(initial) for result in histories],
+                      frozen_coefficient_ratio=mp.exp(rate*background.end_time),
+                      initial_rate_over_k=rate/10000,
+                      note="The actual finite-k constrained initial shift is reconstructed; the frozen "
+                           "principal mode supplies relative metric positions and velocities only.")
+    report = dict(candidate=0 if retuned else 1, retuned=retuned, interaction_constant_shift=shift,
+                  k=10000, end=background.end_time, sources=list(source), growth=growth,
                   initial=list(initial), histories=histories, refinements=refinements,
                   runtime={"python": platform.python_version(), "mpmath": mp.__version__, "sympy": sp.__version__},
                   background_energy_residual=background.maximum_constraint,
                   background_tadpole_residual=background.maximum_tadpole,
-                  scope="One arbitrary small vector state on a short background interval. "
+                  scope="One small vector state on a short background interval. "
                         "No primordial modes, full radiation sector, or transfer functions.")
     Path("vector_history.json").write_text(json.dumps(report, default=number, indent=2, allow_nan=False) + "\n")

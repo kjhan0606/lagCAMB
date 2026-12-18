@@ -5,6 +5,11 @@ ordinary spatial-shear gauge and retains the common shift as an algebraic
 field. Conserved transverse dust momenta enter as sources. Background
 constraints, invertibility and a physical Boltzmann hierarchy must be
 checked by the caller; this module alone does not compute transfer functions.
+The ordinary nonzero transverse momentum extends the scalar model's
+irrotational dust clock to independent particle dust. Homogeneous radiation
+enters the background, while radiation vorticity and anisotropic stress are
+absent. In this P=0 gauge the homogeneous radiation vector term vanishes;
+it must be restored for an unfixed gauge-identity audit.
 """
 
 from dataclasses import dataclass

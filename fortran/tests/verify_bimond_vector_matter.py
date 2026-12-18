@@ -125,15 +125,24 @@ with mp.workdps(80):
             position = mp.matrix([0, solution[0], solution[1], solution[2], 0, 0])
             velocity = mp.matrix([0, 0, 0, 0, po / K[4, 4] - solution[0],
                                   pt / K[5, 5] - solution[2]])
-            equation = (B - B.T) * velocity - D * position
+            velocity_term = (B - B.T) * velocity
+            position_term = D * position
+            equation = velocity_term - position_term
             scale = max(1, mp.norm(D) * mp.norm(position), mp.norm(B - B.T) * mp.norm(velocity))
             error = mp.norm(equation) / scale
+            row_errors = [abs(equation[i]) / max(1, abs(velocity_term[i]), abs(position_term[i])) for i in range(6)]
+            time_dependence = mp.norm(D * velocity) / max(1, mp.norm(D) * mp.norm(velocity))
             momenta = [K[4, 4] * (velocity[4] + position[1]),
                        K[5, 5] * (velocity[5] + position[3])]
-            if error > mp.mpf("1e-60") or max(abs(momenta[0] - po), abs(momenta[1] - pt)) > mp.mpf("1e-60"):
+            momentum_errors = [abs(momenta[0] - po), abs(momenta[1] - pt)]
+            if (error > mp.mpf("1e-60") or max(row_errors) > mp.mpf("1e-60")
+                    or time_dependence > mp.mpf("1e-60") or max(momentum_errors) > mp.mpf("1e-60")):
                 raise ValueError("Static sourced transverse dust constraints failed")
             source_checks.append(dict(ordinary_momentum=mp.nstr(po), twin_momentum=mp.nstr(pt),
                                       equation_residual=mp.nstr(error, 45),
+                                      row_residuals=[mp.nstr(value, 45) for value in row_errors],
+                                      momentum_errors=[mp.nstr(value, 45) for value in momentum_errors],
+                                      linear_time_coefficient_residual=mp.nstr(time_dependence, 45),
                                       S=mp.nstr(solution[0], 45), Q=mp.nstr(solution[1], 45),
                                       T=mp.nstr(solution[2], 45)))
         results.append(dict(k=int(wave), rate_over_k=expected["rate_over_k"],

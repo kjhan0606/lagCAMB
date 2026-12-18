@@ -129,6 +129,27 @@ class BorderedTests(unittest.TestCase):
             self.assertLess(fine.maximum_shift_constraint, mp.mpf("1e-5"))
             self.assertLess(fine.maximum_constraint_derivative_residual, mp.mpf("1e-50"))
 
+    def test_graded_mesh_and_dense_output(self):
+        for invalid in (0, -1, 1.5, True):
+            with self.assertRaises(ValueError):
+                history.BorderedScalarHistory(Background(), steps=8, grading=invalid)
+        with mp.workdps(60):
+            errors = []
+            for steps in (8, 16):
+                path = history.BorderedScalarHistory(Background(), steps=steps, stages=3, grading=3)
+                self.assertEqual(path.endpoint_times[1], mp.mpf(1) / steps**3)
+                for i, t in enumerate(path.endpoint_times):
+                    y, dy = path.evaluate(t)
+                    self.assertLess(mp.norm(y - path.endpoint_matrices[i]), mp.mpf("1e-50"))
+                    right = path.steps[min(i, steps - 1)]
+                    self.assertLess(mp.norm(dy - right.evaluate(t)[1]), mp.mpf("1e-50"))
+                for step in path.steps:
+                    t = step.start + step.width / 3
+                    self.assertLess(mp.norm(path.evaluate(t)[0] - step.evaluate(t)[0]), mp.mpf("1e-50"))
+                exact = mp.matrix([[1, 3 + 3 * mp.log(mp.mpf(1) / 3)], [0, -3], [0, 6]])
+                errors.append(mp.norm(path.evaluate(1)[0] - exact))
+            self.assertLess(errors[1], errors[0] / 10)
+
     def test_integrated_history_matches_reduced_history_before_pole(self):
         with mp.workdps(60):
             bg = SmoothBackground()

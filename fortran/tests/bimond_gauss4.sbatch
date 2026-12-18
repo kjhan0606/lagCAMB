@@ -11,7 +11,7 @@ umask 077
 repo=/home/kjhan/BackUP/rar/code/lagCAMB
 base=/gpfs/kjhan/RAR_QUMOND/analysis
 rev=${1:?pinned revision}
-test "$#" = 1 || { test "$#" = 2 && test "$2" = refine; } || exit 2
+test "$#" = 1 || { test "$#" = 2 && [[ $2 == refine || $2 == graded ]]; } || exit 2
 runner=fortran/tests/bimond_gauss4.sbatch
 cmp "$0" <(git -C "$repo" show "$rev:$runner")
 root=$base/bimond_gauss4_${SLURM_JOB_ID:?}

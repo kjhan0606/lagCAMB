@@ -12,6 +12,7 @@ constraints are monitored without projection; matter continuity is integrated
 analytically. All expensive work occurs on explicit construction/call.
 """
 
+from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Any
 
@@ -660,7 +661,10 @@ class BorderedScalarHistory:
     this diagnostic does not by itself admit physical primordial modes.
     """
 
-    def __init__(self, background, *, steps, stages=6):
+    def __init__(self, background, *, steps, stages=6, grading=1):
+        """Place endpoints at end_time * (i / steps)**grading to resolve early transients."""
+        if type(grading) is not int or grading < 1:
+            raise ValueError("grading must be a positive integer")
         if not isinstance(steps, int) or steps <= 0:
             raise ValueError("steps must be a positive integer")
         self.background = background
@@ -676,7 +680,8 @@ class BorderedScalarHistory:
         self.maximum_dense_defect_relative = mp.mpf(0)
         with mp.workdps(self.dps):
             nodes, weights, A, polynomials, integrated = gauss_coefficients(stages)
-            width = background.end_time / steps
+            def edge(i):
+                return background.end_time * (mp.mpf(i) / steps) ** grading
             initial = background.operator(0)
             n, m = initial.kinetic.rows, initial.blocks["Ay"].rows
             size = 2 * n + m
@@ -709,7 +714,11 @@ class BorderedScalarHistory:
 
             point(mp.mpf(0), fundamental)
             for index in range(steps):
-                start = index * width
+                start = edge(index)
+                time = edge(index + 1)
+                width = time - start
+                if width <= 0:
+                    raise HistoryDomainError("Time mesh collapsed at the working precision")
                 operators = [point(start + node * width) for node in nodes]
                 block = mp.eye(size * stages)
                 rhs = mp.matrix(size * stages, 2 * n)
@@ -732,7 +741,6 @@ class BorderedScalarHistory:
                     point(start + node * width, stage_values[size * i:size * (i + 1), :])
                 for weight, derivative in zip(weights, derivatives):
                     fundamental += width * weight * derivative
-                time = (index + 1) * width
                 point(time, fundamental)
                 self.endpoint_times.append(time)
                 self.endpoint_matrices.append(fundamental.copy())
@@ -748,8 +756,7 @@ class BorderedScalarHistory:
             time = mp.mpf(time)
             if not 0 <= time <= self.background.end_time:
                 raise HistoryDomainError("Time outside the bordered scalar history")
-            width = self.steps[0].width
-            index = min(len(self.steps) - 1, int(mp.floor(time / width)))
+            index = min(len(self.steps) - 1, bisect_right(self.endpoint_times, time) - 1)
             return self.steps[index].evaluate(time)
 
 

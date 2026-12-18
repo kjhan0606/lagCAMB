@@ -20,11 +20,11 @@ def relative(left, right):
     return mp.norm(left - right) / max(1, mp.norm(left), mp.norm(right))
 
 
-def measure(bg, points, counts):
+def measure(bg, points, counts, grading=1):
     previous = None
     results = []
     for count in counts:
-        path = BorderedScalarHistory(bg, steps=count, stages=4)
+        path = BorderedScalarHistory(bg, steps=count, stages=4, grading=grading)
         states = []
         residuals = []
         for time, operator in points:
@@ -48,6 +48,8 @@ def measure(bg, points, counts):
             "initial_rhs_equations": initial_residual,
             "initial_rhs_kinematics": initial_velocity,
             "steps": count,
+            "grading": grading,
+            "first_step": path.steps[0].width,
             "common_grid": residuals,
             "max_constraint": path.maximum_shift_constraint,
             "max_dense_defect": path.maximum_dense_defect_relative,
@@ -72,8 +74,8 @@ def number(x):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in ([], ["refine"]):
-        raise ValueError("Expected no argument or refine")
+    if sys.argv[1:] not in ([], ["refine"], ["graded"]):
+        raise ValueError("Expected no argument, refine or graded")
     counts = (4, 8, 16, 32) if sys.argv[1:] else (1, 2, 4)
     with mp.workdps(80):
         case = json.loads(Path("case_01.json").read_text())
@@ -96,7 +98,7 @@ if __name__ == "__main__":
         assert shifts[0] < 0 < shifts[times.index(background.end_time / 16)]
         report = {
             "candidate": 1, "k": K, "end": END, "stages": 4, "shift": shifts,
-            "measurements": measure(background, grid, counts),
+            "measurements": measure(background, grid, counts, grading=3 if sys.argv[1:] == ["graded"] else 1),
             "scope": "Local numerical refinement only. No stability or transfer-function inference.",
         }
         Path("gauss4.json").write_text(json.dumps(report, default=number, indent=2, allow_nan=False) + "\n")

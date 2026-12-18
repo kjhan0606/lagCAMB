@@ -12,7 +12,7 @@ def run(system, index, row):
     source = json.loads(Path(f"case_{index:02d}.json").read_text())
     validate(index, row, source)
     bg = BackgroundHistory(
-        system, source["parameters"], k=K, end_time=END, dps=80, degree=32, background_tolerance="1e-40",
+        system, source["parameters"], k=K, end_time=END, dps=80, degree=32, background_tolerance="1e-52",
         on_shell_tolerance="1e-30", max_condition="1e40"
     )
     samples = []

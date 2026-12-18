@@ -183,12 +183,16 @@ def bordered_vector_operator(kinetic, mixed, potential, kinetic_dot, mixed_dot, 
     blocks = (kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot)
     f, zero = mp.matrix(source), mp.zeros(5, 1)
     options = dict(tolerance=tolerance, max_condition=max_condition, require_constraint=False)
-    offset, diagnostics = _bordered_vector_solve(*blocks, zero, f, **options)
+    offset, offset_diagnostics = _bordered_vector_solve(*blocks, zero, f, **options)
+    maximum_linear_residual = offset_diagnostics["linear_residual"]
+    maximum_condition = offset_diagnostics["bordered_condition"]
     matrix = mp.zeros(6)
     for column in range(5):
         basis = mp.zeros(5, 1)
         basis[column] = 1
-        rate, _ = _bordered_vector_solve(*blocks, basis, mp.zeros(3, 1), **options)
+        rate, basis_diagnostics = _bordered_vector_solve(*blocks, basis, mp.zeros(3, 1), **options)
+        maximum_linear_residual = max(maximum_linear_residual, basis_diagnostics["linear_residual"])
+        maximum_condition = max(maximum_condition, basis_diagnostics["bordered_condition"])
         matrix[:5, column] = rate
     matrix[:5, 5] = offset
     Kd, B, D, Bd, Bdd, Dd = (mp.matrix(x) for x in
@@ -201,5 +205,7 @@ def bordered_vector_operator(kinetic, mixed, potential, kinetic_dot, mixed_dot, 
         1, mp.norm(constraint_dot), mp.norm(constraint) * mp.norm(matrix))
     if residual > mp.mpf(tolerance):
         raise ValueError("Bordered vector constraint derivative identity failed")
-    diagnostics["constraint_derivative_residual"] = residual
+    diagnostics = {"constraint_derivative_residual": residual,
+                   "maximum_linear_residual": maximum_linear_residual,
+                   "bordered_condition": maximum_condition}
     return matrix, constraint, diagnostics

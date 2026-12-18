@@ -117,13 +117,14 @@ class BorderedVectorTest(unittest.TestCase):
             B = mp.matrix([[0, 1, 0], [0, 0, 0], [0, 0, 0]])
             Ddot = mp.matrix([[0, 0, 0], [0, 1, 0], [0, 0, 0]])
             zeros = mp.matrix(3)
+            momentum = mp.mpf("0.25")
             def operator(time):
                 D = mp.matrix([[0, 0, 0], [0, time - mp.mpf("0.5"), 0], [0, 0, 0]])
-                return bordered_vector_operator(K, B, D, zeros, zeros, zeros, Ddot, mp.zeros(3, 1))
+                return bordered_vector_operator(K, B, D, zeros, zeros, zeros, Ddot, mp.matrix([0, momentum, 0]))
             def evolve(steps):
                 width = mp.mpf(1) / steps
-                state = mp.matrix([0, 0, 1, 0, 2, 1])
-                max_constraint = mp.mpf(0)
+                state = mp.matrix([0, 0, 1, 0, mp.mpf("2.5"), 1])
+                max_constraint, max_stage_constraint = mp.mpf(0), mp.mpf(0)
                 for step in range(steps):
                     ops = [operator(width * (step + node))[0] for node in nodes]
                     block, right = mp.eye(18), mp.zeros(18, 1)
@@ -133,17 +134,24 @@ class BorderedVectorTest(unittest.TestCase):
                             block[6*i:6*(i+1), 6*j:6*(j+1)] -= width * tableau[i, j] * ops[j]
                     stage = mp.lu_solve(block, right)
                     for i, weight in enumerate(weights):
+                        _, stage_constraint, _ = operator(width * (step + nodes[i]))
+                        max_stage_constraint = max(max_stage_constraint,
+                                                   abs((stage_constraint * stage[6*i:6*(i+1), :])[0]))
                         state += width * weight * ops[i] * stage[6*i:6*(i+1), :]
                     _, constraint, _ = operator(width * (step + 1))
                     max_constraint = max(max_constraint, abs((constraint * state)[0]))
-                exact = mp.matrix([3 + 3 * mp.log(mp.mpf(1) / 3), 0, -3, 0, 6, 1])
-                return mp.norm(state - exact), max_constraint
-            coarse, fine = evolve(8), evolve(16)
+                exact = mp.matrix([mp.mpf("3.5") + mp.mpf("3.75") * mp.log(mp.mpf(1) / 3),
+                                   0, -4, 0, mp.mpf("7.5"), 1])
+                return mp.norm(state - exact), max_constraint, max_stage_constraint
+            coarse, fine = evolve(7), evolve(15)
             self.assertLess(fine[0], coarse[0] / 20)
             self.assertLess(fine[0], mp.mpf("1e-5"))
             # This manufactured invariant is preserved to roundoff; comparing
             # two roundoff-level residuals for monotonicity is meaningless.
             self.assertLess(max(coarse[1], fine[1]), mp.mpf("1e-45"))
+            self.assertLess(fine[2], coarse[2])
+            self.assertLess(fine[2], mp.mpf("1e-3"))
+            print("VECTOR_CROSSING_AUDIT", "coarse", *map(str, coarse), "fine", *map(str, fine), flush=True)
 
     def test_refuses_singular_bordered_system(self):
         with mp.workdps(70):

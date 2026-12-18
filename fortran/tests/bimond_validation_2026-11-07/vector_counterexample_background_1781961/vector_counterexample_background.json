@@ -1,0 +1,50 @@
+{
+  "geometry": 0,
+  "trace_weight": "1/10",
+  "sq_weight": "1/4",
+  "records": [
+    {
+      "branch": -1,
+      "root": 0,
+      "original_density": "1.56358332739167305638861869841386694042234395",
+      "root_status": "quadratic",
+      "completion": {
+        "compressed_eigenvalues": [
+          "-0.266142691405704578209031055669832528963836506",
+          "0.00272399763018113303093615294117437866708880716",
+          "0.025",
+          "0.0390168426340808689100602413868300169776142572",
+          "0.04",
+          "1.54645537866625122683137471392172670243358132"
+        ],
+        "shift_floor": "0.259167498122717060883417942149279347010438021",
+        "status": "positive_shift_floor"
+      },
+      "status": "no_completion_from_fixed_jet_method"
+    },
+    {
+      "branch": -1,
+      "root": 1,
+      "original_density": "1.56358332739167305638861869841386694042234395",
+      "root_status": "quadratic",
+      "completion": {
+        "compressed_eigenvalues": [
+          "-0.190766815132584177923249966068909438353719882",
+          "0.00272399739518589363933792267435252178464396294",
+          "0.025",
+          "0.0389821063872441065066851885193337732609749785",
+          "0.04",
+          "1.48324016560053279676469730010968283368794474"
+        ],
+        "shift_floor": "6.93103352789048438204800560914530388427836948",
+        "status": "positive_shift_floor"
+      },
+      "status": "no_completion_from_fixed_jet_method"
+    },
+    {
+      "branch": 1,
+      "status": "no_regular_real_root"
+    }
+  ],
+  "scope": "Fixed geometry, two interaction-sign branches and equal coordinate dust masses. Branches with nonpositive original density were not retuned or excluded. Completion is a local Hessian construction; a nonpositive or excluded case does not rule out other parameters. Positive local tests do not prove stable dynamics, a global action, cosmological history or transfer functions."
+}

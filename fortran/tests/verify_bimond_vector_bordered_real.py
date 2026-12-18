@@ -106,7 +106,7 @@ with mp.workdps(80):
         raise ValueError("Original shift-constraint finite difference did not converge")
     report = dict(candidate=0 if retuned else 1, retuned=retuned,
                   interaction_constant_shift=mp.nstr(interaction_shift,45),
-                  initial_common_shift=mp.nstr(shift,45),
+                  sample_common_shift=mp.nstr(shift,45),
                   time=mp.nstr(time, 45), k=10000,
                   difference_steps=[mp.nstr(step, 45), mp.nstr(step / 2, 45)],
                   derivative_errors=[[mp.nstr(v, 45) for v in row] for row in errors],

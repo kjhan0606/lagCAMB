@@ -1,0 +1,1 @@
+Fixed rational jet and free supplementary Hessian feasibility on the same local scalar background fixtures. No simulation snapshots, backups, or claimed physical transfer functions.

@@ -8,7 +8,8 @@ import mpmath as mp
 import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from bimond_vector_evolution import bordered_vector_rhs
+from bimond_history import gauss_coefficients
+from bimond_vector_evolution import bordered_vector_operator, bordered_vector_rhs
 
 
 class BorderedVectorTest(unittest.TestCase):
@@ -30,6 +31,11 @@ class BorderedVectorTest(unittest.TestCase):
             state = mp.matrix([q, r, vq, vr, shift])
             source = mp.matrix([0, p, -pt])
             out, diag = bordered_vector_rhs(K, B, D, zeros, Bd, zeros, Dd, state, source)
+            operator, constraint, opdiag = bordered_vector_operator(K, B, D, zeros, Bd, zeros, Dd, source)
+            augmented = mp.matrix([*state, 1])
+            self.assertLess(mp.norm((operator * augmented)[:5] - out), mp.mpf("1e-60"))
+            self.assertLess(abs((constraint * augmented)[0]), mp.mpf("1e-60"))
+            self.assertLess(opdiag["constraint_derivative_residual"], mp.mpf("1e-60"))
             mass = 1 - c**2 / a
             mass_dot = -2 * c * cd / a + c**2 * ad / a**2
             expected_a = (p * (cd / a - c * ad / a**2) - mass_dot * vq) / mass
@@ -103,6 +109,40 @@ class BorderedVectorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "tolerance or condition"):
                 bordered_vector_rhs(K, zero, zero, zero, zero, zero, zero, mp.matrix(5, 1), mp.matrix(3, 1),
                                     max_condition="inf")
+
+    def test_collocation_evolves_across_zero_shift_coefficient(self):
+        with mp.workdps(60):
+            nodes, weights, tableau, *_ = gauss_coefficients(3)
+            K = mp.matrix([[1, 0, 0], [0, 0, 0], [0, 0, 1]])
+            B = mp.matrix([[0, 1, 0], [0, 0, 0], [0, 0, 0]])
+            Ddot = mp.matrix([[0, 0, 0], [0, 1, 0], [0, 0, 0]])
+            zeros = mp.matrix(3)
+            def operator(time):
+                D = mp.matrix([[0, 0, 0], [0, time - mp.mpf("0.5"), 0], [0, 0, 0]])
+                return bordered_vector_operator(K, B, D, zeros, zeros, zeros, Ddot, mp.zeros(3, 1))
+            def evolve(steps):
+                width = mp.mpf(1) / steps
+                state = mp.matrix([0, 0, 1, 0, 2, 1])
+                max_constraint = mp.mpf(0)
+                for step in range(steps):
+                    ops = [operator(width * (step + node))[0] for node in nodes]
+                    block, right = mp.eye(18), mp.zeros(18, 1)
+                    for i in range(3):
+                        right[6*i:6*(i+1), :] = state
+                        for j in range(3):
+                            block[6*i:6*(i+1), 6*j:6*(j+1)] -= width * tableau[i, j] * ops[j]
+                    stage = mp.lu_solve(block, right)
+                    for i, weight in enumerate(weights):
+                        state += width * weight * ops[i] * stage[6*i:6*(i+1), :]
+                    _, constraint, _ = operator(width * (step + 1))
+                    max_constraint = max(max_constraint, abs((constraint * state)[0]))
+                exact = mp.matrix([3 + 3 * mp.log(mp.mpf(1) / 3), 0, -3, 0, 6, 1])
+                return mp.norm(state - exact), max_constraint
+            coarse, fine = evolve(8), evolve(16)
+            self.assertLess(fine[0], coarse[0] / 20)
+            self.assertLess(fine[0], mp.mpf("1e-5"))
+            self.assertLess(fine[1], coarse[1])
+            self.assertLess(fine[1], mp.mpf("1e-5"))
 
     def test_refuses_singular_bordered_system(self):
         with mp.workdps(70):

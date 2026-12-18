@@ -18,7 +18,7 @@ root=$base/bimond_vector_bordered_${SLURM_JOB_ID:?}
 mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
-files=(camb/bimond_vector_evolution.py camb/tests/bimond_vector_bordered_test.py "$runner")
+files=(camb/bimond_vector_evolution.py camb/bimond_history.py camb/tests/bimond_vector_bordered_test.py "$runner")
 git -C "$repo" archive "$rev" "${files[@]}" | tar xf -
 echo "$rev" > revision.txt
 sha256sum "${files[@]}" revision.txt > source.sha256

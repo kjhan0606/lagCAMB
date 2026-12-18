@@ -87,8 +87,8 @@ def vector_routhian(action, background_system):
                           K.applyfunc(background_system.dt), B.applyfunc(background_system.dt), source)
 
 
-def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
-                        state, source, *, tolerance="1e-30", max_condition="1e40"):
+def _bordered_vector_solve(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
+                           state, source, *, tolerance="1e-30", max_condition="1e40", require_constraint=True):
     """Evaluate constrained vector rates without dividing by the shift coefficient.
 
     Fields are (Q,S,R), with state (Q,R,Qdot,Rdot,S). The source must be
@@ -131,7 +131,7 @@ def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed
     A, Ad = G[1, 1], Gd[1, 1]
     residual = A * shift + (R * x)[0] + (C * velocity)[0] - f[1]
     constraint_scale = max(1, abs(A * shift), abs((R * x)[0]), abs((C * velocity)[0]), abs(f[1]))
-    if abs(residual) > tol * constraint_scale:
+    if require_constraint and abs(residual) > tol * constraint_scale:
         raise ValueError("Vector state violates the common-shift constraint")
     system = mp.matrix(3, 3)
     rhs = mp.matrix(3, 1)
@@ -160,3 +160,46 @@ def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed
         "linear_residual": linear_residual,
         "bordered_condition": condition,
     }
+
+
+def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
+                        state, source, *, tolerance="1e-30", max_condition="1e40"):
+    """Evaluate the vector RHS at a state satisfying the original constraint."""
+    return _bordered_vector_solve(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
+                                  state, source, tolerance=tolerance, max_condition=max_condition)
+
+
+def bordered_vector_operator(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
+                             source, *, tolerance="1e-30", max_condition="1e40"):
+    """Return an affine evolution matrix and the undifferentiated constraint.
+
+    The augmented state is (Q,R,Qdot,Rdot,S,1). Off-constraint collocation
+    stages are permitted, but their constraint drift must be monitored by the
+    integrator. The source is fixed in time. A verified differentiated
+    constraint does not by itself establish an accurate evolution.
+    """
+    import mpmath as mp
+
+    blocks = (kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot)
+    f, zero = mp.matrix(source), mp.zeros(5, 1)
+    options = dict(tolerance=tolerance, max_condition=max_condition, require_constraint=False)
+    offset, diagnostics = _bordered_vector_solve(*blocks, zero, f, **options)
+    matrix = mp.zeros(6)
+    for column in range(5):
+        basis = mp.zeros(5, 1)
+        basis[column] = 1
+        rate, _ = _bordered_vector_solve(*blocks, basis, mp.zeros(3, 1), **options)
+        matrix[:5, column] = rate
+    matrix[:5, 5] = offset
+    Kd, B, D, Bd, Bdd, Dd = (mp.matrix(x) for x in
+                               (kinetic_dot, mixed, potential, mixed_dot, mixed_ddot, potential_dot))
+    H, G, Gd = Kd + B - B.T, Bd - D, Bdd - Dd
+    Hdot = Bd - Bd.T  # The common-shift row of Kdot is identically zero.
+    constraint = mp.matrix([[G[1, 0], G[1, 2], H[1, 0], H[1, 2], G[1, 1], -f[1]]])
+    constraint_dot = mp.matrix([[Gd[1, 0], Gd[1, 2], Hdot[1, 0], Hdot[1, 2], Gd[1, 1], 0]])
+    residual = mp.norm(constraint_dot + constraint * matrix) / max(
+        1, mp.norm(constraint_dot), mp.norm(constraint) * mp.norm(matrix))
+    if residual > mp.mpf(tolerance):
+        raise ValueError("Bordered vector constraint derivative identity failed")
+    diagnostics["constraint_derivative_residual"] = residual
+    return matrix, constraint, diagnostics

@@ -7,7 +7,7 @@ from pathlib import Path
 import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from bimond_vector_matter import transverse_dust_action
+from bimond_vector_matter import transverse_dust_action, transverse_dust_routhian
 
 
 class TransverseDustTest(unittest.TestCase):
@@ -39,6 +39,23 @@ class TransverseDustTest(unittest.TestCase):
         self.assertEqual(sp.diff(total, s) - sp.diff(total, ud), 0)
         self.assertEqual(sp.diff(total, t) - sp.diff(total, utd), 0)
         self.assertEqual(sp.diff(total, ud, utd), 0)
+
+    def test_routhian_at_fixed_conserved_momentum(self):
+        time = sp.symbols("time", real=True)
+        mass, momentum = sp.symbols("mass momentum", positive=True)
+        a = sp.Function("a")(time)
+        lapse = sp.Function("lapse")(time)
+        shift = sp.Function("shift")(time)
+        speed = sp.symbols("speed", real=True)
+        original = transverse_dust_action(mass, a, lapse, shift, speed)
+        solved_speed = sp.solve(sp.diff(original, speed) - momentum, speed)[0]
+        routhian = transverse_dust_routhian(mass, a, lapse, shift, momentum)
+        self.assertEqual(sp.simplify((original - momentum * speed).subs(speed, solved_speed) - routhian), 0)
+        self.assertEqual(sp.diff(routhian, shift), momentum)
+        # The reconstructed momentum is constant even for evolving a and lapse.
+        reconstructed = sp.diff(original, speed).subs(speed, solved_speed)
+        self.assertEqual(sp.simplify(sp.diff(reconstructed, time)), 0)
+        self.assertEqual(sp.simplify(sp.diff(original, shift).subs(speed, solved_speed) - momentum), 0)
 
     def test_label_volume_is_unchanged(self):
         x, y, z, time = sp.symbols("x y z time", real=True)

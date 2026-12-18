@@ -41,7 +41,11 @@ def ward_blocks(K, B, D, Kd, Bd, Kdd, Bdd, Dd, wave):
 
 
 with mp.workdps(80):
-    params = json.loads(Path("case_01.json").read_text())["parameters"]
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--retuned"):
+        raise ValueError("Expected no arguments or --retuned")
+    retuned = len(sys.argv) == 2
+    candidate = 0 if retuned else 1
+    params = json.loads(Path(f"case_{candidate:02d}.json").read_text())["parameters"]
     scalar = make_action("scalar", include_matter=True)
     system, algebraic = reduction(scalar, trace=True)
     if not algebraic:
@@ -76,9 +80,26 @@ with mp.workdps(80):
     values = {sy[key]: mp.mpf(value) for key, value in params.items() if key in sy}
     values[k] = mp.mpf(10000)
     z = system._evaluate("ward_z", system.z, values)
+    shift = mp.mpf(0)
+    if retuned:
+        archived = json.loads(Path("retuned_background.json").read_text())["records"][0]
+        if archived["status"] != "local_scalar_operator_evaluated":
+            raise ValueError("The retuned candidate has not passed the local background screen")
+        s, q = values[sy["trace_centre"]], values[sy["sq_centre"]]
+        hs, hq, hm = (values[sy[name]] for name in ("trace_curvature", "sq_curvature", "mixed_curvature"))
+        shift = -(hs*s**2+hq*q**2+2*hm*s*q)/2
+        if abs(shift-mp.mpf(archived["shift"])) > mp.mpf("1e-42"):
+            raise ValueError("The retuned shift differs from the archived value")
     for name, value in zip(("Mbar", "Mprime", "Msecond", "Mthird", "Mfourth"),
-                           SignedRationalInteraction().jet(z), strict=True):
+                           SignedRationalInteraction(m0=mp.nstr(shift,85)).jet(z), strict=True):
         values[sy[name]] = value
+    if retuned:
+        values[sy["dust_density"]] = values[sy["twin_mass"]] = mp.mpf(0)
+        energy0 = system._evaluate("ward_retuned_energy", system.energy, values)
+        density = -energy0/(1+values[sy["X"]])
+        if density <= 0 or abs(density-mp.mpf(archived["refitted_equal_coordinate_density"])) > mp.mpf("1e-42"):
+            raise ValueError("The retuned positive density could not be reconstructed")
+        values[sy["dust_density"]] = values[sy["twin_mass"]] = density
     background = system.evaluate(values, dps=80, tolerance="1e-30", max_condition="1e40", reduce=False)
     blocks = [numeric(expr, background.background) for expr in (K, B, D, Kd, Bd, Kdd, Bdd, Dd)]
     errors = ward_blocks(*blocks, values[k])
@@ -101,7 +122,8 @@ with mp.workdps(80):
     if (abs(omitted_row[0, 0] - expected) > mp.mpf("1e-30") * max(1, abs(expected))
             or max(abs(omitted_row[0, i]) for i in (1, 2, 3)) > mp.mpf("1e-30") * max(1, abs(expected))):
         raise ValueError("Omitted-radiation Ward residual does not match the analytic prediction")
-    report = dict(candidate=1, time="0", k="10000",
+    report = dict(candidate=candidate, retuned=retuned, interaction_constant_shift=mp.nstr(shift,45),
+                  ordinary_dust_density=mp.nstr(values[sy["dust_density"]],45), time="0", k="10000",
                   gauge_identity="k*(E_P+E_Q)-d(E_S+E_T)/dt=0",
                   derivative_orders=[3, 2, 1, 0],
                   relative_residuals_by_derivative=[mp.nstr(x, 45) for x in errors],

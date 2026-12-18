@@ -1,0 +1,32 @@
+{
+  "candidate": 0,
+  "retuned": true,
+  "interaction_constant_shift": "1.21855372431528205282195283317068191154424561",
+  "ordinary_dust_density": "1.9204894500034964071121236449581781194219534",
+  "time": "0",
+  "k": "10000",
+  "gauge_identity": "k*(E_P+E_Q)-d(E_S+E_T)/dt=0",
+  "derivative_orders": [
+    3,
+    2,
+    1,
+    0
+  ],
+  "relative_residuals_by_derivative": [
+    "0.0",
+    "5.20815237625084490683667222278144826596058072e-81",
+    "4.2752021691244323098899866996694036485333875e-81",
+    "7.83872426726332991248852395292904976854167104e-79"
+  ],
+  "omitted_radiation_residuals": [
+    "0.0",
+    "5.20815237625084490683667222278144826596058072e-81",
+    "4.2752021691244323098899866996694036485333875e-81",
+    "0.000000117072903818400180882491190687564260237704166"
+  ],
+  "omitted_radiation_P_unscaled": "-33.3333333333333333333333333333333333333333333",
+  "omitted_radiation_P_expected": "-33.3333333333333333333333333333333333333333333",
+  "background_energy_residual": "3.59087793645032309902331489861925214349457782e-82",
+  "background_tadpole_residual": "1.00540941784589499990612350726962171276529902e-77",
+  "scope": "One on-shell background, unfixed linear vector equations and homogeneous radiation only; no radiation vorticity, anisotropic stress or transfer functions."
+}

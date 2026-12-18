@@ -1,0 +1,1 @@
+Frozen-mode dust current projections at four k for the 12 local kinetic candidates. No simulation snapshots, backups, or claimed physical transfer functions.

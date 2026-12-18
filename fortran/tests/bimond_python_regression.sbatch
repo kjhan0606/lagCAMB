@@ -23,7 +23,7 @@ root=$base/analysis/bimond_python_regression_${SLURM_JOB_ID:?}
 mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
-git -C "$repo" archive "$rev" camb inifiles "$runner" \
+git -C "$repo" archive "$rev" camb inifiles "$runner" fortran/HighLExtrapTemplate_lenspotentialCls.dat \
     fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/crossing.json | tar xf -
 cp "$old/source/camb/camblib.so" camb/camblib.so
 echo "$rev" > revision.txt

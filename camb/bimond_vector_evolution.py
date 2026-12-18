@@ -32,6 +32,15 @@ class VectorRouthian:
     mixed_dot: sp.Matrix
     source: sp.Matrix
 
+    def bordered_derivatives(self, background_system):
+        """Return B double-dot and D dot along the supplied on-shell flow.
+
+        Use the same background system that generated these blocks. This
+        symbolic construction can be expensive and belongs on a compute node.
+        """
+        return (self.mixed_dot.applyfunc(background_system.dt),
+                self.potential.applyfunc(background_system.dt))
+
 
 def vector_routhian(action, background_system):
     """Construct exact raw blocks; potentially expensive, call on a compute node.

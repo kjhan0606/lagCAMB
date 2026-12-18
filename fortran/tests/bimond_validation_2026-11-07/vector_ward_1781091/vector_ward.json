@@ -1,0 +1,29 @@
+{
+  "candidate": 1,
+  "time": "0",
+  "k": "10000",
+  "gauge_identity": "k*(E_P+E_Q)-d(E_S+E_T)/dt=0",
+  "derivative_orders": [
+    3,
+    2,
+    1,
+    0
+  ],
+  "relative_residuals_by_derivative": [
+    "0.0",
+    "7.75297815050010742479921171178672896246544267e-80",
+    "6.71988518541271383999515126479359744039163981e-81",
+    "2.69535321264784599329248871793736219850315567e-79"
+  ],
+  "omitted_radiation_residuals": [
+    "0.0",
+    "7.75297815050010742479921171178672896246544267e-80",
+    "6.71988518541271383999515126479359744039163981e-81",
+    "0.00000000563676980423075834463990142892935899353757663"
+  ],
+  "omitted_radiation_P_unscaled": "-33.3333333333333333333333333333333333333333333",
+  "omitted_radiation_P_expected": "-33.3333333333333333333333333333333333333333333",
+  "background_energy_residual": "3.34300624752787858500377717681469579398516015e-82",
+  "background_tadpole_residual": "6.11047424804187805695124320658162663894817906e-77",
+  "scope": "One on-shell background, unfixed linear vector equations and homogeneous radiation only; no radiation vorticity, anisotropic stress or transfer functions."
+}

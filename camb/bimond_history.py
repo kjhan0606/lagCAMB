@@ -283,6 +283,16 @@ class BackgroundHistory:
                 self.constants["sq_weight"] = exact_number(self.initial_exact["sq_weight"], "sq_weight")
             elif "sq_weight" in self.initial_exact:
                 raise ValueError("Build an Sq interaction operator before supplying sq_weight")
+            # These are action parameters. Recentring the quadratic terms along
+            # the trajectory would change both the constraints and the equations.
+            curvature = ("trace_centre", "sq_centre", "trace_curvature", "sq_curvature", "mixed_curvature")
+            if any(name in system.symbols for name in curvature):
+                if not all(name in system.symbols and name in self.initial_exact for name in curvature):
+                    raise ValueError("Independent curvature terms require both centres and all three curvatures")
+                for name in curvature:
+                    self.constants[name] = exact_number(self.initial_exact[name], name)
+            elif any(name in self.initial_exact for name in curvature):
+                raise ValueError("Build an independent-curvature operator before supplying its parameters")
             if "twin_mass" in system.symbols:
                 mass = exact_number(self.initial_exact.get("twin_mass", 0), "twin_mass")
                 if mass <= 0:

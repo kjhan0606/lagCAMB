@@ -1,0 +1,70 @@
+{
+  "symbolic_identities_verified": true,
+  "definitions": {
+    "s": "r**2/x**2",
+    "t": "r**3/x",
+    "L": "1+t-q*(1-s)**2",
+    "u": "1-m",
+    "v": "1-q*(1-s)",
+    "d": "(m-3*q)*(1-s)",
+    "alpha": "u-v**2/L",
+    "beta": "u-(v-d)**2/L",
+    "gamma": "u-v*(v-d)/L"
+  },
+  "characteristic": {
+    "p4": "l*beta/4",
+    "p2": "l*gamma/2+u*d**2/(16*L)",
+    "p0": "l*alpha/4"
+  },
+  "principal_branch_conditions": "For u,L,l,beta>0 and nonzero common-shift denominator, alpha<0 implies one positive lambda^2. For alpha>0 and d!=0, gamma>0 and both lambda^2 roots are negative. Degenerate surfaces need separate analysis.",
+  "energy_scope": "A negative pair of lambda^2 roots does not imply a positive Hamiltonian; when the reduced D form is positive its frozen quadratic energy is indefinite.",
+  "examples": [
+    {
+      "label": "previous_candidate",
+      "q": "-1/4",
+      "alpha": "-0.264044943820224719101123595505617977528089888",
+      "beta": "0.612359550561797752808988764044943820224719101",
+      "d": "0.75",
+      "vector_kinetic_eigenvalues": [
+        "0.025",
+        "0.153089887640449438202247191011235955056179775"
+      ],
+      "tensor_kinetic_eigenvalues": [
+        "0.602690869922994607824235193791236646182916695",
+        "1.41293413007700539217576480620876335381708331"
+      ],
+      "tensor_gradient_eigenvalues": [
+        "0.5",
+        "1.0"
+      ],
+      "squared_rates": [
+        "-6.25245003008196532125654521709205279670272995",
+        "0.0689637915498552295134259510370069251430969253"
+      ]
+    },
+    {
+      "label": "local_coefficient_counterexample",
+      "q": "1/16",
+      "alpha": "0.0022106109324758842443729903536977491961414791",
+      "beta": "0.073954983922829581993569131832797427652733119",
+      "d": "0.046875",
+      "vector_kinetic_eigenvalues": [
+        "0.0184887459807073954983922829581993569131832797",
+        "0.025"
+      ],
+      "tensor_kinetic_eigenvalues": [
+        "0.113959314749027697934779025437125651923685484",
+        "0.788384435250972302065220974562874348076314516"
+      ],
+      "tensor_gradient_eigenvalues": [
+        "0.5",
+        "1.0"
+      ],
+      "squared_rates": [
+        "-1.21313195932910400525733834966284344987593476",
+        "-0.0246397798013307773513573025110695936023261128"
+      ]
+    }
+  ],
+  "scope": "Anchored-curvature positive-EH family, one polarization, frozen principal gravity. The counterexample is only a local coefficient set: no compatible on-shell background, matter, scalar stability, global action or cosmological history is established."
+}

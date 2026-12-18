@@ -618,6 +618,39 @@ def bordered_constraint_derivative_residual(operator, matrix, constraint):
     return mp.norm(derivative + constraint * matrix) / scale
 
 
+def bordered_original_equations(operator, state, derivative):
+    """Return original gauge-fixed Euler–Lagrange residuals for bordered states.
+
+    Columns of state contain fields, field rates and shifts. Columns of
+    derivative contain their rates. Auxiliary accelerations are immaterial
+    because their Hessian columns are checked to vanish in the reduction.
+    The consistency of a field's stored rate with its interpolated
+    derivative is a separate kinematic residual.
+    """
+    with mp.workdps(operator.dps):
+        system = operator.system
+        n, m = len(system.dynamic_indices), len(system.auxiliary_indices)
+        if state.rows != 2 * n + m or derivative.rows != state.rows or derivative.cols != state.cols:
+            raise HistoryDomainError("Inconsistent bordered state dimensions")
+        q = mp.matrix(len(system.fields), state.cols)
+        dq = mp.matrix(len(system.fields), state.cols)
+        ddq = mp.matrix(len(system.fields), state.cols)
+        for i, index in enumerate(system.dynamic_indices):
+            q[index, :] = state[i, :]
+            dq[index, :] = state[n + i, :]
+            ddq[index, :] = derivative[n + i, :]
+        for i, index in enumerate(system.auxiliary_indices):
+            q[index, :] = state[2 * n + i, :]
+            dq[index, :] = derivative[2 * n + i, :]
+        raw = operator.raw_coefficients()
+        inertia = raw["K"] * ddq
+        velocity = (raw["Kdot"] + raw["B"] - raw["B"].T) * dq
+        position = (raw["Bdot"] - raw["D"]) * q
+        residual = inertia + velocity + position
+        scale = max(1, mp.norm(inertia), mp.norm(velocity), mp.norm(position))
+        return residual, mp.norm(residual) / scale
+
+
 class BorderedScalarHistory:
     """Finite-interval basis evolution with the undivided shift constraint.
 

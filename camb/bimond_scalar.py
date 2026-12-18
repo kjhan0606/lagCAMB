@@ -252,6 +252,14 @@ class ScalarUnreducedOperator:
     derivatives: dict
     diagnostics: dict
 
+    def raw_coefficients(self):
+        """Evaluate the original Euler–Lagrange coefficient matrices lazily."""
+        with mp.workdps(self.dps):
+            return {
+                name: self.system._evaluate(f"raw_{name}", matrix, self.background)
+                for name, matrix in self.system.raw_blocks.items()
+            }
+
 
 @dataclass
 class ScalarReconstruction:

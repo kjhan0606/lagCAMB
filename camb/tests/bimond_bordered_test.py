@@ -179,6 +179,24 @@ class BorderedTests(unittest.TestCase):
         with self.assertRaisesRegex(history.HistoryDomainError, "bordered scalar"):
             history.bordered_first_order_matrix(op, mp.mpf("1e30"))
 
+    def test_original_euler_lagrange_equations_at_shift_zero(self):
+        with mp.workdps(60):
+            op = test_operator(mp.mpf("0.5"))
+            op.dps = 60
+            op.system = SimpleNamespace(fields=("x", "y"), dynamic_indices=(0,), auxiliary_indices=(1,))
+            op.raw_coefficients = lambda: dict(
+                K=mp.matrix([[1, 0], [0, 0]]), Kdot=mp.zeros(2),
+                B=mp.matrix([[0, 1], [0, 0]]), Bdot=mp.zeros(2), D=mp.zeros(2),
+            )
+            matrix, _, _, _ = history.bordered_first_order_matrix(op, mp.mpf("1e30"))
+            state = mp.matrix([[0], [0], [3]])
+            residual, relative = history.bordered_original_equations(op, state, matrix * state)
+            self.assertLess(mp.norm(residual), mp.mpf("1e-50"))
+            self.assertLess(relative, mp.mpf("1e-50"))
+            state[1] = 1
+            residual, _ = history.bordered_original_equations(op, state, matrix * state)
+            self.assertGreater(abs(residual[1]), mp.mpf("0.5"))
+
 
 if __name__ == "__main__":
     unittest.main()

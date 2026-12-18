@@ -7,7 +7,8 @@ import sys
 import mpmath as mp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
-from bimond_history import BackgroundHistory, BorderedScalarHistory, bordered_first_order_matrix, first_order_matrix
+from bimond_history import (BackgroundHistory, BorderedScalarHistory, bordered_first_order_matrix,
+                            bordered_original_equations, first_order_matrix)
 from verify_bimond_evolving_dust import END, K, make_action, reduction, validate_corrections
 
 
@@ -49,11 +50,24 @@ with mp.workdps(80):
         path = BorderedScalarHistory(bg, steps=count, stages=2)
         runs.append(path)
         print("BORDERED_STEPS", count, flush=True)
+    equations = []
+    for path in runs:
+        rows = []
+        for time in (mp.mpf(0), bg.end_time / 2, bg.end_time):
+            state, derivative = path.evaluate(time)
+            operator = bg.unreduced_operator(time)
+            residual, scaled = bordered_original_equations(operator, state, derivative)
+            n = operator.blocks["Kd"].rows
+            kinematic = relative(derivative[:n, :], state[n:2 * n, :])
+            rows.append(dict(time=mp.nstr(time, 40), absolute=mp.nstr(mp.norm(residual), 40),
+                             scaled=mp.nstr(scaled, 40), kinematic=mp.nstr(kinematic, 40)))
+        equations.append(rows)
     report = dict(candidate=1, k=K, end=END, checks=checks,
                   relative_endpoint_difference=mp.nstr(relative(runs[0].endpoint_matrices[-1],
                                                                runs[1].endpoint_matrices[-1]), 40),
                   constraint_drift=[mp.nstr(path.maximum_shift_constraint, 40) for path in runs],
                   dense_defect=[mp.nstr(path.maximum_dense_defect_relative, 40) for path in runs],
                   bordered_condition=[mp.nstr(path.maximum_bordered_condition, 40) for path in runs],
+                  original_equations=equations,
                   scope="Numerical diagnostic only; no claim of physical stability or a transfer function.")
     Path("bordered.json").write_text(json.dumps(report, indent=2) + "\n")

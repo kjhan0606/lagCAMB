@@ -33,13 +33,30 @@ def relative_residual(matrix, vector):
 
 
 with mp.workdps(80):
-    params = json.loads(Path("case_01.json").read_text())["parameters"]
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--retuned"):
+        raise ValueError("Expected no arguments or --retuned")
+    retuned = len(sys.argv) == 2
+    candidate = 0 if retuned else 1
+    params = json.loads(Path(f"case_{candidate:02d}.json").read_text())["parameters"]
     prior = json.loads(Path("reference_vector.json").read_text())
     values = {key: mp.mpf(value) for key, value in params.items()}
     action = quadratic_action("vector", trace_interaction=True, sq_interaction=True,
                               combined_argument=True, independent_curvatures=True)
     z = numeric(action.Z0, values)
-    for name, value in zip(("Mbar", "Mprime", "Msecond"), SignedRationalInteraction().jet(z)[:3], strict=True):
+    shift = mp.mpf(0)
+    if retuned:
+        archived = json.loads(Path("retuned_background.json").read_text())["records"][0]
+        if archived["status"] != "local_scalar_operator_evaluated" or not prior.get("retuned"):
+            raise ValueError("Retuned candidate or vector reference was not verified")
+        s, q = values["trace_centre"], values["sq_centre"]
+        hs, hq, hm = (values[name] for name in ("trace_curvature", "sq_curvature", "mixed_curvature"))
+        shift = -(hs*s**2+hq*q**2+2*hm*s*q)/2
+        if abs(shift-mp.mpf(archived["shift"])) > mp.mpf("1e-42"):
+            raise ValueError("Retuned interaction shift differs from archived background")
+        values["dust_density"] = values["twin_mass"] = mp.mpf(archived["refitted_equal_coordinate_density"])
+        if values["dust_density"] <= 0:
+            raise ValueError("Retuned dust density must be positive")
+    for name, value in zip(("Mbar", "Mprime", "Msecond"), SignedRationalInteraction(m0=mp.nstr(shift, 85)).jet(z)[:3], strict=True):
         values[name] = value
     P, S, Q, T = action.fields
     Pd, Sd, Qd, Td = action.time_derivatives
@@ -154,7 +171,9 @@ with mp.workdps(80):
                             twin_momentum_residual=mp.nstr(K[5, 5] * momentum_twin, 45),
                             gauge_invariant_Q_minus_P=expected["gauge_invariant_Q_minus_P"],
                             gauge_invariant_S_minus_T=expected["gauge_invariant_S_minus_T"]))
-    report = dict(candidate=1, time="0", waves=results,
+    report = dict(candidate=candidate, retuned=retuned, interaction_constant_shift=mp.nstr(shift,45),
+                  ordinary_dust_density=mp.nstr(values["dust_density"],45),
+                  twin_comoving_mass=mp.nstr(values["twin_mass"],45), time="0", waves=results,
                   scope="Frozen gravitational principal terms plus conserved transverse pressureless dust; "
                         "no radiation vorticity or time-dependent lower-order evolution.")
     Path("vector_matter.json").write_text(json.dumps(report, indent=2) + "\n")

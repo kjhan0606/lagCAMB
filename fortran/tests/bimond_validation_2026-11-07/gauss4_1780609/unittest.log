@@ -1,0 +1,13 @@
+test_constraint_derivative_through_shift_zero (__main__.BorderedTests.test_constraint_derivative_through_shift_zero) ... ok
+test_evolution_crosses_shift_zero_and_converges (__main__.BorderedTests.test_evolution_crosses_shift_zero_and_converges) ... ok
+test_integrated_history_matches_reduced_history_before_pole (__main__.BorderedTests.test_integrated_history_matches_reduced_history_before_pole) ... ok
+test_matches_schur_equation_away_from_crossing (__main__.BorderedTests.test_matches_schur_equation_away_from_crossing) ... ok
+test_multifield_equivalence_with_time_dependent_couplings (__main__.BorderedTests.test_multifield_equivalence_with_time_dependent_couplings) ... ok
+test_original_euler_lagrange_equations_at_shift_zero (__main__.BorderedTests.test_original_euler_lagrange_equations_at_shift_zero) ... ok
+test_singular_bordered_system_is_rejected (__main__.BorderedTests.test_singular_bordered_system_is_rejected) ... ok
+test_two_auxiliary_shifts (__main__.BorderedTests.test_two_auxiliary_shifts) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.502s
+
+OK

@@ -12,9 +12,15 @@ seed uses a baryon-only GR transfer and is a phenomenological experiment.
   `BackgroundHistory` in `camb/bimond_history.py` accepts the positive
   alpha=beta=1 candidate and the coupled tests use ordinary and twin dust.
   Their results are not interchangeable. The current lagRamses two-sector
-  quasi-static design uses alpha+beta=0, beta=1; its connection to either
-  relativistic candidate must be derived rather than inferred from the name
-  BIMOND or from matching random phases.
+  default quasi-static design uses alpha+beta=0, beta=1. A separate
+  `bimond_rational=.true.` option on the `codex/rar-qumond-amr-history`
+  experimental branch implements the positive-Einstein--Hilbert basic
+  rational static force law on a uniform periodic CPU mesh. Its planar-force
+  and flux checks, 3D prescribed-density convergence, and nonexpanding
+  particle restart are documented in the lagCAMB BIMOND documentation.
+  The option is not a verified cosmological realization of the later
+  independent-curvature action: the full weak-field derivation on that
+  background and its comparison with the implementation remain necessary.
 - Milgrom's symmetric BIMOND fluctuation calculation has equal background
   populations in its stated model. The density-sum and density-difference
   systems behave differently; in its deep-MOND regime the difference
@@ -85,3 +91,18 @@ Astra reviewed the branch labels, sector assumptions, covariance statement,
 and the cited symmetric-BIMOND and khronon results on 2026-12-19. The review
 found no clear error or overstatement. This is a research check, not a proof
 that the current implementation realizes a physically viable cosmology.
+
+## Scope of the experimental positive-EH force match
+
+The added independent-curvature terms are anchored so their value and first
+invariant derivatives vanish at a chosen FLRW background. Their centres are
+fixed parameters, not automatically the Minkowski values. At a different
+background, including zero supplementary invariants, the curvature term may
+have a nonzero constant and nonzero invariant derivatives. This observation
+alone does not prove a different force law; the full field variation and
+background equations must be checked. Existing single-potential checks for
+S3 and constant-coefficient Sq do not establish the full weak-field limit of
+the general centred interaction with spatially varying coefficients. In
+particular, the exact force coefficients, high-acceleration behaviour and
+cosmological AMR evolution need a theory-specific comparison before a
+matched zoom is claimed. Astra independently confirmed this distinction.

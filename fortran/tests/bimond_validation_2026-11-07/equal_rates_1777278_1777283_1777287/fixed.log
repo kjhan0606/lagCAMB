@@ -1,0 +1,27 @@
+/gpfs/kjhan/RAR_QUMOND/builds/lagcamb_z_check_a0036a5/check.py: OK
+source.tar.gz: OK
+source/BIMOND_SOURCE_IDENTITY.txt: OK
+source/camb/camblib.so: OK
+source/fortran/BimondBackground.f90: OK
+source/camb/bimond.py: OK
+source/camb/tests/bimond_test.py: OK
+job.sbatch: OK
+output_policy.txt: OK
+compiler.txt: OK
+build.log: OK
+import.log: OK
+bimond_tests.log: OK
+bimond_background_report.json: OK
+camb_regression.log: OK
+source/fortran/tests/verify_bimond_tensor_principal.py: OK
+bimond_tensor_report.json: OK
+bimond_tensor.log: OK
+1.0 0.0 The state reaches the excluded |Z| <= zmin surface
+1.0 1e-06 1.2331782005857631e-06 1.2331782005857633e-06 10406668.15228086 2.220446049250313e-16
+1.0 -1e-06 -1.2331782005857631e-06 -1.2331782005857633e-06 10407149.226236306 2.220446049250313e-16
+1.1 0.0 The state reaches the excluded |Z| <= zmin surface
+1.1 1e-06 1.3564960206443397e-06 1.3564960206443399e-06 11190848.953069137 2.220446049250313e-16
+1.1 -1e-06 -1.3564960206443397e-06 -1.3564960206443399e-06 11191312.807458654 2.220446049250313e-16
+1.5 0.0 The state reaches the excluded |Z| <= zmin surface
+1.5 1e-06 1.8497673008786447e-06 1.849767300878645e-06 14178522.432161788 2.220446049250313e-16
+1.5 -1e-06 -1.8497673008786447e-06 -1.849767300878645e-06 14178934.829515414 2.220446049250313e-16

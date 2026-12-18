@@ -1,0 +1,27 @@
+/gpfs/kjhan/RAR_QUMOND/builds/lagcamb_z_check_a0036a5/check.py: OK
+source.tar.gz: OK
+source/BIMOND_SOURCE_IDENTITY.txt: OK
+source/camb/camblib.so: OK
+source/fortran/BimondBackground.f90: OK
+source/camb/bimond.py: OK
+source/camb/tests/bimond_test.py: OK
+job.sbatch: OK
+output_policy.txt: OK
+compiler.txt: OK
+build.log: OK
+import.log: OK
+bimond_tests.log: OK
+bimond_background_report.json: OK
+camb_regression.log: OK
+source/fortran/tests/verify_bimond_tensor_principal.py: OK
+bimond_tensor_report.json: OK
+bimond_tensor.log: OK
+1.0 0.0 The state reaches the excluded |Z| <= zmin surface
+1.0 1e-06 1.2331782005857631e-06 1.2331782005857631e-06 10406668.144851383 0.0
+1.0 -1e-06 -1.2331782005857631e-06 -1.2331782005857631e-06 10407149.241730116 0.0
+1.1 0.0 0.0 6.661338147750939e-16 1.1888238418947698e+17 spurious
+1.1 1e-06 1.3564960206443397e-06 1.3564960213104735e-06 11190848.951988984 4.910694073601007e-10
+1.1 -1e-06 -1.3564960206443397e-06 -1.3564960199782059e-06 11191312.82126487 4.910695183824032e-10
+1.5 0.0 Singular or ill-conditioned homogeneous Hessian: condition=inf
+1.5 1e-06 1.8497673008786447e-06 1.849767299546377e-06 14178522.443706136 7.202352048096827e-10
+1.5 -1e-06 -1.8497673008786447e-06 -1.8497673022109123e-06 14178934.802858138 7.202352048096827e-10

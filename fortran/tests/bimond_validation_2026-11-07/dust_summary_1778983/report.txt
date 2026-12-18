@@ -1,0 +1,12 @@
+10 cases growing 12 oscillatory peak 0
+growing 3.0 7.0
+max_real_over_k 2.223210354282171 1693.6063223962421
+100 cases growing 12 oscillatory peak 2
+growing 4.0 8.0
+max_real_over_k 0.30807588859239 169.3663834060046
+1000 cases growing 12 oscillatory peak 2
+growing 3.0 8.0
+max_real_over_k 0.09419580848451083 17.001265777794412
+10000 cases growing 12 oscillatory peak 0
+growing 3.0 8.0
+max_real_over_k 0.1535124732623154 7.373299769277889

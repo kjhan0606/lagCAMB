@@ -1,0 +1,2 @@
+Time evolution at k=10000 with zero initial dust rates for the 12 local kinetic candidates. No simulation snapshots, backups, or claimed physical transfer functions.
+Source job 1779147, mode test. No snapshots or backups.

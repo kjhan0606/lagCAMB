@@ -69,15 +69,28 @@ with mp.workdps(80):
         eq = sp.expand((sp.diff(tuned[2], item) - dt - dz).subs(static, simultaneous=True))
         if eq != 0:
             residuals[str(item)] = sp.sstr(eq)
+    # A constant change in M enters the original FLRW action through the
+    # mixed volume, independent of its expansion rates. Its energy-constraint
+    # change is therefore minus that Lagrangian change at fixed background.
+    volume_coefficient = sp.diff(action.lagrangian0, sy["Mbar"])
+    mixed_volume = sp.sqrt(sy["X"]) * (sy["a"] * sy["b"])**sp.Rational(3, 2)
+    if sp.expand(volume_coefficient - sy["a0bar"]**2 * mixed_volume) != 0:
+        raise ValueError("Mbar does not multiply the expected background volume")
+    if any(sp.diff(volume_coefficient, sy[name]) != 0 for name in ("U", "V", "W")):
+        raise ValueError("Mbar has unexpected background-rate dependence")
     cases = []
     for candidate in (0, 1):
         params = json.loads(Path(f"case_{candidate:02d}.json").read_text())["parameters"]
         values = {key: mp.mpf(value) for key, value in params.items()}
-        cases.append(dict(candidate=candidate, interaction_constant_shift=mp.nstr(-evaluate(offset, values), 45)))
+        shift = -evaluate(offset, values)
+        energy_change = -evaluate(volume_coefficient, values) * shift
+        cases.append(dict(candidate=candidate, interaction_constant_shift=mp.nstr(shift, 45),
+                          fixed_FLRW_energy_constraint_change=mp.nstr(energy_change, 45)))
     report = dict(correction_background_zero=True, correction_tadpole_zero=True,
                   full_quadratic_correction_identity=True, static_equation_residuals=residuals,
                   static_correction_zero=not residuals, cases=cases,
                   scope="Only the centred curvature correction with a separate global M0 shift on common "
-                        "Minkowski. No full vacuum solution, nonlinear rational M limit, "
-                        "existing FLRW background, or cosmological transfer function is established.")
+                        "Minkowski. A constant shift changes the original FLRW energy constraint at fixed "
+                        "background; a new solution is required. No full vacuum solution, nonlinear "
+                        "rational M limit or cosmological transfer function is established.")
     Path("flat_tuning.json").write_text(json.dumps(report, indent=2) + "\n")

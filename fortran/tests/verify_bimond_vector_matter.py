@@ -112,8 +112,33 @@ with mp.workdps(80):
         momentum_twin = rate * mode[5] + mode[3]
         if max(abs(momentum_ordinary), abs(momentum_twin)) > mp.mpf("1e-60"):
             raise ValueError("Dust momentum constraints were not satisfied")
+        # At zero rate the conserved momenta need not vanish. Solve the
+        # static gravitational constraints for each independent unit source;
+        # the displacement itself is linear in time and drops out of the action.
+        static_gravity = -GD[:4, :4]
+        indices = (1, 2, 3)  # P=0, solve for S,Q,T.
+        gauge_fixed = mp.matrix([[static_gravity[i, j] for j in indices] for i in indices])
+        source_checks = []
+        for po, pt in ((mp.mpf(1), mp.mpf(0)), (mp.mpf(0), mp.mpf(1))):
+            source = mp.matrix([0, po, 0, pt])
+            solution = mp.lu_solve(gauge_fixed, mp.matrix([source[i] for i in indices]))
+            position = mp.matrix([0, solution[0], solution[1], solution[2], 0, 0])
+            velocity = mp.matrix([0, 0, 0, 0, po / K[4, 4] - solution[0],
+                                  pt / K[5, 5] - solution[2]])
+            equation = (B - B.T) * velocity - D * position
+            scale = max(1, mp.norm(D) * mp.norm(position), mp.norm(B - B.T) * mp.norm(velocity))
+            error = mp.norm(equation) / scale
+            momenta = [K[4, 4] * (velocity[4] + position[1]),
+                       K[5, 5] * (velocity[5] + position[3])]
+            if error > mp.mpf("1e-60") or max(abs(momenta[0] - po), abs(momenta[1] - pt)) > mp.mpf("1e-60"):
+                raise ValueError("Static sourced transverse dust constraints failed")
+            source_checks.append(dict(ordinary_momentum=mp.nstr(po), twin_momentum=mp.nstr(pt),
+                                      equation_residual=mp.nstr(error, 45),
+                                      S=mp.nstr(solution[0], 45), Q=mp.nstr(solution[1], 45),
+                                      T=mp.nstr(solution[2], 45)))
         results.append(dict(k=int(wave), rate_over_k=expected["rate_over_k"],
                             gauge_residuals=gauge_checks, dust_elimination_residuals=elimination_checks,
+                            zero_rate_sources=source_checks,
                             dust_kinetic_coefficients=[mp.nstr(K[4, 4], 45), mp.nstr(K[5, 5], 45)],
                             mode_residual=mp.nstr(residual, 45),
                             ordinary_momentum_residual=mp.nstr(K[4, 4] * momentum_ordinary, 45),

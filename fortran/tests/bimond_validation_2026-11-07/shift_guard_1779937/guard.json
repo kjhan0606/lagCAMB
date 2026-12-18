@@ -1,0 +1,9 @@
+{
+  "candidate": 1,
+  "k": 10000,
+  "end": "0.00001",
+  "initial_shift": "-25961623.32167539694058045911077295796892",
+  "final_shift": "154305584.0169248540279057862952871959991",
+  "sampled_crossing_rejected": true,
+  "limitation": "Sign sampling cannot exclude all singularities between samples."
+}

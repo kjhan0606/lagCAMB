@@ -1,0 +1,8 @@
+test_history_rejects_crossing_between_collocation_samples (__main__.ShiftCrossingTests.test_history_rejects_crossing_between_collocation_samples) ... ok
+test_non_crossing_history_and_singular_endpoint (__main__.ShiftCrossingTests.test_non_crossing_history_and_singular_endpoint) ... ok
+test_recorded_crossing (__main__.ShiftCrossingTests.test_recorded_crossing) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.004s
+
+OK

@@ -1,0 +1,26 @@
+{
+  "candidate": 1,
+  "time": "0",
+  "k": "10000",
+  "raw_fields": [
+    "Q",
+    "S",
+    "R_shift"
+  ],
+  "canonical_sources": [
+    "0",
+    "vector_p_ordinary + vector_p_twin",
+    "-vector_p_twin"
+  ],
+  "euler_lagrange_identity": true,
+  "matrix_reference_relative_errors": {
+    "kinetic": "1.00170385095424991990862265978678714761453926e-80",
+    "mixed": "8.5929983505026128079355944021410295089621362e-48",
+    "potential": "1.4412602605431254872264813537397441736762234e-45"
+  },
+  "kinetic_dot_norm": "111.2738528852890829937321939597526496659404",
+  "mixed_dot_norm": "1676161.69829986757505983253244528477774845544",
+  "background_energy_residual": "3.34300624752787858500377717681469579398516015e-82",
+  "background_tadpole_residual": "6.11047424804187805695124320658162663894817906e-77",
+  "scope": "Exact unreduced local vector action and background derivatives. No evolution, primordial mode, radiation vorticity or transfer function."
+}

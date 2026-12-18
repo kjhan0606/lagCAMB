@@ -456,6 +456,23 @@ class CollocationStep:
         return value, derivative
 
 
+def check_shift_samples(samples):
+    """Reject a sampled determinant sign change in the eliminated shifts.
+
+    The shift matrix is continuous on an admitted background branch. A sign
+    change proves a zero between samples, where the Schur reduction fails.
+    Matching signs do not rule out an even number of zeros between samples.
+    """
+    previous = None
+    for time, operator in samples:
+        determinant = mp.det(operator.blocks["Ay"])
+        if not mp.isfinite(determinant) or determinant == 0:
+            raise HistoryDomainError(f"Singular shift block at time {time}")
+        if previous is not None and mp.sign(determinant) != mp.sign(previous):
+            raise HistoryDomainError("Shift determinant changes sign within the scalar step; reduction is singular")
+        previous = determinant
+
+
 class ScalarHistory:
     """Gauss-Legendre history of the full scalar fundamental matrix.
 
@@ -463,7 +480,8 @@ class ScalarHistory:
     The last half of the coordinates are derivatives with respect to tau=H_ref*t;
     k is the constant dimensionless comoving wavenumber of cos(kz)/sin(kz).
     Endpoint order is twice the number of stages. The dense polynomial has
-    lower order and its differential defect is measured separately.
+    lower order and its differential defect is measured separately. Sampled
+    shift determinants reject sign changes but cannot exclude all zeros.
     """
 
     def __init__(self, background, *, steps, stages=6):
@@ -487,6 +505,9 @@ class ScalarHistory:
             self.endpoint_matrices.append(fundamental.copy())
             for index in range(steps):
                 start = index * width
+                stage_times = [start + node * width for node in nodes]
+                sample_times = sorted(set([start, start + width / 2, start + width, *stage_times]))
+                check_shift_samples([(time, background.operator(time)) for time in sample_times])
                 operators = [first_order_matrix(background.operator(start + node * width)) for node in nodes]
                 block = mp.eye(size * stages)
                 rhs = mp.matrix(size * stages, size)

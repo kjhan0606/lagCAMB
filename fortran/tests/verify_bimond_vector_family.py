@@ -107,7 +107,11 @@ examples = []
 with mp.workdps(70):
     for label,qvalue in (("previous_candidate",-sp.Rational(1,4)),("local_coefficient_counterexample",sp.Rational(1,16))):
         sample = {r:1/sp.sqrt(2),x:sp.sqrt(2),m:sp.Rational(1,4),l:sp.Rational(1,40),q:qvalue}
-        numeric = lambda expr: mp.mpf(str(sp.N(expr.subs(sample),75)))
+        def numeric(expr):
+            value = sp.simplify(expr.subs(sample))
+            if value.free_symbols:
+                raise ValueError(f"Numerical example has unresolved symbols {value.free_symbols}: {value}")
+            return mp.mpf(str(sp.N(value,75)))
         p4n,p2n,p0n = map(numeric,(p4,p2,p0))
         discriminant = p2n**2-4*p4n*p0n
         roots = [(-p2n+sign*mp.sqrt(discriminant))/(2*p4n) for sign in (-1,1)]

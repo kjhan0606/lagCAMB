@@ -32,8 +32,11 @@ def matrix_rows(matrix):
 
 with mp.workdps(80):
     candidate = int(sys.argv[1]) if len(sys.argv) > 1 else 1
-    if candidate not in (0, 1) or len(sys.argv) > 2:
-        raise ValueError("Select archived candidate 0 or 1")
+    retuned = len(sys.argv) == 3 and sys.argv[2] == "--retuned"
+    if candidate not in (0, 1) or len(sys.argv) > 3 or (len(sys.argv) == 3 and not retuned):
+        raise ValueError("Select archived candidate 0 or 1, optionally followed by --retuned")
+    if retuned and candidate != 0:
+        raise ValueError("Only the positive-density retuned candidate 0 is admitted")
     params = json.loads(Path(f"case_{candidate:02d}.json").read_text())["parameters"]
     values = {key: mp.mpf(value) for key, value in params.items()}
     action = quadratic_action("vector", trace_interaction=True, sq_interaction=True,
@@ -55,7 +58,15 @@ with mp.workdps(80):
         if abs(difference) > mp.mpf("1e-65") * max(1, abs(invariant)):
             raise ValueError(f"The initial {centre} is not anchored to its invariant")
         offsets[centre] = mp.nstr(difference, 45)
-    for name, value in zip(("Mbar", "Mprime", "Msecond"), SignedRationalInteraction().jet(z)[:3], strict=True):
+    shift = mp.mpf(0)
+    if retuned:
+        s, q = values["trace_centre"], values["sq_centre"]
+        hs, hq, hm = (values[name] for name in ("trace_curvature", "sq_curvature", "mixed_curvature"))
+        shift = -(hs*s**2+hq*q**2+2*hm*s*q)/2
+        prior = json.loads(Path("retuned_background.json").read_text())["records"][candidate]
+        if prior["status"] != "local_scalar_operator_evaluated" or abs(shift-mp.mpf(prior["shift"])) > mp.mpf("1e-42"):
+            raise ValueError("Retuned shift does not agree with the archived positive-density background")
+    for name, value in zip(("Mbar", "Mprime", "Msecond"), SignedRationalInteraction(m0=mp.nstr(shift, 85)).jet(z)[:3], strict=True):
         values[name] = value
     values["k"] = mp.mpf(10000)
     P, S, Q, T = action.fields
@@ -187,7 +198,8 @@ with mp.workdps(80):
                           unfixed_gauge_residuals=gauge_checks, growing_modes=mode_checks,
                           scaled_squared_rates=[dict(real=mp.nstr(mp.re(x), 45),
                                                      imag=mp.nstr(mp.im(x), 45)) for x in squared_rates]))
-    report = dict(candidate=candidate, time="0", k="10000", z=mp.nstr(z, 45),
+    report = dict(candidate=candidate, retuned=retuned, interaction_constant_shift=mp.nstr(shift, 45),
+                  time="0", k="10000", z=mp.nstr(z, 45),
                   supplementary_centre_offsets=offsets,
                   supplementary_first_order_zero=first_order_zero,
                   variables=["Q", "S", "T"], gauge="P=0",
@@ -206,7 +218,7 @@ with mp.workdps(80):
     reference = Path("reference_vector.json")
     if candidate == 0 and reference.is_file():
         prior = json.loads(reference.read_text())
-        assert prior["candidate"] == 1
+        assert prior["candidate"] == (0 if retuned else 1)
         differences = []
         for actual, expected in zip(roots, prior["principal_frozen_coefficients"], strict=True):
             assert actual["k"] == expected["k"]
@@ -216,5 +228,7 @@ with mp.workdps(80):
         max_difference = max(differences)
         if max_difference > mp.mpf("1e-40"):
             raise ValueError("Candidates 0 and 1 disagree in their initial principal roots")
-        report["maximum_absolute_root_difference_from_candidate_1"] = mp.nstr(max_difference, 45)
+        key = ("maximum_absolute_root_difference_from_reference" if retuned
+               else "maximum_absolute_root_difference_from_candidate_1")
+        report[key] = mp.nstr(max_difference, 45)
     Path("vector_structure.json").write_text(json.dumps(report, indent=2) + "\n")

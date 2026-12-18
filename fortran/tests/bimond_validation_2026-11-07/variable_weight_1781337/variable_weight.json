@@ -1,0 +1,29 @@
+{
+  "trace_weight": {
+    "pointwise_invariant": "0",
+    "constant_weight_residuals": {},
+    "spatial_momenta": {},
+    "projected_spatial_momenta": {
+      "ordinary": "0",
+      "twin": "0"
+    }
+  },
+  "sq_weight": {
+    "pointwise_invariant": "0",
+    "constant_weight_residuals": {},
+    "spatial_momenta": {},
+    "projected_spatial_momenta": {
+      "ordinary": "0",
+      "twin": "0"
+    }
+  },
+  "base_static_Z2": "ordinary_gradient**2/a0bar**2 - 2*ordinary_gradient*twin_gradient/a0bar**2 + twin_gradient**2/a0bar**2",
+  "base_static_dZ2_dz": "2*ordinary_curvature*ordinary_gradient/a0bar**2 - 2*ordinary_curvature*twin_gradient/a0bar**2 - 2*ordinary_gradient*twin_curvature/a0bar**2 + 2*twin_curvature*twin_gradient/a0bar**2",
+  "independent_static_3d": {
+    "independent_metric_spatial_derivatives": 30,
+    "sq_first_variation": "0",
+    "trace_first_variation": "0",
+    "interpretation": "All spatial metric derivatives are varied before the static background is imposed."
+  },
+  "interpretation": "For weight w(z)=M'(Z(z)), the extra Euler-Lagrange term is -w_z times each spatial momentum, in addition to w times the constant-weight residual. The projected momenta correspond only to variations within the static ansatz. A full relativistic nonlinear solution and physical force law require further analysis."
+}

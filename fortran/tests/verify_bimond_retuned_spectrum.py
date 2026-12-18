@@ -39,8 +39,9 @@ with mp.workdps(80):
                 op = system.evaluate(values, dps=precision, tolerance="1e-30", max_condition="1e40")
                 result = spectrum(op, k, currents=True, excitation=True)
                 # Reconstruct the fastest reduced eigenmode in the original
-                # retained fields. reconstruct() differentiates the evolving
-                # algebraic shift rather than assuming shift_dot=lambda*shift.
+                # retained fields and differentiate the evolving algebraic
+                # shift rather than assuming shift_dot=lambda*shift. The
+                # omitted lapse density is not needed for these retained rows.
                 n = op.kinetic.rows
                 generator = mp.zeros(2*n)
                 generator[:n,n:] = mp.eye(n)
@@ -49,16 +50,24 @@ with mp.workdps(80):
                 roots, vectors = mp.eig(generator, left=False, right=True)
                 fastest = max(range(len(roots)), key=lambda i: mp.re(roots[i]))
                 mode, rate = vectors[:n,fastest], k*roots[fastest]
-                reconstructed = op.reconstruct(mode,rate*mode,rate**2*mode,
-                                               shift_acceleration=[mp.mpf(0)]*len(system.auxiliary_indices))
-                raw_inertia = op.raw["K"]*reconstructed.raw_acceleration
-                raw_rate = (op.raw["Kdot"]+op.raw["B"]-op.raw["B"].T)*reconstructed.raw_velocity
-                raw_field = (op.raw["Bdot"]-op.raw["D"])*reconstructed.raw_position
+                velocity,acceleration = rate*mode,rate**2*mode
+                C,E = op.blocks["C"],op.blocks["E"]
+                common = -op.auxiliary_inverse*(C.T*velocity+E.T*mode)
+                common_dot = -op.auxiliary_inverse*(op.derivatives["C"].T*velocity+C.T*acceleration
+                              +op.derivatives["E"].T*mode+E.T*velocity+op.derivatives["Ay"]*common)
+                raw_position,raw_velocity,raw_acceleration = (mp.matrix(len(system.fields),1) for _ in range(3))
+                for i,index in enumerate(system.dynamic_indices):
+                    raw_position[index],raw_velocity[index],raw_acceleration[index] = mode[i],velocity[i],acceleration[i]
+                for i,index in enumerate(system.auxiliary_indices):
+                    raw_position[index],raw_velocity[index] = common[i],common_dot[i]
+                raw_inertia = op.raw["K"]*raw_acceleration
+                raw_rate = (op.raw["Kdot"]+op.raw["B"]-op.raw["B"].T)*raw_velocity
+                raw_field = (op.raw["Bdot"]-op.raw["D"])*raw_position
                 raw_error = mp.norm(raw_inertia+raw_rate+raw_field)/max(
                     1,mp.norm(raw_inertia),mp.norm(raw_rate),mp.norm(raw_field))
-                shift_error = mp.norm(op.blocks["Ay"]*reconstructed.shift
+                shift_error = mp.norm(op.blocks["Ay"]*common
                                       +op.blocks["C"].T*(rate*mode)+op.blocks["E"].T*mode)
-                shift_error /= max(1,mp.norm(op.blocks["Ay"])*mp.norm(reconstructed.shift),
+                shift_error /= max(1,mp.norm(op.blocks["Ay"])*mp.norm(common),
                                    mp.norm(op.blocks["C"])*mp.norm(rate*mode),mp.norm(op.blocks["E"])*mp.norm(mode))
                 if max(raw_error,shift_error) > mp.mpf("1e-28"):
                     raise ValueError("Fastest mode does not satisfy the original retained equations")

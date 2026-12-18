@@ -33,10 +33,10 @@ with mp.workdps(80):
         raise ValueError("Scalar background has an invalid auxiliary constraint")
     if retuned:
         from bimond_retuned_fixture import retuned_fixture
-        params, interaction, shift = retuned_fixture(system)
+        params, interaction, interaction_shift = retuned_fixture(system)
     else:
         params = json.loads(Path("case_01.json").read_text())["parameters"]
-        interaction, shift = None, mp.mpf(0)
+        interaction, interaction_shift = None, mp.mpf(0)
     vector = vector_routhian(make_action("vector"), system)
     Bddot, Ddot = vector.bordered_derivatives(system)
     expressions = (vector.kinetic, vector.mixed, vector.potential, vector.kinetic_dot,
@@ -104,7 +104,9 @@ with mp.workdps(80):
             or constraint_differences[1] > mp.mpf("1e-5")
             or constraint_differences[1] > constraint_differences[0] * mp.mpf("0.4")):
         raise ValueError("Original shift-constraint finite difference did not converge")
-    report = dict(candidate=0 if retuned else 1, retuned=retuned, interaction_constant_shift=mp.nstr(shift,45),
+    report = dict(candidate=0 if retuned else 1, retuned=retuned,
+                  interaction_constant_shift=mp.nstr(interaction_shift,45),
+                  initial_common_shift=mp.nstr(shift,45),
                   time=mp.nstr(time, 45), k=10000,
                   difference_steps=[mp.nstr(step, 45), mp.nstr(step / 2, 45)],
                   derivative_errors=[[mp.nstr(v, 45) for v in row] for row in errors],

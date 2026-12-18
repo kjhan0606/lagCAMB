@@ -19,6 +19,18 @@ collocation points. Equal sampled signs do not exclude an even number
 of zeros between samples. Resolving the crossing requires an independent
 formulation that does not divide by the vanishing coefficient.
 
+`BorderedScalarHistory` is an experimental implementation of that
+approach. It evolves the fields, their rates and the shifts together,
+using the differentiated shift constraint and the full bordered matrix.
+The initial shift block must still be invertible to construct independent
+basis states. The implementation measures the original constraint drift,
+the differentiated-constraint residual and the collocation defect. The
+`bordered_original_equations` diagnostic also evaluates the original
+gauge-fixed Euler–Lagrange equations without eliminating the shifts.
+Synthetic systems pass through a vanishing shift coefficient and agree
+with an analytic solution. These tests do not establish convergence on
+a physical BIMOND background, physical stability or a transfer function.
+
 Take cold single-stream twin particles labelled by uniform coordinate
 position q. Write the longitudinal trajectory as
 z = q − D sin(kq)/k. The coordinate number contrast is D cos(kq).

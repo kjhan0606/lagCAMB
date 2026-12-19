@@ -1,0 +1,28 @@
+REDUCTION_READY 1
+BLOCKS_READY 1
+ISOTROPIC_IDENTITY 1
+SHIFT_NEGATIVES 1 1
+1 ordinary [0, 1, 0] [0, 1, 0] k>=10
+1 twin [0, 1, 0] [0, 1, 0] k>=10
+1 equal_expansion [0, 1, 0] [0, 1, 0] k>=10
+1 opposite_expansion [0, 1, 0] [0, 1, 0] k>=10
+1 both_expansions [0, 2, 0] [0, 2, 0] k>=10
+1 expansions_and_lapse [1, 2, 0] [1, 2, 0] k>=10
+1 shear [1, 0, 0] [0, 1, 0] k>=10
+1 spatial [1, 2, 0] [1, 2, 0] k>=10
+1 metric [2, 2, 0] [2, 2, 0] k>=10
+1 all [3, 2, 0] [3, 2, 0] k>=10
+REDUCTION_READY -1
+BLOCKS_READY -1
+ISOTROPIC_IDENTITY -1
+SHIFT_NEGATIVES -1 0
+-1 ordinary [0, 1, 0] [0, 1, 0] k>0
+-1 twin [1, 0, 0] [0, 1, 0] k>0
+-1 equal_expansion [0, 1, 0] [0, 1, 0] k>0
+-1 opposite_expansion [1, 0, 0] [0, 1, 0] k>0
+-1 both_expansions [1, 1, 0] [1, 1, 0] k>0
+-1 expansions_and_lapse [1, 2, 0] [1, 2, 0] k>0
+-1 shear [1, 0, 0] [0, 1, 0] k>0
+-1 spatial [2, 1, 0] [1, 2, 0] k>=10
+-1 metric [2, 2, 0] [2, 2, 0] k>0
+-1 all [3, 2, 0] [3, 2, 0] k>0

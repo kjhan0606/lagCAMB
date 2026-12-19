@@ -1,0 +1,9 @@
+test_exact_signs (test_bimond_scalar_band.BandTests.test_exact_signs) ... ok
+test_inertia_subtracts_shift (test_bimond_scalar_band.BandTests.test_inertia_subtracts_shift) ... ok
+test_log_and_radical_coefficients (test_bimond_scalar_band.BandTests.test_log_and_radical_coefficients) ... ok
+test_singularities_limit_the_claim (test_bimond_scalar_band.BandTests.test_singularities_limit_the_claim) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.067s
+
+OK

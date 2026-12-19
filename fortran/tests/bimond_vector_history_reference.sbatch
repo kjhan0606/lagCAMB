@@ -22,7 +22,8 @@ trap 'touch FAILED' ERR
 files=(fortran/tests/bimond_vector_reference.py camb/bimond_{history,scalar,symbolic,vector_evolution}.py "$runner" fortran/tests/verify_bimond_vector_history.py
     fortran/tests/verify_bimond_{independent_curvatures,combined_argument,sq_interaction,trace_interaction,scalar_history,scalar_operator}.py
     fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/case_01.json
-    fortran/tests/bimond_validation_2026-11-07/vector_history_refined_1782216/vector_history.json)
+    fortran/tests/bimond_validation_2026-11-07/vector_history_refined_1782216/vector_history.json
+    fortran/tests/bimond_validation_2026-11-07/vector_history_graded_1782633/vector_history.json)
 git -C "$repo" archive "$rev" "${files[@]}" | tar xf -
 cp fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/case_01.json .
 echo "$rev" >revision.txt

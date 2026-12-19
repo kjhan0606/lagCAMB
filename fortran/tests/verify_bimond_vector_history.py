@@ -32,11 +32,12 @@ def number(value):
 
 
 with mp.workdps(80):
-    valid = ("--retuned-growth", "--refine-original")
+    valid = ("--retuned-growth", "--refine-original", "--graded-original")
     if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] not in valid):
-        raise ValueError("Expected no arguments, --retuned-growth or --refine-original")
+        raise ValueError("Expected no arguments, --retuned-growth, --refine-original or --graded-original")
     retuned = len(sys.argv) == 2 and sys.argv[1] == "--retuned-growth"
     refine_original = len(sys.argv) == 2 and sys.argv[1] == "--refine-original"
+    graded_original = len(sys.argv) == 2 and sys.argv[1] == "--graded-original"
     system, ok = reduction(make_action("scalar", include_matter=True), trace=True)
     if not ok:
         raise ValueError("Scalar background auxiliary gate failed")
@@ -95,7 +96,6 @@ with mp.workdps(80):
         return absolute, absolute / scale
 
     def evolve(steps):
-        width = background.end_time / steps
         state = initial.copy()
         endpoint_states = [state.copy()]
         max_stage = max_endpoint = max_dense = max_dense_constraint = max_linear = max_condition = mp.mpf(0)
@@ -104,7 +104,13 @@ with mp.workdps(80):
         intervals = []
         for index in range(steps):
             print(f"VECTOR_HISTORY steps={steps} step={index + 1}/{steps}", flush=True)
-            start = index * width
+            if graded_original:
+                start = background.end_time * (mp.mpf(index) / steps)**2
+                end = background.end_time * (mp.mpf(index + 1) / steps)**2
+            else:
+                start = background.end_time * index / steps
+                end = background.end_time * (index + 1) / steps
+            width = end - start
             times = [start + node * width for node in nodes]
             points = [point(t) for t in times]
             block, right = mp.eye(18), mp.zeros(18, 1)
@@ -138,16 +144,21 @@ with mp.workdps(80):
                 max_original = max(max_original, original)
                 interval_original = max(interval_original,original)
                 state += width * weight * derivatives[i]
-            end = (index + 1) * width
             absolute, scaled = constraint_error(point(end)[1], state)
             max_endpoint, max_absolute_endpoint = max(max_endpoint, scaled), max(max_absolute_endpoint, absolute)
             endpoint_states.append(state.copy())
             # Three-stage Gauss includes the midpoint; use off-node points.
+            component_defects = mp.zeros(6, 1)
             for fraction in (mp.mpf("0.25"), mp.mpf("0.75")):
                 probe = start + width * fraction
                 dense_state, dense_derivative = step.evaluate(probe)
                 dense_point = point(probe)
                 defect = relative(dense_derivative, dense_point[0] * dense_state)
+                dense_rhs = dense_point[0] * dense_state
+                for component in range(6):
+                    den = max(1, abs(dense_derivative[component]), abs(dense_rhs[component]))
+                    component_defects[component] = max(component_defects[component],
+                                                        abs(dense_derivative[component] - dense_rhs[component]) / den)
                 max_dense = max(max_dense,defect)
                 interval_dense = max(interval_dense,defect)
                 absolute, scaled = constraint_error(dense_point[1], dense_state)
@@ -157,9 +168,11 @@ with mp.workdps(80):
             midpoint = point(start+width/2)
             Kmid,Bmid,Dmid,Kdmid,Bdmid,_,_ = midpoint[3]
             algebraic = (Bdmid-Dmid)[1,1]
+            matrix_change = relative(point(start)[0], point(end)[0])
             intervals.append(dict(start=start,end=end,max_stage_constraint=interval_stage,
                                   max_original_equation_residual=interval_original,
                                   max_dense_defect=interval_dense,max_dense_constraint=interval_dense_constraint,
+                                  dense_component_defects=list(component_defects),matrix_relative_change=matrix_change,
                                   common_shift_coefficient=algebraic,
                                   bordered_condition=midpoint[2]["bordered_condition"]))
         return dict(steps=steps, max_stage_constraint=max_stage, max_endpoint_constraint=max_endpoint,
@@ -170,7 +183,7 @@ with mp.workdps(80):
                     endpoint_states=endpoint_states,intervals=intervals)
 
     histories = []
-    for steps in ((8, 16, 32) if refine_original else (2, 4, 8)):
+    for steps in ((8, 16, 32) if refine_original or graded_original else (2, 4, 8)):
         result = evolve(steps)
         if refine_original and steps == 8:
             prior_path = Path("fortran/tests/bimond_validation_2026-11-07/vector_history_1781597/vector_history.json")
@@ -203,6 +216,30 @@ with mp.workdps(80):
                                 common_endpoint_changes=changes, scaled_vector_state_changes=scaled_changes))
     for result in histories:
         result["endpoint_states"] = [list(state) for state in result["endpoint_states"]]
+    uniform_comparison = None
+    if graded_original:
+        uniform_path = Path("fortran/tests/bimond_validation_2026-11-07/vector_history_refined_1782216/vector_history.json")
+        uniform = json.loads(uniform_path.read_text())
+        if uniform["candidate"] != 1 or uniform["retuned"] or uniform["end"] != "0.00001":
+            raise ValueError("Uniform reference is not the expected sourced fixture")
+        ref, = [row for row in uniform["histories"] if row["steps"] == 32]
+        uniform_comparison = []
+        for result in histories:
+            steps = result["steps"]
+            samples = []
+            for i, state in enumerate(result["endpoint_states"]):
+                numerator = i * i * 32
+                if numerator % (steps * steps):
+                    continue
+                j = numerator // (steps * steps)
+                expected = mp.matrix([mp.mpf(v) for v in ref["endpoint_states"][j]])
+                actual = mp.matrix(state)
+                a, b = scaled_state(actual), scaled_state(expected)
+                samples.append(dict(graded_index=i,uniform_index=j,
+                                    relative_change=relative(actual,expected),
+                                    scaled_state_change=mp.norm(a-b)/max(mp.mpf("1e-70"),mp.norm(a),mp.norm(b))))
+            uniform_comparison.append(dict(steps=steps,common_endpoints=samples))
+    frozen_endpoint = mp.expm(initial_matrix * background.end_time) * initial
     growth = None
     if retuned:
         def relative_metric_norm(state):
@@ -216,6 +253,9 @@ with mp.workdps(80):
                       note="The actual finite-k constrained initial shift is reconstructed; the frozen "
                            "principal mode supplies relative metric positions and velocities only.")
     report = dict(candidate=0 if retuned else 1, retuned=retuned, refine_original=refine_original,
+                  time_mesh="quadratic" if graded_original else "uniform",uniform_comparison=uniform_comparison,
+                  frozen_matrix_endpoint_difference=relative(mp.matrix(histories[-1]["endpoint_states"][-1]),
+                                                              frozen_endpoint),
                   interaction_constant_shift=shift,
                   k=10000, end=background.end_time, sources=list(source), growth=growth,
                   initial=list(initial), histories=histories, refinements=refinements,

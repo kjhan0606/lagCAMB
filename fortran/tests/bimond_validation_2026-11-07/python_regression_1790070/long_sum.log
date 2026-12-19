@@ -1,0 +1,7 @@
+test_long_sum_real_complex_and_precision_reuse (__main__.ScalarSumTest.test_long_sum_real_complex_and_precision_reuse) ... ok
+test_matrix_and_small_sum_keep_shapes (__main__.ScalarSumTest.test_matrix_and_small_sum_keep_shapes) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 1.037s
+
+OK

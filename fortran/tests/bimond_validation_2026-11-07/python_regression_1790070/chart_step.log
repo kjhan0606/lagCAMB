@@ -1,0 +1,11 @@
+test_auxiliary_transport_error (test_bimond_chart_step.ChartStep.test_auxiliary_transport_error) ... ok
+test_delayed_force (test_bimond_chart_step.ChartStep.test_delayed_force) ... ok
+test_fixed_currents_need_nontrivial_scalar_combination (test_bimond_chart_step.ChartStep.test_fixed_currents_need_nontrivial_scalar_combination) ... ok
+test_named_history (test_bimond_chart_step.ChartStep.test_named_history) ... ok
+test_no_intermediate_reset (test_bimond_chart_step.ChartStep.test_no_intermediate_reset) ... ok
+test_singular (test_bimond_chart_step.ChartStep.test_singular) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.100s
+
+OK

@@ -1,0 +1,19 @@
+test_coincident_cones (test_bimond_characteristics.CharacteristicTest.test_coincident_cones) ... ok
+test_equal_metric_limit (test_bimond_characteristics.CharacteristicTest.test_equal_metric_limit) ... ok
+test_indefinite_gradient (test_bimond_characteristics.CharacteristicTest.test_indefinite_gradient) ... ok
+test_near_coincident_vector_against_shift_solve (test_bimond_characteristics.CharacteristicTest.test_near_coincident_vector_against_shift_solve) ... ok
+test_open_boundaries (test_bimond_characteristics.CharacteristicTest.test_open_boundaries) ... ok
+test_ordinary_propagator (test_bimond_characteristics.CharacteristicTest.test_ordinary_propagator) ... ok
+test_unequal_cones (test_bimond_characteristics.CharacteristicTest.test_unequal_cones) ... ok
+test_unresolved_cones (test_bimond_characteristics.CharacteristicTest.test_unresolved_cones) ... ok
+test_window_against_unreduced_tensors_and_shift (test_bimond_characteristics.CharacteristicTest.test_window_against_unreduced_tensors_and_shift) ... ok
+test_offset_and_domain (test_bimond_characteristics.InteractionTest.test_offset_and_domain) ... ok
+test_signed_primitive (test_bimond_characteristics.InteractionTest.test_signed_primitive) ... ok
+test_equal_sector_limit_and_domains (test_bimond_characteristics.SphericalTest.test_equal_sector_limit_and_domains) ... ok
+test_fluxes_and_sector_signs (test_bimond_characteristics.SphericalTest.test_fluxes_and_sector_signs) ... ok
+test_ordinary_source (test_bimond_characteristics.SphericalTest.test_ordinary_source) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.117s
+
+OK

@@ -32,9 +32,9 @@ def number(value):
 
 
 with mp.workdps(80):
-    valid = ("--retuned-growth", "--refine-original", "--graded-original")
+    valid = ("--retuned-growth", "--refine-original", "--graded-original", "--reference-original")
     if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] not in valid):
-        raise ValueError("Expected no arguments, --retuned-growth, --refine-original or --graded-original")
+        raise ValueError(f"Expected no arguments or one of {valid}")
     retuned = len(sys.argv) == 2 and sys.argv[1] == "--retuned-growth"
     refine_original = len(sys.argv) == 2 and sys.argv[1] == "--refine-original"
     graded_original = len(sys.argv) == 2 and sys.argv[1] == "--graded-original"
@@ -89,6 +89,12 @@ with mp.workdps(80):
     initial[4] = -(initial_constraint * initial)[0] / shift_coefficient
     if abs((initial_constraint * initial)[0]) > mp.mpf("1e-30"):
         raise ValueError("Initial vector constraint is not satisfied")
+
+    if sys.argv[1:] == ["--reference-original"]:
+        from bimond_vector_reference import integrate_reference
+
+        integrate_reference(point, initial, background.end_time, source)
+        sys.exit(0)
 
     def constraint_error(constraint, state):
         absolute = abs((constraint * state)[0])

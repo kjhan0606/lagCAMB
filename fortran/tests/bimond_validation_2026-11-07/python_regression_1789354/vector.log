@@ -1,0 +1,12 @@
+test_collocation_evolves_across_zero_shift_coefficient (__main__.BorderedVectorTest.test_collocation_evolves_across_zero_shift_coefficient) ... VECTOR_CROSSING_AUDIT coarse 0.000000145591718829808898977130339222833053855474503384485853745347 3.11150763893057085357203202689006212029512608436058356655056e-61 0.000186595014181221077772801910732945215703836393491565905358764 fine 0.00000000162968089581411645892760259430154684327735306798894418070272 3.26162423554564225440226164222247739802866286913236610704203e-61 0.0000114979533643011543945177758359012095846939244814423032695587
+ok
+test_general_time_dependent_action_against_direct_variation (__main__.BorderedVectorTest.test_general_time_dependent_action_against_direct_variation) ... ok
+test_refuses_singular_bordered_system (__main__.BorderedVectorTest.test_refuses_singular_bordered_system) ... ok
+test_regular_crossing_of_zero_shift_coefficient (__main__.BorderedVectorTest.test_regular_crossing_of_zero_shift_coefficient) ... ok
+test_rejects_singular_crossing_and_nonfinite_limits (__main__.BorderedVectorTest.test_rejects_singular_crossing_and_nonfinite_limits) ... ok
+test_time_dependent_action_with_conserved_sources (__main__.BorderedVectorTest.test_time_dependent_action_with_conserved_sources) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.934s
+
+OK

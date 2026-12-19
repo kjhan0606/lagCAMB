@@ -1,0 +1,15 @@
+........Using kmax=1.2 with Halofit non-linear models may give inaccurate results
+..........
+----------------------------------------------------------------------
+Ran 18 tests in 167.058s
+
+OK
+Note: redshifts have been re-sorted (earliest first)
+Note: redshifts have been re-sorted (earliest first)
+Note: redshifts have been re-sorted (earliest first)
+Note: redshifts have been re-sorted (earliest first)
+Note: redshifts have been re-sorted (earliest first)
+Sympy:  1.14.0
+All symbolic relation tests OK
+Warning: power spectrum lmax is less than 2*lmax
+Warning: power spectrum lmax is less than 2*lmax

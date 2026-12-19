@@ -103,6 +103,30 @@ class CharacteristicTest(unittest.TestCase):
         for root in history.tensor_characteristics(p):
             self.assertAlmostEqual(float(root), 1)
 
+    def test_unresolved_cones(self):
+        with mp.workdps(60):
+            for step in ("1e-80", "-1e-80"):
+                for metric in ((0, 0, step), (step, 1, 1)):
+                    with self.assertRaisesRegex(history.HistoryDomainError, "Increase working precision"):
+                        history.positive_eh_tensor_vector(metric, "0.25")
+            # Subtracting log(a) from log(b) first can also erase a small separation.
+            self.assertIsNone(history.tensor_vector_window(("-1e-80", 1, 1)))
+
+    def test_near_coincident_vector_against_shift_solve(self):
+        for step in ("1e-50", "-1e-50"):
+            for derivative in ("0.25", "0.5"):
+                with mp.workdps(160):
+                    x = mp.exp(mp.mpf(step))
+                    m = mp.sqrt(x) * mp.mpf(derivative)
+                    block = mp.matrix([[1 - m, m], [m, 1 / x - m]])
+                    source = mp.matrix([0, m * (1 - 1 / x**2)])
+                    expected = -mp.fdot(source, mp.lu_solve(block, source))
+                    determinant = mp.det(block)
+                with mp.workdps(60):
+                    p = history.positive_eh_tensor_vector((0, 0, step), derivative)
+                    self.assertLess(abs(p.vector_shift_determinant / determinant - 1), mp.mpf("1e-55"))
+                    self.assertLess(abs(p.vector_relative_kinetic / expected - 1), mp.mpf("1e-55"))
+
     def test_indefinite_gradient(self):
         p = history.positive_eh_tensor_vector((0, 0, 0), "0.75")
         with self.assertRaises(history.HistoryDomainError):

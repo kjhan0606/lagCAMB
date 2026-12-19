@@ -24,14 +24,16 @@ mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
 git -C "$repo" archive "$rev" camb inifiles "$runner" fortran/HighLExtrapTemplate_lenspotentialCls.dat \
-    fortran/tests/{test_bimond_characteristics,verify_bimond_scalar_history}.py \
+    fortran/tests/{test_bimond_characteristics,verify_bimond_scalar_history,verify_bimond_tensor_vector_checkpoints}.py \
+    fortran/tests/bimond_validation_2026-11-07/{scalar_history.json,scalar_history_local_artifacts.sha256} \
     fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/crossing.json | tar xf -
 git -C "$repo" show 2b590017e7e9fbca202d9d8b6420739842ea0511:camb/bimond_history.py > old_history.py
 cp "$old/source/camb/camblib.so" camb/camblib.so
 echo "$rev" > revision.txt
 sha256sum camb/camblib.so revision.txt fortran/tests/bimond_python_regression.sbatch \
     camb/{bimond_history,bimond_scalar,bimond_vector_evolution}.py camb/tests/bimond*_test.py old_history.py \
-    fortran/tests/{test_bimond_characteristics,verify_bimond_scalar_history}.py > source.sha256
+    fortran/tests/{test_bimond_characteristics,verify_bimond_scalar_history,verify_bimond_tensor_vector_checkpoints}.py \
+    fortran/tests/bimond_validation_2026-11-07/{scalar_history.json,scalar_history_local_artifacts.sha256} > source.sha256
 module purge
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:?}
 export BIMOND_TEST_REPORT="$root/bimond_background_report.json"
@@ -54,6 +56,8 @@ for precision in (40, 80):
 PY
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB -m unittest discover \
     -s fortran/tests -p test_bimond_characteristics.py -v > characteristics.log 2>&1
+env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB \
+    fortran/tests/verify_bimond_tensor_vector_checkpoints.py --characteristics --output tensor_vector.json
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_vector_bordered_test.py -v > vector.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_bordered_test.py -v > bordered.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_shift_crossing_test.py -v > crossing.log 2>&1
@@ -63,5 +67,5 @@ srun --ntasks=1 --cpus-per-task="$SLURM_CPUS_PER_TASK" env -u LD_LIBRARY_PATH -u
     /home/kjhan/miniconda3/bin/python -sB -m unittest camb.tests.camb_test > camb.log 2>&1
 sha256sum --strict --status -c source.sha256
 sha256sum revision.txt source.sha256 bordered.log crossing.log bimond.log camb.log bimond_background_report.json \
-    primitive.log characteristics.log vector.log > artifacts.sha256
+    primitive.log characteristics.log vector.log tensor_vector.json > artifacts.sha256
 echo BIMOND_PYTHON_REGRESSION_VERIFIED > COMPLETE

@@ -178,13 +178,26 @@ def positive_eh_tensor_vector(log_metric, interaction_derivative) -> TensorVecto
         raise ValueError("Metric logarithms and positive Mprime must be finite")
 
     log_r = log_b - log_a
-    s = mp.exp(2 * (log_r - log_x))
+    log_s = 2 * mp.fsum((log_b, -log_a, -log_x))
+    s = mp.exp(log_s)
+    if s == 1 and log_s != 0:
+        raise HistoryDomainError("Unresolved tensor cone separation. Increase working precision.")
     t = mp.exp(3 * log_r - log_x)
-    m = mp.exp((log_x + 3 * log_r) / 2) * mprime
+    log_weight = (log_x + 3 * log_r) / 2
+    m = mp.exp(log_weight) * mprime
     kinetic = mp.matrix([[1 - m, m * s], [m * s, t + m * (1 - 2 * s)]])
     gradient = mp.matrix([[1 - m, m], [m, t / s - m]])
-    determinant = t * (1 - m) - m
-    vector = None if s == 1 or determinant == 0 else -(m * (1 - s)) ** 2 * (1 - m) / determinant
+    # Near equal metrics, det/t = 1 - m - m/t is small for M' near 1/2.
+    # Preserve the changes in both weights before subtracting their unit parts.
+    if max(abs(log_weight), abs(log_s)) < 1:
+        determinant = t * mp.fsum(
+            (1 - 2 * mprime, -mprime * mp.expm1(log_weight), -mprime * mp.expm1(-3 * log_s / 4))
+        )
+    else:
+        determinant = t * (1 - m) - m
+    vector = None
+    if log_s != 0 and determinant != 0:
+        vector = -(m * mp.expm1(log_s)) ** 2 * (1 - m) / determinant
     return TensorVectorPrincipal(s, t, m, kinetic, gradient, determinant, vector)
 
 
@@ -202,7 +215,7 @@ def tensor_vector_window(log_metric) -> tuple[mp.mpf, mp.mpf] | None:
     if not all(mp.isfinite(value) for value in (log_a, log_b, log_x)):
         raise ValueError("Metric logarithms must be finite")
     log_r = log_b - log_a
-    log_s = 2 * (log_r - log_x)
+    log_s = 2 * mp.fsum((log_b, -log_a, -log_x))
     if log_s == 0:
         raise HistoryDomainError("Coincident cones require a separate vector constraint analysis")
     if log_s > 0:

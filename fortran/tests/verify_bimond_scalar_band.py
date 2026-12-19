@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import sympy as sp
+from sympy.polys.domains import EXRAW
 from verify_bimond_scalar_operator import established_fixture, load_module
 
 
@@ -55,11 +56,20 @@ def sign(expr):
     raise ValueError("Unresolved coefficient sign")
 
 
+def exact_coefficients(matrix):
+    """Coefficients of det(xI+matrix) without simplifying logs in characteristic polynomials."""
+    root, log = sp.Dummy("root"), sp.Dummy("log")
+    formal = {sp.sqrt(2): root, sp.log(2): log}
+    restore = {v: key for key, v in formal.items()}
+    polynomial = (-matrix.xreplace(formal)).charpoly(simplify=sp.expand)
+    return [sp.expand(c.xreplace(restore)) for c in polynomial.all_coeffs()]
+
+
 def negative_count(matrix):
     # Symmetric matrices have only real roots. Descartes is exact for det(xI+A).
     if matrix != matrix.T:
         raise ValueError("Nonsymmetric kinetic block")
-    signs = [sign(c) for c in (-matrix).charpoly().all_coeffs()]
+    signs = [sign(c) for c in exact_coefficients(matrix)]
     if not signs[-1]:
         raise ValueError("Singular reference matrix")
     seq = [s for s in signs if s]
@@ -69,11 +79,11 @@ def negative_count(matrix):
 def certificate(matrix, k):
     if matrix != matrix.T or matrix.free_symbols - {k} or matrix.has(sp.Float):
         raise ValueError("Expected an exact symmetric matrix in k alone")
-    poly = sp.Poly(sp.expand(matrix.det(method="domain-ge")), k)
+    poly = sp.Poly(exact_coefficients(matrix)[-1], k, domain=EXRAW)
     if poly.is_zero or any(power % 2 for (power,), _ in poly.terms()):
         raise ValueError("Expected a nonzero determinant polynomial in k squared")
     x = sp.Symbol("x")
-    p = sp.Poly(sum(c*x**(i//2) for (i,), c in poly.terms()), x)
+    p = sp.Poly(sum(c*x**(i//2) for (i,), c in poly.terms()), x, domain=EXRAW)
     for start in (0, 10):
         shifted = p.shift(start**2)
         signs = [sign(c) for c in shifted.all_coeffs()]

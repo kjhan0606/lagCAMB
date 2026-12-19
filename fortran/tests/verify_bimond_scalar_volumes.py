@@ -1,16 +1,16 @@
 """Locate negative kinetic directions by restricting rates after both shift constraints."""
+import faulthandler
 import json
 from pathlib import Path
 
 import sympy as sp
-from verify_bimond_scalar_band import audit, negative_count, physical_blocks, sign
+from verify_bimond_scalar_band import audit, exact_coefficients, negative_count, physical_blocks, sign
 from verify_bimond_scalar_operator import load_module
 
 
 def inertia_at_anchor(matrix, k):
     # Count inertia also when a restricted subspace contains null directions.
-    polynomial = (-matrix.subs(k, 10)).charpoly()
-    signs = [sign(x) for x in polynomial.all_coeffs()]
+    signs = [sign(x) for x in exact_coefficients(matrix.subs(k, 10))]
     zeros = next(i for i, value in enumerate(reversed(signs)) if value)
     nonzero = [value for value in signs if value]
     negative = sum(a != b for a, b in zip(nonzero, nonzero[1:]))
@@ -22,6 +22,7 @@ def probe(system, branch):
     print("REDUCTION_READY", branch, flush=True)
     kd, coupling, shifts = physical_blocks(system, branch)
     print("BLOCKS_READY", branch, flush=True)
+    faulthandler.dump_traceback_later(30, repeat=True)
     if list(map(str, system.dynamic_fields)) != ["zeta", "phihat", "zetahat", "ellhat", "chi"]:
         raise ValueError("Unexpected rate basis")
     if kd.has(k):
@@ -52,7 +53,9 @@ def probe(system, branch):
         "metric": [ordinary, twin, shear, lapse],
         "all": list(basis.columnspace()),
     }
+    print("ISOTROPIC_IDENTITY", branch, flush=True)
     shift_n = negative_count(shifts.subs(k, 10))
+    print("SHIFT_NEGATIVES", branch, shift_n, flush=True)
     rows = {}
     for name, columns in subspaces.items():
         P = sp.Matrix.hstack(*columns)
@@ -76,6 +79,7 @@ def probe(system, branch):
         print(branch, name, before, after, entry.get("interval"), flush=True)
     if rows["all"]["reduced_at_10"] != [3, 2, 0]:
         raise ValueError("Original kinetic signature not reproduced")
+    faulthandler.cancel_dump_traceback_later()
     return dict(branch=branch, shift_negatives_at_10=shift_n, restrictions=rows)
 
 

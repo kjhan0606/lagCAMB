@@ -1,10 +1,18 @@
 import unittest
 
 import sympy as sp
-from verify_bimond_scalar_band import audit, certificate, negative_count, sign
+from verify_bimond_scalar_band import audit, certificate, exact_coefficients, negative_count, sign
 
 
 class BandTests(unittest.TestCase):
+    def test_log_and_radical_coefficients(self):
+        k = sp.Symbol("k")
+        x = 10**12 * sp.log(2)
+        matrix = sp.Matrix([[x, k * sp.sqrt(2)], [k * sp.sqrt(2), -x]])
+        self.assertEqual(exact_coefficients(matrix), [1, 0, -x**2 - 2 * k**2])
+        self.assertEqual(certificate(matrix, k)["lower_k"], 0)
+        self.assertEqual(negative_count(matrix.subs(k, 10)), 1)
+
     def test_exact_signs(self):
         self.assertEqual(sign(sp.log(2) - sp.Rational(69, 100)), 1)
         self.assertEqual(sign(sp.sqrt(2) - 2 / sp.sqrt(2)), 0)

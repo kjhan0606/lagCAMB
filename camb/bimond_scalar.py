@@ -80,7 +80,18 @@ class ScalarSystem:
         """Lambdify once per block, using arbitrary-precision real arithmetic."""
         if key not in self._compiled:
             variables = tuple(sorted(expression.free_symbols, key=str))
-            self._compiled[key] = (variables, sp.lambdify(variables, expression, modules="mpmath", cse=True))
+            if isinstance(expression, sp.Add) and len(expression.args) > 128:
+                # The expanded lapse equation can have thousands of terms.
+                # Compiling a single left-nested sum exhausts Python's stack.
+                # Share subexpressions across terms and sum at call precision.
+                terms = sp.lambdify(variables, expression.args, modules="mpmath", cse=True, docstring_limit=0)
+
+                def evaluate_sum(*args):
+                    return mp.fsum(terms(*args))
+
+                self._compiled[key] = (variables, evaluate_sum)
+            else:
+                self._compiled[key] = (variables, sp.lambdify(variables, expression, modules="mpmath", cse=True))
         variables, function = self._compiled[key]
         missing = [str(variable) for variable in variables if variable not in values]
         if missing:

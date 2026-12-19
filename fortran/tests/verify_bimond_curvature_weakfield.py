@@ -5,10 +5,10 @@ polynomial to the leading quadratic derivative action about common Minkowski.
 It does not establish an on-shell background or the full nonlinear MOND law.
 """
 
-from dataclasses import replace
 import json
-from pathlib import Path
 import sys
+from dataclasses import replace
+from pathlib import Path
 
 import mpmath as mp
 import sympy as sp
@@ -26,13 +26,13 @@ def evaluate(expr, supplied):
 
 
 with mp.workdps(80):
-    action = quadratic_action("scalar", trace_interaction=True, sq_interaction=True,
-                              combined_argument=True, independent_curvatures=True)
+    action = quadratic_action(
+        "scalar", trace_interaction=True, sq_interaction=True, combined_argument=True, independent_curvatures=True
+    )
     sy = action.symbols
     curvature = ("trace_curvature", "sq_curvature", "mixed_curvature")
     zero = {sy[name]: 0 for name in curvature}
-    flat = {sy[name]: value for name, value in (("a", 1), ("b", 1), ("X", 1),
-                                                 ("U", 0), ("V", 0), ("W", 0))}
+    flat = {sy[name]: value for name, value in (("a", 1), ("b", 1), ("X", 1), ("U", 0), ("V", 0), ("W", 0))}
     delta0 = sp.expand((action.lagrangian0 - action.lagrangian0.subs(zero)).subs(flat, simultaneous=True))
     delta2 = sp.expand((action.lagrangian2 - action.lagrangian2.subs(zero)).subs(flat, simultaneous=True))
     derivative_action = principal_part(replace(action, lagrangian2=delta2))
@@ -66,11 +66,14 @@ with mp.workdps(80):
         offset = (ks * s**2 + kt * t**2 + 2 * kst * s * t) / 2
         grad_s, grad_t = -ks * s - kst * t, -kt * t - kst * s
         actual = evaluate(delta0, values)
-        expected = values["a0bar"]**2 * offset
-        independent_gradients = [evaluate(-sp.diff(delta0, sy[name]) / sy["a0bar"]**2, values)
-                                 for name in ("trace_centre", "sq_centre")]
-        if any(abs(actual_gradient - expected_gradient) > mp.mpf("1e-65") * max(1, abs(expected_gradient))
-               for actual_gradient, expected_gradient in zip(independent_gradients, (grad_s, grad_t), strict=True)):
+        expected = values["a0bar"] ** 2 * offset
+        independent_gradients = [
+            evaluate(-sp.diff(delta0, sy[name]) / sy["a0bar"] ** 2, values) for name in ("trace_centre", "sq_centre")
+        ]
+        if any(
+            abs(actual_gradient - expected_gradient) > mp.mpf("1e-65") * max(1, abs(expected_gradient))
+            for actual_gradient, expected_gradient in zip(independent_gradients, (grad_s, grad_t), strict=True)
+        ):
             raise ValueError("Curvature invariant gradient disagrees with background variation")
         if abs(actual - expected) > mp.mpf("1e-65") * max(1, abs(actual), abs(expected)):
             raise ValueError("Minkowski background correction disagrees with its curvature polynomial")
@@ -78,14 +81,22 @@ with mp.workdps(80):
         for field, expression in residuals.items():
             ordinary = expression.subs({gp: 0, gt: 0, hp: 1, ht: 0}, simultaneous=True)
             twin = expression.subs({gp: 0, gt: 0, hp: 0, ht: 1}, simultaneous=True)
-            field_coefficients[field] = [mp.nstr(evaluate(ordinary, values), 45),
-                                         mp.nstr(evaluate(twin, values), 45)]
-        cases.append(dict(candidate=candidate, minkowski_background_correction=mp.nstr(actual, 45),
-                          invariant_gradient_trace=mp.nstr(grad_s, 45), invariant_gradient_sq=mp.nstr(grad_t, 45),
-                          derivative_equation_coefficients=field_coefficients))
-    report = dict(nonzero_derivative_equations={key: sp.sstr(expr) for key, expr in residuals.items()},
-                  restricted_derivative_correction_zero=not residuals, cases=cases,
-                  scope="Common Minkowski, static single-potential ansatz, quadratic derivative contribution "
-                        "of the centred independent-curvature polynomial only. No background solution, "
-                        "full nonlinear weak-field matching, or cosmological evolution is established.")
+            field_coefficients[field] = [mp.nstr(evaluate(ordinary, values), 45), mp.nstr(evaluate(twin, values), 45)]
+        cases.append(
+            dict(
+                candidate=candidate,
+                minkowski_background_correction=mp.nstr(actual, 45),
+                invariant_gradient_trace=mp.nstr(grad_s, 45),
+                invariant_gradient_sq=mp.nstr(grad_t, 45),
+                derivative_equation_coefficients=field_coefficients,
+            )
+        )
+    report = dict(
+        nonzero_derivative_equations={key: sp.sstr(expr) for key, expr in residuals.items()},
+        restricted_derivative_correction_zero=not residuals,
+        cases=cases,
+        scope="Common Minkowski, static single-potential ansatz, quadratic derivative contribution "
+        "of the centred independent-curvature polynomial only. No background solution, "
+        "full nonlinear weak-field matching, or cosmological evolution is established.",
+    )
     Path("curvature_weakfield.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -11,6 +11,7 @@ class CurrentTests(unittest.TestCase):
         with mp.workdps(65):
             h = mp.mpf("0.17")
             for n in range(8):
+
                 def values(order):
                     return [mp.diff(lambda t: (1 + t) ** n, x, order) for x in (-h, 0, h)]
 
@@ -33,9 +34,17 @@ class CurrentTests(unittest.TestCase):
                     shift[0, j] = j - 2
                     shift[1, j] = 1000
                     density[0, j] = rho * (7 + t * (10 * (j - 2) - 3 * (j + 1)))
-                samples.append(dict(tau=t, dust_density=rho, fundamental_matrix=zeta.tolist(),
-                                    shift=shift.tolist(), shift_dot=mp.zeros(2, 10).tolist(),
-                                    shift_ddot=mp.zeros(2, 10).tolist(), dust_density_basis_response=density.tolist()))
+                samples.append(
+                    dict(
+                        tau=t,
+                        dust_density=rho,
+                        fundamental_matrix=zeta.tolist(),
+                        shift=shift.tolist(),
+                        shift_dot=mp.zeros(2, 10).tolist(),
+                        shift_ddot=mp.zeros(2, 10).tolist(),
+                        dust_density_basis_response=density.tolist(),
+                    )
+                )
             report = current(samples, 10)
             self.assertLess(mp.norm(report["residual"]), mp.mpf("1e-60"))
             self.assertGreater(report["relative_reversed_flow"], 1)

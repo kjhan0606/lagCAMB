@@ -86,6 +86,7 @@ def integrate_reference(point, initial, end, source):
             actual = samples[held].reshape(degree, -1)
             row["held_out_matrix_change"] = error(actual, op(nodes[held]).reshape(degree, -1)).tolist()
         rows.append(row)
+
     def compare(fixture, exponent):
         comparisons = {}
         for history in fixture["histories"]:
@@ -103,9 +104,14 @@ def integrate_reference(point, initial, end, source):
             raise ValueError("Missing trajectory")
         return comparisons
 
-    report = dict(method="DOP853, algebraic shift, Chebyshev interpolation in sqrt(t/T) of shared operator",
-                  scope="Short candidate-1 time integration check only. No transfer function or stability claim.",
-                  normalized_times=times.tolist(), interpolation=rows, sqrt_time_nodes=nodes.tolist(),
-                  scaled_reduced_blocks=samples.tolist(), uniform_scaled_relative_errors=compare(prior, 1),
-                  quadratic_scaled_relative_errors=compare(graded, 2))
+    report = dict(
+        method="DOP853, algebraic shift, Chebyshev interpolation in sqrt(t/T) of shared operator",
+        scope="Short candidate-1 time integration check only. No transfer function or stability claim.",
+        normalized_times=times.tolist(),
+        interpolation=rows,
+        sqrt_time_nodes=nodes.tolist(),
+        scaled_reduced_blocks=samples.tolist(),
+        uniform_scaled_relative_errors=compare(prior, 1),
+        quadratic_scaled_relative_errors=compare(graded, 2),
+    )
     Path("vector_reference.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

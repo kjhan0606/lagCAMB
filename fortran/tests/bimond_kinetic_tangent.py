@@ -87,7 +87,7 @@ def test_case(system, k, fixture):
     derivative_error = spectral_norm(initial_negative.T * finite_difference * initial_positive + connection)
     require(derivative_error / max(1, spectral_norm(connection)), "1e-23", "Projector derivative")
 
-    coarse, fine = [history.ScalarHistory(bg, steps=steps) for steps in (8, 16)]
+    coarse, fine = (history.ScalarHistory(bg, steps=steps) for steps in (8, 16))
     times = coarse.endpoint_times
     count = n - basis.cols // 2
     maps = [mp.zeros(len(times) * count, 2 * n) for _ in range(2)]

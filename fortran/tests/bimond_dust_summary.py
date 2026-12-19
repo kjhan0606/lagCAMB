@@ -21,8 +21,14 @@ def summarize(data, projected):
             tol = Decimal("1e-22") * max(1, abs(maximum))
             growing = [i for i, m in enumerate(modes) if m[0] > tol]
             fastest = [i for i, m in enumerate(modes) if maximum - m[0] <= tol]
-            record = dict(candidate=candidate, k=point["k"], growing=len(growing), tied=len(fastest),
-                          max_real_over_k=maximum, max_abs_imag_at_peak=max(abs(modes[i][1]) for i in fastest))
+            record = dict(
+                candidate=candidate,
+                k=point["k"],
+                growing=len(growing),
+                tied=len(fastest),
+                max_real_over_k=maximum,
+                max_abs_imag_at_peak=max(abs(modes[i][1]) for i in fastest),
+            )
             if projected:
                 values = [{key: Decimal(x) for key, x in v.items()} for v in point["projections"]]
                 assert len(values) == len(modes) and all(x.is_finite() and x >= 0 for v in values for x in v.values())
@@ -54,8 +60,13 @@ if __name__ == "__main__":
         writer.writerows(rows)
     for k in (10, 100, 1000, 10000):
         subset = [r for r in rows if r["k"] == k]
-        print(k, "cases growing", sum(r["growing"] > 0 for r in subset),
-              "oscillatory peak", sum(r["max_abs_imag_at_peak"] > Decimal("1e-20") for r in subset))
+        print(
+            k,
+            "cases growing",
+            sum(r["growing"] > 0 for r in subset),
+            "oscillatory peak",
+            sum(r["max_abs_imag_at_peak"] > Decimal("1e-20") for r in subset),
+        )
         for key in ("growing", "max_real_over_k", "peak_min_ordinary_density_rate", "peak_min_twin_proper_rate"):
             if key in subset[0]:
                 samples = [r[key] for r in subset]

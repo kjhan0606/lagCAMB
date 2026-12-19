@@ -1,4 +1,5 @@
 """Spherical inverse tests against the independent forward interaction."""
+
 import unittest
 from pathlib import Path
 
@@ -28,12 +29,13 @@ class ShellTest(unittest.TestCase):
             target = [history.spherical_force_limits(mp.mpf(1) / x**2, 0)[1].ordinary for x in r]
             fit = shells.shell_fit(r, [1] * 3, target, target, positive_eh=True)
             self.assertEqual(fit.conflict, (0, 1))
-            fit = shells.shell_fit(r, [1] * 3, [x - .05 for x in target], [x + .05 for x in target], positive_eh=True)
+            fit = shells.shell_fit(r, [1] * 3, [x - 0.05 for x in target], [x + 0.05 for x in target], positive_eh=True)
             self.assertTrue(fit.feasible)
             self.assertEqual(list(fit.enclosed), sorted(fit.enclosed))
 
     def test_saturated_and_signed(self):
         for positive, cap in ((True, 2), (False, 1)):
+
             def fit(lo, hi):
                 return shells.shell_fit([1], [1], [lo], [hi], positive_eh=positive)
 
@@ -41,7 +43,7 @@ class ShellTest(unittest.TestCase):
             self.assertFalse(fit(1 + cap, 1 + cap).feasible)
             self.assertFalse(fit(2.5, 3).feasible)
             self.assertEqual(fit(-10, 10).enclosed, (0,))
-            for g in (.5, 1., 1.5):
+            for g in (0.5, 1.0, 1.5):
                 (mass,) = fit(g, g).enclosed
                 actual = history.spherical_force_limits(1, mass)[int(not positive)].ordinary
                 self.assertTrue(mp.almosteq(g, actual))
@@ -52,8 +54,10 @@ class ShellTest(unittest.TestCase):
                 for branch in (True, False):
                     for twin in (0, 2):
                         radii = list(map(mp.mpf, (1, 2, 4)))
-                        g = [history.spherical_force_limits(1 / r**2, twin / r**2)[int(not branch)].ordinary
-                             for r in radii]
+                        g = [
+                            history.spherical_force_limits(1 / r**2, twin / r**2)[int(not branch)].ordinary
+                            for r in radii
+                        ]
                         fit = shells.shell_fit(radii, [1] * 3, g, g, positive_eh=branch)
                         self.assertTrue(fit.feasible)
                         for mass in fit.enclosed:
@@ -90,6 +94,7 @@ class ExponentialTest(unittest.TestCase):
         with mp.workdps(40):
             x = mp.mpf("1e-80")
             for positive, leading in ((True, mp.sqrt(x) / 2), (False, x / 12)):
+
                 def fraction(ratio):
                     return shells.empirical_twin_fraction(x, ratio, positive_eh=positive)
 
@@ -101,7 +106,7 @@ class ExponentialTest(unittest.TestCase):
         with mp.workdps(60):
             radii = [mp.mpf(1), mp.mpf(2)]
             for ratio in map(mp.mpf, (".5", "1", "2")):
-                target = [1 / (-r**2 * mp.expm1(-1 / (r * mp.sqrt(ratio)))) for r in radii]
+                target = [1 / (-(r**2) * mp.expm1(-1 / (r * mp.sqrt(ratio)))) for r in radii]
                 for branch in (True, False):
                     fit = shells.shell_fit(radii, [1, 1], target, target, positive_eh=branch)
                     self.assertFalse(fit.feasible)
@@ -138,8 +143,8 @@ class ExteriorSpeedTest(unittest.TestCase):
                             self.assertLess(abs(mp.sqrt(pair.ordinary / g) - 1 - err), mp.mpf("1e-45"))
                         for sign in (-1, 1):
                             eps = fit.max_speed_error + sign * mp.mpf("1e-30")
-                            lower = [g * max(0, 1 - eps)**2 for g in target]
-                            upper = [g * (1 + eps)**2 for g in target]
+                            lower = [g * max(0, 1 - eps) ** 2 for g in target]
+                            upper = [g * (1 + eps) ** 2 for g in target]
                             result = shells.shell_fit(rs, [1] * len(rs), lower, upper, positive_eh=branch)
                             self.assertEqual(result.feasible, sign > 0)
 

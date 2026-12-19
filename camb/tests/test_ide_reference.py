@@ -1,12 +1,14 @@
 """Independent CAMB-iDEDM benchmark for the type-1 local-expansion fluid."""
+
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 import numpy as np
+
 import camb
-from camb.dark_energy import InteractingDE
 from camb.baseconfig import CAMBError
+from camb.dark_energy import InteractingDE
 
 
 class IDEReferenceTest(unittest.TestCase):

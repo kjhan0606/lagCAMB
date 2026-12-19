@@ -120,7 +120,7 @@ def _vector_metric(scale: sp.Symbol, lapse: sp.Expr, fields: tuple[sp.Symbol, ..
 
 def _tensor_metric(scale: sp.Symbol, lapse: sp.Expr, field: sp.Symbol) -> SparseMetric:
     """One transverse cross polarization, with propagation along z."""
-    metric: SparseMetric = {(0, 0): (-lapse**2, sp.S.Zero, sp.S.Zero)}
+    metric: SparseMetric = {(0, 0): (-(lapse**2), sp.S.Zero, sp.S.Zero)}
     for direction in (1, 2, 3):
         metric[direction, direction] = (scale**2, sp.S.Zero, sp.S.Zero)
     _symmetric_entry(metric, 1, 2, (sp.S.Zero, scale**2 * field, sp.S.Zero))
@@ -259,10 +259,7 @@ def _contract_connection_trace(metric: SparseMetric, inverse: SparseMetric, conn
 def _contract_sq(metric: SparseMetric, inverse: SparseMetric, connection: SparseConnection) -> Jet:
     """S_q = (3*S1-2*S2-S3-S4+S5)/2 using the ordinary metric."""
     upper_trace = _connection_trace_vector(inverse, connection)
-    lower_trace = {
-        mu: _sum(*(connection.get((index, mu, index), _ZERO) for index in range(4)))
-        for mu in range(4)
-    }
+    lower_trace = {mu: _sum(*(connection.get((index, mu, index), _ZERO) for index in range(4))) for mu in range(4)}
     s2 = _sum(*(_product(upper_trace[mu], lower_trace[mu]) for mu in range(4)))
     s3 = _contract_covector(metric, upper_trace)
     s4 = _contract_covector(inverse, lower_trace)
@@ -306,9 +303,13 @@ def _ordinary_matter(
 
 
 def quadratic_action(
-    sector: Literal["scalar", "vector", "tensor"], *, include_matter: bool = False,
-    trace_interaction: bool = False, sq_interaction: bool = False, combined_argument: bool = False,
-    independent_curvatures: bool = False
+    sector: Literal["scalar", "vector", "tensor"],
+    *,
+    include_matter: bool = False,
+    trace_interaction: bool = False,
+    sq_interaction: bool = False,
+    combined_argument: bool = False,
+    independent_curvatures: bool = False,
 ) -> QuadraticAction:
     """Generate the complete order-two action, optionally with scalar matter.
 
@@ -462,21 +463,28 @@ def quadratic_action(
     if independent_curvatures:
         for name in ("trace_centre", "sq_centre", "trace_curvature", "sq_curvature", "mixed_curvature"):
             symbols[name] = sp.Symbol(name, real=True)
-        trace_offset = _sum(_scale(trace,1/a0**2),(-symbols["trace_centre"],sp.S.Zero,sp.S.Zero))
-        sq_offset = _sum(_scale(sq,1/a0**2),(-symbols["sq_centre"],sp.S.Zero,sp.S.Zero))
+        trace_offset = _sum(_scale(trace, 1 / a0**2), (-symbols["trace_centre"], sp.S.Zero, sp.S.Zero))
+        sq_offset = _sum(_scale(sq, 1 / a0**2), (-symbols["sq_centre"], sp.S.Zero, sp.S.Zero))
         correction = _sum(
-            _scale(_product(trace_offset,trace_offset),symbols["trace_curvature"]/2),
-            _scale(_product(sq_offset,sq_offset),symbols["sq_curvature"]/2),
-            _scale(_product(trace_offset,sq_offset),symbols["mixed_curvature"]),
+            _scale(_product(trace_offset, trace_offset), symbols["trace_curvature"] / 2),
+            _scale(_product(sq_offset, sq_offset), symbols["sq_curvature"] / 2),
+            _scale(_product(trace_offset, sq_offset), symbols["mixed_curvature"]),
         )
-        lagrangian = _sum(lagrangian,_scale(_product(mixed_volume,correction),a0**2))
+        lagrangian = _sum(lagrangian, _scale(_product(mixed_volume, correction), a0**2))
     if include_matter:
         lagrangian = _sum(
             lagrangian, _ordinary_matter(inverse, volume, symbols, fields, time_derivatives, spatial_derivatives)
         )
     return QuadraticAction(
-        sector, symbols, fields, time_derivatives, spatial_derivatives, *lagrangian, *z,
-        include_matter=include_matter, combined_argument=combined_argument
+        sector,
+        symbols,
+        fields,
+        time_derivatives,
+        spatial_derivatives,
+        *lagrangian,
+        *z,
+        include_matter=include_matter,
+        combined_argument=combined_argument,
     )
 
 

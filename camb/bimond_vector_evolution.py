@@ -38,8 +38,7 @@ class VectorRouthian:
         Use the same background system that generated these blocks. This
         symbolic construction can be expensive and belongs on a compute node.
         """
-        return (self.mixed_dot.applyfunc(background_system.dt),
-                self.potential.applyfunc(background_system.dt))
+        return (self.mixed_dot.applyfunc(background_system.dt), self.potential.applyfunc(background_system.dt))
 
 
 def vector_routhian(action, background_system):
@@ -56,7 +55,15 @@ def vector_routhian(action, background_system):
     for name in ("a", "b", "X", "U", "V", "W", "a0bar", "Mbar", "Mprime", "Msecond"):
         if action.symbols[name] != background_system.symbols[name]:
             raise ValueError(f"Incompatible background symbol: {name}")
-    for name in ("trace_weight", "sq_weight", "trace_centre", "sq_centre", "trace_curvature", "sq_curvature", "mixed_curvature"):
+    for name in (
+        "trace_weight",
+        "sq_weight",
+        "trace_centre",
+        "sq_centre",
+        "trace_curvature",
+        "sq_curvature",
+        "mixed_curvature",
+    ):
         if action.symbols.get(name) != background_system.symbols.get(name):
             raise ValueError(f"Incompatible interaction symbol: {name}")
     if action.Z0 != background_system.z:
@@ -68,9 +75,20 @@ def vector_routhian(action, background_system):
     po, pt = sp.symbols("vector_p_ordinary vector_p_twin", real=True)
     k = background_system.symbols["k"]
     cosine, sine = sp.symbols("mode_cosine mode_sine", real=True)
-    modes = {P: 0, Pd: 0, Pz: 0, Q: Q * cosine, Qd: Qd * cosine, Qz: -k * Q * sine,
-             S: S * sine, Sd: Sd * sine, Sz: k * S * cosine,
-             T: (S - R) * sine, Td: (Sd - Rd) * sine, Tz: k * (S - R) * cosine}
+    modes = {
+        P: 0,
+        Pd: 0,
+        Pz: 0,
+        Q: Q * cosine,
+        Qd: Qd * cosine,
+        Qz: -k * Q * sine,
+        S: S * sine,
+        Sd: Sd * sine,
+        Sz: k * S * cosine,
+        T: (S - R) * sine,
+        Td: (Sd - Rd) * sine,
+        Tz: k * (S - R) * cosine,
+    }
     raw = sp.expand(action.lagrangian2.subs(modes, simultaneous=True))
     gravity = sp.expand((raw.subs({cosine: 1, sine: 0}) + raw.subs({cosine: 0, sine: 1})) / 2)
     lagrangian = gravity + po * S + pt * (S - R)
@@ -83,12 +101,35 @@ def vector_routhian(action, background_system):
     source = sp.Matrix([sp.diff(lagrangian, item).subs({field: 0 for field in fields + rates}) for item in fields])
     if source != sp.Matrix([0, po + pt, -pt]):
         raise ValueError("Unexpected transverse momentum sources")
-    return VectorRouthian(fields, rates, (po, pt), lagrangian, K, B, D,
-                          K.applyfunc(background_system.dt), B.applyfunc(background_system.dt), source)
+    return VectorRouthian(
+        fields,
+        rates,
+        (po, pt),
+        lagrangian,
+        K,
+        B,
+        D,
+        K.applyfunc(background_system.dt),
+        B.applyfunc(background_system.dt),
+        source,
+    )
 
 
-def _bordered_vector_solve(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
-                           state, source, *, tolerance="1e-30", max_condition="1e40", require_constraint=True):
+def _bordered_vector_solve(
+    kinetic,
+    mixed,
+    potential,
+    kinetic_dot,
+    mixed_dot,
+    mixed_ddot,
+    potential_dot,
+    state,
+    source,
+    *,
+    tolerance="1e-30",
+    max_condition="1e40",
+    require_constraint=True,
+):
     """Evaluate constrained vector rates without dividing by the shift coefficient.
 
     Fields are (Q,S,R), with state (Q,R,Qdot,Rdot,S). The source must be
@@ -103,8 +144,7 @@ def _bordered_vector_solve(kinetic, mixed, potential, kinetic_dot, mixed_dot, mi
     """
     import mpmath as mp
 
-    matrices = [mp.matrix(x) for x in
-                (kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot)]
+    matrices = [mp.matrix(x) for x in (kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot)]
     K, B, D, Kd, Bd, Bdd, Dd = matrices
     y, f = mp.matrix(state), mp.matrix(source)
     if any((matrix.rows, matrix.cols) != (3, 3) for matrix in matrices) or y.rows != 5 or y.cols != 1:
@@ -139,8 +179,7 @@ def _bordered_vector_solve(kinetic, mixed, potential, kinetic_dot, mixed_dot, mi
         for col, j in enumerate(dyn):
             system[row, col] = K[i, j]
         system[row, 2] = H[i, 1]
-        rhs[row] = f[i] - sum(H[i, j] * velocity[col] + G[i, j] * x[col]
-                              for col, j in enumerate(dyn)) - G[i, 1] * shift
+        rhs[row] = f[i] - sum(H[i, j] * velocity[col] + G[i, j] * x[col] for col, j in enumerate(dyn)) - G[i, 1] * shift
     for col in range(2):
         system[2, col] = C[col]
     system[2, 2] = A
@@ -162,15 +201,49 @@ def _bordered_vector_solve(kinetic, mixed, potential, kinetic_dot, mixed_dot, mi
     }
 
 
-def bordered_vector_rhs(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
-                        state, source, *, tolerance="1e-30", max_condition="1e40"):
+def bordered_vector_rhs(
+    kinetic,
+    mixed,
+    potential,
+    kinetic_dot,
+    mixed_dot,
+    mixed_ddot,
+    potential_dot,
+    state,
+    source,
+    *,
+    tolerance="1e-30",
+    max_condition="1e40",
+):
     """Evaluate the vector RHS at a state satisfying the original constraint."""
-    return _bordered_vector_solve(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
-                                  state, source, tolerance=tolerance, max_condition=max_condition)
+    return _bordered_vector_solve(
+        kinetic,
+        mixed,
+        potential,
+        kinetic_dot,
+        mixed_dot,
+        mixed_ddot,
+        potential_dot,
+        state,
+        source,
+        tolerance=tolerance,
+        max_condition=max_condition,
+    )
 
 
-def bordered_vector_operator(kinetic, mixed, potential, kinetic_dot, mixed_dot, mixed_ddot, potential_dot,
-                             source, *, tolerance="1e-30", max_condition="1e40"):
+def bordered_vector_operator(
+    kinetic,
+    mixed,
+    potential,
+    kinetic_dot,
+    mixed_dot,
+    mixed_ddot,
+    potential_dot,
+    source,
+    *,
+    tolerance="1e-30",
+    max_condition="1e40",
+):
     """Return an affine evolution matrix and the undifferentiated constraint.
 
     The augmented state is (Q,R,Qdot,Rdot,S,1). Off-constraint collocation
@@ -195,17 +268,21 @@ def bordered_vector_operator(kinetic, mixed, potential, kinetic_dot, mixed_dot, 
         maximum_condition = max(maximum_condition, basis_diagnostics["bordered_condition"])
         matrix[:5, column] = rate
     matrix[:5, 5] = offset
-    Kd, B, D, Bd, Bdd, Dd = (mp.matrix(x) for x in
-                               (kinetic_dot, mixed, potential, mixed_dot, mixed_ddot, potential_dot))
+    Kd, B, D, Bd, Bdd, Dd = (
+        mp.matrix(x) for x in (kinetic_dot, mixed, potential, mixed_dot, mixed_ddot, potential_dot)
+    )
     H, G, Gd = Kd + B - B.T, Bd - D, Bdd - Dd
     Hdot = Bd - Bd.T  # The common-shift row of Kdot is identically zero.
     constraint = mp.matrix([[G[1, 0], G[1, 2], H[1, 0], H[1, 2], G[1, 1], -f[1]]])
     constraint_dot = mp.matrix([[Gd[1, 0], Gd[1, 2], Hdot[1, 0], Hdot[1, 2], Gd[1, 1], 0]])
     residual = mp.norm(constraint_dot + constraint * matrix) / max(
-        1, mp.norm(constraint_dot), mp.norm(constraint) * mp.norm(matrix))
+        1, mp.norm(constraint_dot), mp.norm(constraint) * mp.norm(matrix)
+    )
     if residual > mp.mpf(tolerance):
         raise ValueError("Bordered vector constraint derivative identity failed")
-    diagnostics = {"constraint_derivative_residual": residual,
-                   "maximum_linear_residual": maximum_linear_residual,
-                   "bordered_condition": maximum_condition}
+    diagnostics = {
+        "constraint_derivative_residual": residual,
+        "maximum_linear_residual": maximum_linear_residual,
+        "bordered_condition": maximum_condition,
+    }
     return matrix, constraint, diagnostics

@@ -58,10 +58,19 @@ def mesh_terms(op, basis, chart, momentum):
     ordinary = jac_rate - rate[0, :] + 2 * u * chart["ordinary_dz_dtau"]
     twin = jac_rate - acc[5, :] / k + 2 * u * chart["twin_dz_dtau"]
     residual = max(mp.norm(ordinary - correction[0]), mp.norm(twin - correction[1] - drive - clock))
-    require(residual / max(1, mp.norm(ordinary), mp.norm(twin), mp.norm(drive), mp.norm(clock)),
-            "1e-38", "Supercomoving acceleration")
-    return dict(ordinary=ordinary, twin=twin, twin_lapse=drive, twin_clock=clock,
-                ordinary_shift=correction[0], twin_shift=correction[1])
+    require(
+        residual / max(1, mp.norm(ordinary), mp.norm(twin), mp.norm(drive), mp.norm(clock)),
+        "1e-38",
+        "Supercomoving acceleration",
+    )
+    return dict(
+        ordinary=ordinary,
+        twin=twin,
+        twin_lapse=drive,
+        twin_clock=clock,
+        ordinary_shift=correction[0],
+        twin_shift=correction[1],
+    )
 
 
 def closure_probe(chart, response):
@@ -93,8 +102,13 @@ def closure_probe(chart, response):
     witness = hidden.T / mp.norm(hidden)
     error = mp.norm(rows * witness)
     require(error, "1e-30", "Hidden-mode current leakage")
-    return dict(result, status="independent_response", witness=list(witness),
-                normalized_current_leakage=error, acceleration=(response * witness)[0])
+    return dict(
+        result,
+        status="independent_response",
+        witness=list(witness),
+        normalized_current_leakage=error,
+        acceleration=(response * witness)[0],
+    )
 
 
 def negative_index(matrix, tolerance):
@@ -120,9 +134,7 @@ def twin_inertia(kd, coupling, shifts, kinetic, k, weight, tolerance="1e-35"):
         raise ValueError("Unexpected shift or reduced dimensions")
     row = mp.zeros(1, n + 1)
     row[0, n] = weight / k**2
-    for actual, expected in (
-        (kd[n, :], row), (kd[:, n].T, row), (coupling[n, :], mp.matrix([[0, -weight / k]]))
-    ):
+    for actual, expected in ((kd[n, :], row), (kd[:, n].T, row), (coupling[n, :], mp.matrix([[0, -weight / k]]))):
         if mp.norm(actual - expected) > tol * mp.norm(expected):
             raise ValueError("Twin number row violates the velocity square")
     base = shifts.copy()
@@ -143,10 +155,14 @@ def twin_inertia(kd, coupling, shifts, kinetic, k, weight, tolerance="1e-35"):
     extra = None if stripped is None else stripped - shift_index
     if extra not in (None, 0, 1):
         raise ValueError("Inconsistent positive rank-one update")
-    return dict(bordered_without_square=border_index, coupled_shifts=shift_index,
-                reduced_negative=measured, shifts_without_square=stripped,
-                fixed_jet_reference_negative=None if stripped is None else border_index - stripped,
-                additional_negative=extra)
+    return dict(
+        bordered_without_square=border_index,
+        coupled_shifts=shift_index,
+        reduced_negative=measured,
+        shifts_without_square=stripped,
+        fixed_jet_reference_negative=None if stripped is None else border_index - stripped,
+        additional_negative=extra,
+    )
 
 
 def operator_inertia(op):
@@ -164,9 +180,15 @@ def canonical_drift(track, p0):
         ordinary = twin = mp.mpf(0)
 
         def snapshot():
-            return dict(ordinary_factor=ordinary, twin_factor=twin, free=list(twin * p0),
-                        driven=list(driven), chart_shift=list(shift), common_clock_bias=list(bias),
-                        displacement=list(twin * p0 + driven - shift))
+            return dict(
+                ordinary_factor=ordinary,
+                twin_factor=twin,
+                free=list(twin * p0),
+                driven=list(driven),
+                chart_shift=list(shift),
+                common_clock_bias=list(bias),
+                displacement=list(twin * p0 + driven - shift),
+            )
 
         out = [snapshot()]
         for step in track.steps:
@@ -202,7 +224,7 @@ def case(system, sign, wave_number=10):
     bg = history.BackgroundHistory(system, seed, k=wave_number, end_time="0.001")
     if bg.branch != sign:
         raise ValueError("Wrong interaction branch")
-    coarse, fine = [history.ScalarHistory(bg, steps=count, stages=6) for count in (2, 4)]
+    coarse, fine = (history.ScalarHistory(bg, steps=count, stages=6) for count in (2, 4))
     transport = history.coupled_transport(fine, include_volume=True)
     samples = []
     matched = []
@@ -232,13 +254,21 @@ def case(system, sign, wave_number=10):
         chart = history.ordinary_volume_rows(matrix, ordinary, vo, vt, k)
         terms = mesh_terms(op, matrix, chart, momentum)
         frames.append((matrix, reference, chart, terms))
-        probes = {s: closure_probe(chart, row) for s, row in (
-            ("ordinary", terms["ordinary"]), ("twin", terms["twin"]), ("relative", terms["ordinary"] - terms["twin"])
-        )}
+        probes = {
+            s: closure_probe(chart, row)
+            for s, row in (
+                ("ordinary", terms["ordinary"]),
+                ("twin", terms["twin"]),
+                ("relative", terms["ordinary"] - terms["twin"]),
+            )
+        }
         number_gap = chart["ordinary_count"] - chart["twin_count"]
         require(mp.norm(number_gap - (count - matrix[5, :])), "1e-40", "Common count difference")
-        require(mp.norm(ordinary - twin - number_gap - chart["proper_minus_count_difference"]),
-                "1e-40", "Relative volume correction")
+        require(
+            mp.norm(ordinary - twin - number_gap - chart["proper_minus_count_difference"]),
+            "1e-40",
+            "Relative volume correction",
+        )
         if index == 0:
             paths = canonical_drift(fine, momentum)
             initial = [count, matrix[5, :], momentum, chart["ordinary_count"], chart["twin_count"]]
@@ -252,17 +282,28 @@ def case(system, sign, wave_number=10):
         inflow = (transport[index][0, :] - transport[index][1, :]) * transform
         residual_count = difference - inflow
         require(mp.norm(residual_count) / max(1, mp.norm(inflow)), "1e-10", "Matched relative count")
-        matched.append(dict(tau=t, relative_count=list(difference), relative_dz_dtau=list(drift),
-                            relative_count_rate=list(-k * drift), relative_velocity_rate=list(drift_rate),
-                            relative_count_acceleration=list(-k * drift_rate),
-                            relative_density_contrast=list((ordinary - twin) * transform),
-                            proper_minus_count_difference=list(chart["proper_minus_count_difference"] * transform),
-                            integrated_relative_inflow=list(inflow), continuity_residual=list(residual_count)))
+        matched.append(
+            dict(
+                tau=t,
+                relative_count=list(difference),
+                relative_dz_dtau=list(drift),
+                relative_count_rate=list(-k * drift),
+                relative_velocity_rate=list(drift_rate),
+                relative_count_acceleration=list(-k * drift_rate),
+                relative_density_contrast=list((ordinary - twin) * transform),
+                proper_minus_count_difference=list(chart["proper_minus_count_difference"] * transform),
+                integrated_relative_inflow=list(inflow),
+                continuity_residual=list(residual_count),
+            )
+        )
         balance = {}
-        for i, (name, value) in enumerate(zip(
-            ("ordinary_count", "twin_count", "twin_momentum", "volume_ordinary_count", "volume_twin_count"),
-            (count, matrix[5, :], momentum, chart["ordinary_count"], chart["twin_count"]), strict=True
-        )):
+        for i, (name, value) in enumerate(
+            zip(
+                ("ordinary_count", "twin_count", "twin_momentum", "volume_ordinary_count", "volume_twin_count"),
+                (count, matrix[5, :], momentum, chart["ordinary_count"], chart["twin_count"]),
+                strict=True,
+            )
+        ):
             change_row = value - initial[i]
             flux = transport[index][i, :]
             error_row = change_row - flux
@@ -275,27 +316,50 @@ def case(system, sign, wave_number=10):
         discrepancy = predicted - transport[index][4, :]
         require(mp.norm(discrepancy) / max(1, mp.norm(predicted)), "1e-10", "Canonical drift")
         path["count_residual"] = list(discrepancy)
-        samples.append(dict(tau=t, scale_factor=op.background[op.system.symbols["a"]], canonical_drift=path,
-                            ordinary_dz_dtau=list(vo), twin_dz_dtau=list(vt),
-                            twin_momentum=list(momentum), ordinary_count=list(count),
-                            twin_count=list(matrix[5, :]), transport=balance,
-                            ordinary_volume_chart={name: list(row) for name, row in chart.items()},
-                            mesh_acceleration={key: list(row) for key, row in terms.items()},
-                            current_closure=probes,
-                            inertia=inertia, kinetic_band=kinetic_band(op, inertia), kinetic=eig,
-                            negative_directions=sum(x < 0 for x in eig),
-                            geodesic_residual=residual, refinement=change, reconstruction=raw,
-                            ordinary_delta=list(ordinary), twin_delta=list(twin),
-                            relative_count=list(count - matrix[5, :])))
+        samples.append(
+            dict(
+                tau=t,
+                scale_factor=op.background[op.system.symbols["a"]],
+                canonical_drift=path,
+                ordinary_dz_dtau=list(vo),
+                twin_dz_dtau=list(vt),
+                twin_momentum=list(momentum),
+                ordinary_count=list(count),
+                twin_count=list(matrix[5, :]),
+                transport=balance,
+                ordinary_volume_chart={name: list(row) for name, row in chart.items()},
+                mesh_acceleration={key: list(row) for key, row in terms.items()},
+                current_closure=probes,
+                inertia=inertia,
+                kinetic_band=kinetic_band(op, inertia),
+                kinetic=eig,
+                negative_directions=sum(x < 0 for x in eig),
+                geodesic_residual=residual,
+                refinement=change,
+                reconstruction=raw,
+                ordinary_delta=list(ordinary),
+                twin_delta=list(twin),
+                relative_count=list(count - matrix[5, :]),
+            )
+        )
     names = list(map(str, system.dynamic_fields))
     labels = names + [name + "_dot" for name in names]
-    match = dict(free_columns=[labels[i] for i in free], solved_columns=[labels[i] for i in range(12) if i not in free],
-                 initial_map=[list(transform[i, :]) for i in range(12)], samples=matched)
-    return dict(branch=sign, matched_currents=match, chart_transport=chart_transport(labels, frames),
-                initial={key: str(value) for key, value in seed.items()},
-                samples=samples,
-                maximum_constraint=bg.maximum_constraint, maximum_tadpole=bg.maximum_tadpole,
-                maximum_dense_defect=fine.maximum_dense_defect_relative)
+    match = dict(
+        free_columns=[labels[i] for i in free],
+        solved_columns=[labels[i] for i in range(12) if i not in free],
+        initial_map=[list(transform[i, :]) for i in range(12)],
+        samples=matched,
+    )
+    return dict(
+        branch=sign,
+        matched_currents=match,
+        chart_transport=chart_transport(labels, frames),
+        initial={key: str(value) for key, value in seed.items()},
+        samples=samples,
+        maximum_constraint=bg.maximum_constraint,
+        maximum_tadpole=bg.maximum_tadpole,
+        maximum_dense_defect=fine.maximum_dense_defect_relative,
+    )
 
 
 if __name__ == "__main__":
@@ -307,10 +371,15 @@ if __name__ == "__main__":
             raise ValueError("Unexpected dynamical ordering")
         if sys.argv[1:] not in ([], ["--two-scales"]):
             raise ValueError("Expected no option or --two-scales")
-        for wave in ((10, 5) if sys.argv[1:] else (10,)):
-            report = dict(fields=fields, basis=fields + [name + "_dot" for name in fields], k=wave,
-                          physical_transfer_functions=False, primordial_initial_modes=False,
-                          cases=[case(system, sign, wave) for sign in (1, -1)])
+        for wave in (10, 5) if sys.argv[1:] else (10,):
+            report = dict(
+                fields=fields,
+                basis=fields + [name + "_dot" for name in fields],
+                k=wave,
+                physical_transfer_functions=False,
+                primordial_initial_modes=False,
+                cases=[case(system, sign, wave) for sign in (1, -1)],
+            )
             with Path("coupled.json" if wave == 10 else "coupled_k5.json").open("x") as output:
                 json.dump(serialized(report, 45), output, indent=2, allow_nan=False)
                 output.write("\n")

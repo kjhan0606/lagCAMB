@@ -7,36 +7,45 @@ from .fdm_continuity import CENTRES, REDSHIFTS, STEP
 
 def zero_shear(k, hconf, db, dw, vb, vb_sync, vc):
     """Use dimensionless transfers, with both k and conformal H in inverse Mpc."""
-    k, db, dw, vb, vb_sync, vc = [np.asarray(x, float) for x in (k, db, dw, vb, vb_sync, vc)]
-    if (k.ndim != 1 or not k.size or np.any(k <= 0) or not np.isfinite(hconf) or hconf <= 0
-            or any(x.shape != k.shape or not np.isfinite(x).all() for x in (k, db, dw, vb, vb_sync, vc))):
+    k, db, dw, vb, vb_sync, vc = (np.asarray(x, float) for x in (k, db, dw, vb, vb_sync, vc))
+    if (
+        k.ndim != 1
+        or not k.size
+        or np.any(k <= 0)
+        or not np.isfinite(hconf)
+        or hconf <= 0
+        or any(x.shape != k.shape or not np.isfinite(x).all() for x in (k, db, dw, vb, vb_sync, vc))
+    ):
         raise ValueError("Invalid transfer geometry")
     # V_b = -k(v_b + sigma)/Hconf, V_c = -k sigma/Hconf.
     term = k * vb_sync / hconf
     scale = abs(vb) + abs(term) + abs(vc)
     error = abs(vb + term - vc)
-    if np.any(error > 2.e-6 * scale):
+    if np.any(error > 2.0e-6 * scale):
         raise ValueError("Inconsistent synchronous shear and Newtonian baryon velocity")
-    shift = 3 * (hconf / k)**2 * vc
+    shift = 3 * (hconf / k) ** 2 * vc
     if not np.isfinite([shift, error, scale]).all():
         raise ValueError("Nonfinite gauge conversion")
     return db + shift, dw + shift, shift, np.divide(error, scale, where=scale > 0, out=np.zeros_like(error))
 
 
 def reader_geometry(result):
-    if (result.Params.DarkMatter.f_axion, result.Params.DarkMatter.m_axion, result.Params.H0,
-            result.Params.omk) != (1, 1.e-22, 67, 0):
+    if (result.Params.DarkMatter.f_axion, result.Params.DarkMatter.m_axion, result.Params.H0, result.Params.omk) != (
+        1,
+        1.0e-22,
+        67,
+        0,
+    ):
         raise ValueError("Expected the flat pure FDM reader fixture")
     vectors = np.array([[1, 0, 0], [0, 0, 8], [2, -3, 6]])
-    target = 2 * np.pi * np.linalg.norm(vectors, axis=1) * .67 / 25
+    target = 2 * np.pi * np.linalg.norm(vectors, axis=1) * 0.67 / 25
     return vectors, target
 
 
 def reader_density_frames(result, table):
     vectors, target = reader_geometry(result)
     k = np.asarray(table.q, float)
-    if (k.ndim != 1 or k.size < 2 or not np.all(np.diff(k) > 0)
-            or k[0] > target.min() or k[-1] < target.max()):
+    if k.ndim != 1 or k.size < 2 or not np.all(np.diff(k) > 0) or k[0] > target.min() or k[-1] < target.max():
         raise ValueError("Unbracketed reader modes")
     rows = []
     for z in CENTRES:
@@ -51,31 +60,39 @@ def reader_density_frames(result, table):
 
         db, dw = field("delta_baryon"), field("delta_fdm")
         vc = field("v_newtonian_cdm")
-        nb, nw, shift, error = zero_shear(k, hconf, db, dw, field("v_newtonian_baryon"),
-                                           field("v_baryon_cdm"), vc)
+        nb, nw, shift, error = zero_shear(k, hconf, db, dw, field("v_newtonian_baryon"), field("v_baryon_cdm"), vc)
 
         def interp(values):
             return np.interp(np.log(target), np.log(k), values)
 
         # The reader interpolates each stored field first. Compare transforming on the native grid.
-        correction = 3 * (hconf / target)**2 * interp(vc)
+        correction = 3 * (hconf / target) ** 2 * interp(vc)
         for i, vector in enumerate(vectors):
             b, w = interp(db)[i], interp(dw)[i]
-            rows.append(dict(z=z, vector=vector.tolist(), k_Mpc_inv=float(target[i]),
-                             k_over_Hconf=float(target[i] / hconf), max_shear_residual=float(error.max()),
-                             synchronous_baryon=float(b), synchronous_fdm=float(w),
-                             common_shift=float(correction[i]), newtonian_baryon=float(b + correction[i]),
-                             newtonian_fdm=float(w + correction[i]),
-                             native_first_shift=float(interp(shift)[i]),
-                             native_first_baryon=float(interp(nb)[i]), native_first_fdm=float(interp(nw)[i])))
+            rows.append(
+                dict(
+                    z=z,
+                    vector=vector.tolist(),
+                    k_Mpc_inv=float(target[i]),
+                    k_over_Hconf=float(target[i] / hconf),
+                    max_shear_residual=float(error.max()),
+                    synchronous_baryon=float(b),
+                    synchronous_fdm=float(w),
+                    common_shift=float(correction[i]),
+                    newtonian_baryon=float(b + correction[i]),
+                    newtonian_fdm=float(w + correction[i]),
+                    native_first_shift=float(interp(shift)[i]),
+                    native_first_baryon=float(interp(nb)[i]),
+                    native_first_fdm=float(interp(nw)[i]),
+                )
+            )
     return rows
 
 
 def direct_fields(result, extra=()):
     """Test continuity per species at fixed coordinates using direct evolution, without table k² rescaling."""
     vectors, target = reader_geometry(result)
-    names = ["a", "H", "etak", "delta_baryon", "delta_fdm",
-             "v_newtonian_cdm", "v_newtonian_baryon", "v_newtonian_fdm"]
+    names = ["a", "H", "etak", "delta_baryon", "delta_fdm", "v_newtonian_cdm", "v_newtonian_baryon", "v_newtonian_fdm"]
     names.extend(extra)
     output = np.asarray(result.get_redshift_evolution(target, REDSHIFTS, vars=names), float)
     if output.shape != (len(target), len(REDSHIFTS), len(names)) or not np.isfinite(output).all():
@@ -93,9 +110,9 @@ def reader_counts(result):
 def count_rows(vectors, target, fields):
     k = target[:, None]
     curvature = fields["etak"] / k
-    shift = (fields["H"] / k)**2 * fields["v_newtonian_cdm"]
+    shift = (fields["H"] / k) ** 2 * fields["v_newtonian_cdm"]
     phi = curvature + shift
-    weights = np.array([1., -8., 0., 8., -1.]) / (12 * STEP)
+    weights = np.array([1.0, -8.0, 0.0, 8.0, -1.0]) / (12 * STEP)
     rows = []
     for species in ("baryon", "fdm"):
         sync = fields["delta_" + species]
@@ -122,12 +139,25 @@ def count_rows(vectors, target, fields):
                     status = "mismatch"
                 else:
                     status = "consistent"
-                rows.append(dict(species=species, vector=vector.tolist(), z=z, k_Mpc_inv=float(target[i]),
-                                 synchronous=float(sync[i, t]), newtonian=float(newtonian[i, t]),
-                                 volume_shift=float(-3 * phi[i, t]), count=float(count[i, t]),
-                                 growth=growth, velocity=v, residual=growth - v,
-                                 synchronous_residual=float(weights @ sync[i, window] - v),
-                                 time_step_change=float(change), storage_scale=float(noise), status=status))
+                rows.append(
+                    dict(
+                        species=species,
+                        vector=vector.tolist(),
+                        z=z,
+                        k_Mpc_inv=float(target[i]),
+                        synchronous=float(sync[i, t]),
+                        newtonian=float(newtonian[i, t]),
+                        volume_shift=float(-3 * phi[i, t]),
+                        count=float(count[i, t]),
+                        growth=growth,
+                        velocity=v,
+                        residual=growth - v,
+                        synchronous_residual=float(weights @ sync[i, window] - v),
+                        time_step_change=float(change),
+                        storage_scale=float(noise),
+                        status=status,
+                    )
+                )
     return rows
 
 
@@ -141,7 +171,7 @@ def reader_gravity(result):
     vectors, target, fields = direct_fields(result, ("Weyl", "delta_photon", "delta_neutrino", "delta_tot_de"))
     counts = count_rows(vectors, target, fields)
     rows = []
-    weights = np.array([1., -8., 0., 8., -1.]) / (12 * STEP)
+    weights = np.array([1.0, -8.0, 0.0, 8.0, -1.0]) / (12 * STEP)
     for i, (vector, k) in enumerate(zip(vectors, target)):
         for j, z in enumerate(CENTRES):
             t = 5 * j + 2
@@ -150,33 +180,49 @@ def reader_gravity(result):
                 return float(fields[name][i, t])
 
             a, h = value("a"), value("H")
-            b, w, g, r = rho / np.array([a, a, a*a, a*a])
+            b, w, g, r = rho / np.array([a, a, a * a, a * a])
             matter = b * value("delta_baryon") + w * value("delta_fdm")
             radiation = g * value("delta_photon") + r * value("delta_neutrino")
             # Transfer_tot_de is the full synchronous density divided by matter background.
             total = (b + w) * value("delta_tot_de")
-            norm = (b * abs(value("delta_baryon")) + w * abs(value("delta_fdm"))
-                    + g * abs(value("delta_photon")) + r * abs(value("delta_neutrino")))
+            norm = (
+                b * abs(value("delta_baryon"))
+                + w * abs(value("delta_fdm"))
+                + g * abs(value("delta_photon"))
+                + r * abs(value("delta_neutrino"))
+            )
             if abs(total - matter - radiation) > 2e-6 * norm:
                 raise ValueError(f"Density budget mismatch at k={k}, z={z}")
-            curvature = fields["etak"][i, t-2:t+3] / k
+            curvature = fields["etak"][i, t - 2 : t + 3] / k
             vc = value("v_newtonian_cdm")
-            phi = k*k * curvature[2] + h*h * vc
+            phi = k * k * curvature[2] + h * h * vc
             psi = 2 * value("Weyl") - phi
             # etak' = dgq/2. Avoid missing photon and neutrino velocities after hierarchy truncation.
-            momentum = -3 * h*h * (weights @ curvature)
-            fine = -3 * h*h * (curvature[3] - curvature[1]) / (2 * STEP)
-            matter_momentum = 1.5 * (h/k)**2 * (
-                b * (value("v_newtonian_baryon") - vc) + w * (value("v_newtonian_fdm") - vc)
+            momentum = -3 * h * h * (weights @ curvature)
+            fine = -3 * h * h * (curvature[3] - curvature[1]) / (2 * STEP)
+            matter_momentum = (
+                1.5 * (h / k) ** 2 * (b * (value("v_newtonian_baryon") - vc) + w * (value("v_newtonian_fdm") - vc))
             )
             sync = -0.5 * matter
             count = sync + 1.5 * (b + w) * curvature[2]
-            rows.append(dict(vector=vector.tolist(), z=z, k_Mpc_inv=float(k),
-                             k2_phi=phi, k2_psi=psi, slip_psi_minus_phi=psi - phi,
-                             matter_sync=sync, matter_count=count, matter_momentum=matter_momentum,
-                             matter_comoving=sync + matter_momentum, radiation_density=-0.5 * radiation,
-                             inferred_nonmatter_momentum=momentum - matter_momentum,
-                             momentum_step_change=abs(fine - momentum),
-                             phi_constraint_residual=phi + 0.5 * total - momentum,
-                             sync_minus_psi=sync - psi, count_minus_psi=count - psi))
+            rows.append(
+                dict(
+                    vector=vector.tolist(),
+                    z=z,
+                    k_Mpc_inv=float(k),
+                    k2_phi=phi,
+                    k2_psi=psi,
+                    slip_psi_minus_phi=psi - phi,
+                    matter_sync=sync,
+                    matter_count=count,
+                    matter_momentum=matter_momentum,
+                    matter_comoving=sync + matter_momentum,
+                    radiation_density=-0.5 * radiation,
+                    inferred_nonmatter_momentum=momentum - matter_momentum,
+                    momentum_step_change=abs(fine - momentum),
+                    phi_constraint_residual=phi + 0.5 * total - momentum,
+                    sync_minus_psi=sync - psi,
+                    count_minus_psi=count - psi,
+                )
+            )
     return counts, rows

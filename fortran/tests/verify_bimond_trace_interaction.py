@@ -6,7 +6,6 @@ from pathlib import Path
 
 import mpmath as mp
 import sympy as sp
-
 from verify_bimond_scalar_history import require, serialized
 from verify_bimond_scalar_operator import derivative_check, established_fixture
 
@@ -20,18 +19,29 @@ def check_trace(action):
     sy = action.symbols
     weight = sy["trace_weight"]
     a, b, X, U, V, W = (sy[name] for name in ("a", "b", "X", "U", "V", "W"))
-    expected = -sp.sqrt(X) * (a * b) ** sp.Rational(3, 2) * (W + 3 * (U - b**2 * V / (a * X)**2)) ** 2
+    expected = -sp.sqrt(X) * (a * b) ** sp.Rational(3, 2) * (W + 3 * (U - b**2 * V / (a * X) ** 2)) ** 2
     if sp.expand(sp.diff(action.lagrangian0, weight) - expected) != 0:
         raise AssertionError("Trace invariant disagrees with the homogeneous contraction")
 
     fields = dict(zip(map(str, action.fields), action.spatial_derivatives))
     dp, dh = sp.symbols("potential_gradient twin_potential_gradient", real=True)
     static = dict.fromkeys(action.fields + action.time_derivatives + action.spatial_derivatives, 0)
-    static.update({
-        a: 1, b: 1, X: 1, U: 0, V: 0, W: 0,
-        fields["phi"]: dp, fields["zeta"]: -dp, fields["ell"]: -dp,
-        fields["phihat"]: dh, fields["zetahat"]: -dh, fields["ellhat"]: -dh,
-    })
+    static.update(
+        {
+            a: 1,
+            b: 1,
+            X: 1,
+            U: 0,
+            V: 0,
+            W: 0,
+            fields["phi"]: dp,
+            fields["zeta"]: -dp,
+            fields["ell"]: -dp,
+            fields["phihat"]: dh,
+            fields["zetahat"]: -dh,
+            fields["ellhat"]: -dh,
+        }
+    )
     extra = sp.diff(action.lagrangian2, weight)
     variables = action.fields + action.time_derivatives + action.spatial_derivatives
     variations = [extra, *(sp.diff(extra, q) for q in variables)]

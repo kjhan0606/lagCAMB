@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 
 import mpmath as mp
-
 from verify_bimond_fixed_spectrum import quiet_subspace, spectrum
 
 

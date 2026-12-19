@@ -1,10 +1,10 @@
 """Algebra and convergence tests for undivided scalar-shift evolution."""
 
 import importlib.util
-from pathlib import Path
 import sys
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 import mpmath as mp
 
@@ -21,10 +21,22 @@ def scalar(value):
 
 def test_operator(time):
     return SimpleNamespace(
-        blocks={"Kd": scalar(1), "Bd": scalar(0), "Dd": scalar(0), "C": scalar(1),
-                "E": scalar(0), "Ay": scalar(time - mp.mpf("0.5"))},
-        derivatives={"Kd": scalar(0), "Bd": scalar(0), "Dd": scalar(0), "C": scalar(0),
-                     "E": scalar(0), "Ay": scalar(1)},
+        blocks={
+            "Kd": scalar(1),
+            "Bd": scalar(0),
+            "Dd": scalar(0),
+            "C": scalar(1),
+            "E": scalar(0),
+            "Ay": scalar(time - mp.mpf("0.5")),
+        },
+        derivatives={
+            "Kd": scalar(0),
+            "Bd": scalar(0),
+            "Dd": scalar(0),
+            "C": scalar(0),
+            "E": scalar(0),
+            "Ay": scalar(1),
+        },
     )
 
 
@@ -54,8 +66,12 @@ class SmoothBackground(Background):
         ay = op.blocks["Ay"][0, 0]
         kinetic = 1 - 1 / ay
         return SimpleNamespace(
-            blocks=op.blocks, kinetic=scalar(kinetic), kinetic_inverse=scalar(1 / kinetic),
-            auxiliary_inverse=scalar(1 / ay), damping=scalar(1 / ay**2), stiffness=scalar(0),
+            blocks=op.blocks,
+            kinetic=scalar(kinetic),
+            kinetic_inverse=scalar(1 / kinetic),
+            auxiliary_inverse=scalar(1 / ay),
+            damping=scalar(1 / ay**2),
+            stiffness=scalar(0),
         )
 
 
@@ -174,8 +190,9 @@ class BorderedTests(unittest.TestCase):
             dc = mp.matrix([[2, -1], [-1, 3]])
             de = mp.matrix([[1, 4], [4, 2]])
             da = mp.matrix([[3, 1], [1, 1]])
-            op = SimpleNamespace(blocks=dict(Kd=K, Bd=B, Dd=D, C=C, E=E, Ay=ay),
-                                 derivatives=dict(Kd=dk, Bd=db, C=dc, E=de, Ay=da))
+            op = SimpleNamespace(
+                blocks=dict(Kd=K, Bd=B, Dd=D, C=C, E=E, Ay=ay), derivatives=dict(Kd=dk, Bd=db, C=dc, E=de, Ay=da)
+            )
             matrix, constraint, _, residual = history.bordered_first_order_matrix(op, mp.mpf("1e30"))
             ai = ay**-1
             aidot = -ai * da * ai
@@ -206,8 +223,11 @@ class BorderedTests(unittest.TestCase):
             op.dps = 60
             op.system = SimpleNamespace(fields=("x", "y"), dynamic_indices=(0,), auxiliary_indices=(1,))
             op.raw_coefficients = lambda: dict(
-                K=mp.matrix([[1, 0], [0, 0]]), Kdot=mp.zeros(2),
-                B=mp.matrix([[0, 1], [0, 0]]), Bdot=mp.zeros(2), D=mp.zeros(2),
+                K=mp.matrix([[1, 0], [0, 0]]),
+                Kdot=mp.zeros(2),
+                B=mp.matrix([[0, 1], [0, 0]]),
+                Bdot=mp.zeros(2),
+                D=mp.zeros(2),
             )
             matrix, _, _, _ = history.bordered_first_order_matrix(op, mp.mpf("1e30"))
             state = mp.matrix([[0], [0], [3]])

@@ -41,8 +41,8 @@ class ChartStep(unittest.TestCase):
     def test_no_intermediate_reset(self):
         with mp.workdps(60):
             steps = transport(self.labels, fixture(mp.mpf(".25")))["steps"]
-            self.assertAlmostEqual(float(steps[-1]["scaled_row_errors"][2]), .5 / 5**.5)
-            self.assertAlmostEqual(float(steps[-1]["scaled_row_errors"][5]), .5 / 6**.5)
+            self.assertAlmostEqual(float(steps[-1]["scaled_row_errors"][2]), 0.5 / 5**0.5)
+            self.assertAlmostEqual(float(steps[-1]["scaled_row_errors"][5]), 0.5 / 6**0.5)
 
     def test_named_history(self):
         frames = fixture()
@@ -55,7 +55,7 @@ class ChartStep(unittest.TestCase):
             witnesses = {w["coordinate"]: w for w in response["witnesses"]}
             self.assertEqual(len(witnesses), 8)
             for witness in witnesses.values():
-                self.assertAlmostEqual(float(mp.norm(witness["direction"])), 1.)
+                self.assertAlmostEqual(float(mp.norm(witness["direction"])), 1.0)
                 self.assertLess(witness["leakage"], mp.mpf("1e-25"))
                 for key in ("count", "drift"):
                     self.assertEqual(witness["history"][0]["responses"][key]["status"], "silent")
@@ -72,9 +72,9 @@ class ChartStep(unittest.TestCase):
             frames[0][2]["ordinary_count"][4] = mp.mpf(".5")
             result = transport(self.labels, frames)["auxiliary_response"]
             witness = next(w for w in result["witnesses"] if w["coordinate"] == "X4")
-            self.assertAlmostEqual(float(witness["direction"][0]/witness["direction"][4]), -.5)
-            self.assertLess(abs(witness["history"][0]["responses"]["count"]["ordinary"]), 1.e-40)
-            self.assertAlmostEqual(float(witness["history"][1]["responses"]["count"]["ordinary"]), -1/5**.5)
+            self.assertAlmostEqual(float(witness["direction"][0] / witness["direction"][4]), -0.5)
+            self.assertLess(abs(witness["history"][0]["responses"]["count"]["ordinary"]), 1.0e-40)
+            self.assertAlmostEqual(float(witness["history"][1]["responses"]["count"]["ordinary"]), -1 / 5**0.5)
 
     def test_auxiliary_transport_error(self):
         with mp.workdps(75):

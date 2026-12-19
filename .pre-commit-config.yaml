@@ -6,6 +6,8 @@ repos:
         exclude_types:
           - python
       - id: end-of-file-fixer
+        # Preserve these two compiler transcripts byte for byte for their archived SHA-256 manifests.
+        exclude: '^fortran/tests/bimond_validation_2026-11-07/(crosscode_plane_1782087|large_z_1768836_1768845_1768842)/compiler\.txt$'
         exclude_types:
           - python
       - id: check-added-large-files

@@ -128,7 +128,7 @@ def tensor_characteristics(principal: TensorVectorPrincipal) -> tuple[mp.mpf, mp
             raise HistoryDomainError("Expected finite symmetric two-dimensional tensor forms")
         if matrix[0, 0] <= 0 or mp.det(matrix) <= 0:
             raise HistoryDomainError("Tensor kinetic and gradient forms must be positive definite")
-    inverse = mp.cholesky(kinetic)**-1
+    inverse = mp.cholesky(kinetic) ** -1
     reduced = inverse * gradient * inverse.T
     roots = mp.eigsy((reduced + reduced.T) / 2, eigvals_only=True)
     if not (0 < roots[0] <= roots[1] and mp.isfinite(roots[1])):
@@ -152,7 +152,7 @@ def ordinary_tensor_poles(principal: TensorVectorPrincipal) -> tuple[tuple[mp.mp
         raise HistoryDomainError("Unresolved ordinary tensor poles. Increase precision")
     # For K = L L^T, project L^-1 e_ordinary onto both eigenvectors.
     # Squaring avoids cancellation in the cofactor of a weakly coupled pole.
-    inverse = mp.cholesky(kinetic)**-1
+    inverse = mp.cholesky(kinetic) ** -1
     reduced = inverse * gradient * inverse.T
     _, vectors = mp.eigsy((reduced + reduced.T) / 2)
     amplitudes = vectors.T * inverse[:, 0]
@@ -190,14 +190,12 @@ def positive_eh_tensor_vector(log_metric, interaction_derivative) -> TensorVecto
     # Near equal metrics, det/t = 1 - m - m/t is small for M' near 1/2.
     # Preserve the changes in both weights before subtracting their unit parts.
     if max(abs(log_weight), abs(log_s)) < 1:
-        determinant = t * mp.fsum(
-            (1 - 2 * mprime, -mprime * mp.expm1(log_weight), -mprime * mp.expm1(-3 * log_s / 4))
-        )
+        determinant = t * mp.fsum((1 - 2 * mprime, -mprime * mp.expm1(log_weight), -mprime * mp.expm1(-3 * log_s / 4)))
     else:
         determinant = t * (1 - m) - m
     vector = None
     if log_s != 0 and determinant != 0:
-        vector = -(m * mp.expm1(log_s)) ** 2 * (1 - m) / determinant
+        vector = -((m * mp.expm1(log_s)) ** 2) * (1 - m) / determinant
     return TensorVectorPrincipal(s, t, m, kinetic, gradient, determinant, vector)
 
 
@@ -225,7 +223,7 @@ def tensor_vector_window(log_metric) -> tuple[mp.mpf, mp.mpf] | None:
     upper = 2 * (mp.expm1(shift) + mp.expm1(2 * log_r - log_s / 4))
     if upper <= 0:
         return None
-    lower = 2 * (4 * mp.sinh(log_s / 8)**2 + mp.exp(-log_s / 4) * mp.expm1(2 * log_r))
+    lower = 2 * (4 * mp.sinh(log_s / 8) ** 2 + mp.exp(-log_s / 4) * mp.expm1(2 * log_r))
     if lower >= upper:
         raise HistoryDomainError("Unresolved interval endpoints. Increase working precision.")
     return max(mp.mpf(0), lower), upper
@@ -407,8 +405,11 @@ class BackgroundHistory:
             if time not in self._unreduced_cache:
                 values, _ = self.values_from_state(self.state(time))
                 operator = self.system.evaluate(
-                    values, dps=max(self.dps, mp.mp.dps), tolerance=self.on_shell_tolerance,
-                    max_condition=self.max_condition, reduce=False,
+                    values,
+                    dps=max(self.dps, mp.mp.dps),
+                    tolerance=self.on_shell_tolerance,
+                    max_condition=self.max_condition,
+                    reduce=False,
                 )
                 self.maximum_constraint = max(self.maximum_constraint, operator.diagnostics["energy_residual"])
                 self.maximum_tadpole = max(self.maximum_tadpole, operator.diagnostics["tadpole_residual"])
@@ -548,7 +549,7 @@ class ScalarHistory:
             for index in range(steps):
                 start = index * width
                 stage_times = [start + node * width for node in nodes]
-                sample_times = sorted(set([start, start + width / 2, start + width, *stage_times]))
+                sample_times = sorted({start, start + width / 2, start + width, *stage_times})
                 check_shift_samples([(time, background.operator(time)) for time in sample_times])
                 operators = [first_order_matrix(background.operator(start + node * width)) for node in nodes]
                 block = mp.eye(size * stages)
@@ -614,18 +615,18 @@ def bordered_first_order_matrix(operator, max_condition):
         raise HistoryDomainError("Singular or unresolved bordered scalar system")
     rhs = mp.matrix(n + m, 2 * n + m)
     rhs[:n, :n] = D - dot["Bd"]
-    rhs[:n, n:2 * n] = -(dot["Kd"] + B - B.T)
-    rhs[:n, 2 * n:] = E - dot["C"]
+    rhs[:n, n : 2 * n] = -(dot["Kd"] + B - B.T)
+    rhs[:n, 2 * n :] = E - dot["C"]
     rhs[n:, :n] = -dot["E"].T
-    rhs[n:, n:2 * n] = -(dot["C"].T + E.T)
-    rhs[n:, 2 * n:] = -dot["Ay"]
+    rhs[n:, n : 2 * n] = -(dot["C"].T + E.T)
+    rhs[n:, 2 * n :] = -dot["Ay"]
     solved = solve_multiple(joint, rhs)
     residual = mp.norm(joint * solved - rhs) / max(1, mp.norm(rhs))
     matrix = mp.matrix(2 * n + m)
-    matrix[:n, n:2 * n] = mp.eye(n)
+    matrix[:n, n : 2 * n] = mp.eye(n)
     matrix[n:, :] = solved
     constraint = mp.matrix(m, 2 * n + m)
-    constraint[:, :n], constraint[:, n:2 * n], constraint[:, 2 * n:] = E.T, C.T, Ay
+    constraint[:, :n], constraint[:, n : 2 * n], constraint[:, 2 * n :] = E.T, C.T, Ay
     return matrix, constraint, high / low, residual
 
 
@@ -635,8 +636,8 @@ def bordered_constraint_derivative_residual(operator, matrix, constraint):
     n = operator.blocks["Kd"].rows
     derivative = mp.matrix(constraint.rows, constraint.cols)
     derivative[:, :n] = dot["E"].T
-    derivative[:, n:2 * n] = dot["C"].T
-    derivative[:, 2 * n:] = dot["Ay"]
+    derivative[:, n : 2 * n] = dot["C"].T
+    derivative[:, 2 * n :] = dot["Ay"]
     scale = max(1, mp.norm(derivative), mp.norm(constraint) * mp.norm(matrix))
     return mp.norm(derivative + constraint * matrix) / scale
 
@@ -702,15 +703,17 @@ class BorderedScalarHistory:
         self.maximum_dense_defect_relative = mp.mpf(0)
         with mp.workdps(self.dps):
             nodes, weights, A, polynomials, integrated = gauss_coefficients(stages)
+
             def edge(i):
                 return background.end_time * (mp.mpf(i) / steps) ** grading
+
             initial = background.operator(0)
             n, m = initial.kinetic.rows, initial.blocks["Ay"].rows
             size = 2 * n + m
             fundamental = mp.zeros(size, 2 * n)
-            fundamental[:2 * n, :] = mp.eye(2 * n)
-            fundamental[2 * n:, :n] = -initial.auxiliary_inverse * initial.blocks["E"].T
-            fundamental[2 * n:, n:] = -initial.auxiliary_inverse * initial.blocks["C"].T
+            fundamental[: 2 * n, :] = mp.eye(2 * n)
+            fundamental[2 * n :, :n] = -initial.auxiliary_inverse * initial.blocks["E"].T
+            fundamental[2 * n :, n:] = -initial.auxiliary_inverse * initial.blocks["C"].T
             self.endpoint_times.append(mp.mpf(0))
             self.endpoint_matrices.append(fundamental.copy())
 
@@ -756,11 +759,11 @@ class BorderedScalarHistory:
                 self.maximum_linear_solve_residual = max(self.maximum_linear_solve_residual, residual)
                 if residual > background.on_shell_tolerance:
                     raise HistoryDomainError("Bordered collocation solve failed its residual tolerance")
-                derivatives = [operators[i] * stage_values[size * i:size * (i + 1), :] for i in range(stages)]
+                derivatives = [operators[i] * stage_values[size * i : size * (i + 1), :] for i in range(stages)]
                 step = CollocationStep(start, width, fundamental.copy(), derivatives, polynomials, integrated)
                 self.steps.append(step)
                 for i, node in enumerate(nodes):
-                    point(start + node * width, stage_values[size * i:size * (i + 1), :])
+                    point(start + node * width, stage_values[size * i : size * (i + 1), :])
                 for weight, derivative in zip(weights, derivatives):
                     fundamental += width * weight * derivative
                 point(time, fundamental)

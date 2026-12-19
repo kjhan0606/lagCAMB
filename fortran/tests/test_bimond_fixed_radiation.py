@@ -16,15 +16,38 @@ def fixture():
         force = 3 * e[4, :] + 2 * e[6, :] + e[9, :]
         for t in (mp.mpf(0), mp.mpf("0.0005"), mp.mpf("0.001")):
             delta = -10 * (t * e[2, :] + t**2 / 2 * force)
-            chart = dict(ordinary_count=list(e[0, :] + delta), twin_count=list(e[1, :] - 10 * t * e[3, :]),
-                         ordinary_dz_dtau=list(e[2, :] + t * force), twin_dz_dtau=list(e[3, :]),
-                         proper_minus_count_difference=list(e[6, :]), proper_minus_count_difference_rate=list(e[7, :]))
-            flux = dict(volume_ordinary_count=dict(integral=list(delta)),
-                        volume_twin_count=dict(integral=list(-10 * t * e[3, :])))
-            samples.append(dict(tau=t, ordinary_volume_chart=chart, transport=flux,
-                                mesh_acceleration=dict(ordinary=list(force), twin=list(zero))))
-    return json.loads(json.dumps(serialized(dict(basis=names + [s + "_dot" for s in names], k=10,
-                                                cases=[dict(branch=i, samples=samples) for i in (1, -1)]), 45)))
+            chart = dict(
+                ordinary_count=list(e[0, :] + delta),
+                twin_count=list(e[1, :] - 10 * t * e[3, :]),
+                ordinary_dz_dtau=list(e[2, :] + t * force),
+                twin_dz_dtau=list(e[3, :]),
+                proper_minus_count_difference=list(e[6, :]),
+                proper_minus_count_difference_rate=list(e[7, :]),
+            )
+            flux = dict(
+                volume_ordinary_count=dict(integral=list(delta)),
+                volume_twin_count=dict(integral=list(-10 * t * e[3, :])),
+            )
+            samples.append(
+                dict(
+                    tau=t,
+                    ordinary_volume_chart=chart,
+                    transport=flux,
+                    mesh_acceleration=dict(ordinary=list(force), twin=list(zero)),
+                )
+            )
+    return json.loads(
+        json.dumps(
+            serialized(
+                dict(
+                    basis=names + [s + "_dot" for s in names],
+                    k=10,
+                    cases=[dict(branch=i, samples=samples) for i in (1, -1)],
+                ),
+                45,
+            )
+        )
+    )
 
 
 class RadiationTest(unittest.TestCase):
@@ -33,11 +56,11 @@ class RadiationTest(unittest.TestCase):
             for test, rank, square in zip(case["tests"].values(), (4, 6, 8), (14, 5, 1), strict=True):
                 self.assertEqual(test["rank"], rank)
                 start, mid, end = test["evolution"]
-                self.assertAlmostEqual(float(start["acceleration"]**2), square)
-                self.assertAlmostEqual(float(end["number_gap"] / mid["number_gap"]), 4.)
-                self.assertLess(abs(end["continuity_error"]), 1.e-35)
+                self.assertAlmostEqual(float(start["acceleration"] ** 2), square)
+                self.assertAlmostEqual(float(end["number_gap"] / mid["number_gap"]), 4.0)
+                self.assertLess(abs(end["continuity_error"]), 1.0e-35)
                 if rank >= 6:
-                    self.assertLess(abs(test["witness"][4]), 1.e-35)
+                    self.assertLess(abs(test["witness"][4]), 1.0e-35)
 
     def test_radiation_only(self):
         report = fixture()
@@ -66,9 +89,9 @@ class RadiationTest(unittest.TestCase):
         controls = rational_controls(sample, sample, 10, mesh, mesh)["tests"]
         for test, square in zip(controls.values(), (14, 5, 1), strict=True):
             self.assertEqual(test["status"], "independent_response")
-            self.assertAlmostEqual((float(test["expected_divergence"]) * 16 / 10)**2, square)
+            self.assertAlmostEqual((float(test["expected_divergence"]) * 16 / 10) ** 2, square)
         cic = mesh.copy()
-        cic[0, 0, 9] = .01
+        cic[0, 0, 9] = 0.01
         key = "fixed_initial_radiation_and_volume"
         result = rational_controls(sample, sample, 10, mesh, cic)["tests"][key]
         self.assertEqual(result["status"], "unresolved_projection")

@@ -94,8 +94,13 @@ class PassiveTwin(unittest.TestCase):
                     shift[0, 1] = shift[1, 1] = 2 * t
                     derivative[0, 1] = derivative[1, 1] = 2
                     density[0, 1] = rho * 3 * t**2
-                    row.update(fundamental_matrix=matrix.tolist(), shift=shift.tolist(), shift_dot=derivative.tolist(),
-                               dust_density=rho, dust_density_basis_response=density.tolist())
+                    row.update(
+                        fundamental_matrix=matrix.tolist(),
+                        shift=shift.tolist(),
+                        shift_dot=derivative.tolist(),
+                        dust_density=rho,
+                        dust_density_basis_response=density.tolist(),
+                    )
                     rows.append(row)
                 report = matched_current(rows, 3, ORDER)
                 # p_t=3+2t, v_t=-1+2t^2. Ordinary v=-1-2t.

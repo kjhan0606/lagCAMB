@@ -5,7 +5,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-
 from bimond_fourier import synthesize
 
 
@@ -25,20 +24,20 @@ class Current(unittest.TestCase):
         modes = np.array([[1, 1, 0], [0, 1, 2]])
         amplitudes = np.zeros((2, 2, 3))
         amplitudes[0, :, 0] = offset
-        amplitudes[1, :, 1] = [2., -2.]
-        field = synthesize(8, modes, [.31, -.23], amplitudes)
+        amplitudes[1, :, 1] = [2.0, -2.0]
+        field = synthesize(8, modes, [0.31, -0.23], amplitudes)
         _, output = self.mix.particle_mix(field, modes, np.zeros((2, 8**3)))
         return output["current"]["sectors"]
 
     def test_velocity_only(self):
-        data = self.response(0.)
+        data = self.response(0.0)
         ordinary = data["ordinary"]
         self.assertGreater(ordinary["rate_max"], 0.01)
         self.assertLess(ordinary["finite_minus_linear_max"], 1e-13)
         self.assertAlmostEqual(data["ordinary_minus_twin"]["rate_max"], 2 * ordinary["rate_max"])
 
     def test_transverse_transport(self):
-        data = self.response(.4)
+        data = self.response(0.4)
         self.assertGreater(data["ordinary"]["finite_minus_linear_max"], 1e-5)
         for sector in data.values():
             self.assertLess(sector["continuity_error_max"], 1e-12)
@@ -51,11 +50,11 @@ class Current(unittest.TestCase):
             return position, drift[::-1], force
 
         with patch.object(self.audit, "particles", swap), self.assertRaises(AssertionError):
-            self.response(.4)
+            self.response(0.4)
 
     def test_boundary(self):
         d = np.zeros((64, 3))
-        d[0, 0] = -.125
+        d[0, 0] = -0.125
         with self.assertRaises(ValueError):
             self.audit.current(d, np.ones_like(d))
 
@@ -64,7 +63,7 @@ class Current(unittest.TestCase):
         amplitudes = np.zeros((2, 2, 3))
         amplitudes[0, :, 1] = [velocity, -velocity]
         amplitudes[1, :, 2] = [acceleration, -acceleration]
-        fields = synthesize(8, modes, [.31, -.23], amplitudes)
+        fields = synthesize(8, modes, [0.31, -0.23], amplitudes)
         _, output = self.mix.particle_mix(fields, modes, np.zeros((2, 8**3)))
         return output["current"]["curvature"]
 
@@ -92,7 +91,7 @@ class Current(unittest.TestCase):
     def test_displaced_three_axis_curvature(self):
         modes = np.array([[1, 1, 1], [0, 1, -2]])
         amplitudes = np.random.default_rng(915).normal(size=(2, 2, 3))
-        fields = synthesize(8, modes, [.35, -.29], amplitudes)
+        fields = synthesize(8, modes, [0.35, -0.29], amplitudes)
         vertex = self.mix.vertex_fields(fields)
         report = self.audit.audit_curvature(vertex, fields)
         for row in report["sectors"].values():
@@ -105,24 +104,24 @@ class Current(unittest.TestCase):
         right = left.copy()
         # dtau = 0.25, a0=0.5, a1=1. Code drift grows from 1 to 3.
         # Trapezoidal displacement = (4+3)/8 and kick = (8+8)/8.
-        left[0, 0, :, 0] = [.125, 1., 2.]
-        right[0, 0, :, 0] = [1., 3., 8.]
-        out = self.audit.interval_transport(left, right, [[0., .5], [.25, 1.]])
-        self.assertEqual(out["amplitude"], .01)
+        left[0, 0, :, 0] = [0.125, 1.0, 2.0]
+        right[0, 0, :, 0] = [1.0, 3.0, 8.0]
+        out = self.audit.interval_transport(left, right, [[0.0, 0.5], [0.25, 1.0]])
+        self.assertEqual(out["amplitude"], 0.01)
         self.assertEqual(out["ordinary"], out["ordinary_minus_twin"])
-        self.assertGreater(out["ordinary"]["count_change_max"], 0.)
+        self.assertGreater(out["ordinary"]["count_change_max"], 0.0)
         for key, value in out["ordinary"].items():
             if "error" in key:
-                self.assertLess(value, 1.e-13)
-        wrong = self.audit.interval_transport(left, right, [[0., 1.], [.25, 1.]])
+                self.assertLess(value, 1.0e-13)
+        wrong = self.audit.interval_transport(left, right, [[0.0, 1.0], [0.25, 1.0]])
         for key in ("count", "displacement", "drift"):
-            self.assertGreater(wrong["ordinary"][key + "_trapezoid_error_max"], 1.e-4)
+            self.assertGreater(wrong["ordinary"][key + "_trapezoid_error_max"], 1.0e-4)
 
     def test_chord_across_periodic_seam(self):
         left, right = np.random.default_rng(1234).normal(size=(2, 2, 64, 3, 3))
         left[1], right[1] = left[0], right[0]
-        out = self.audit.interval_transport(left, right, [[0., .5], [.1, .6]])
-        self.assertLess(out["ordinary"]["chord_error_max"], 1.e-13)
-        self.assertEqual(max(out["ordinary_minus_twin"].values()), 0.)
+        out = self.audit.interval_transport(left, right, [[0.0, 0.5], [0.1, 0.6]])
+        self.assertLess(out["ordinary"]["chord_error_max"], 1.0e-13)
+        self.assertEqual(max(out["ordinary_minus_twin"].values()), 0.0)
         with self.assertRaises(ValueError):
-            self.audit.interval_transport(left, right, [[0., .5], [0., .6]])
+            self.audit.interval_transport(left, right, [[0.0, 0.5], [0.0, 0.6]])

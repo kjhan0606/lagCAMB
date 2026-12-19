@@ -69,10 +69,13 @@ def rational_controls(initial, sample, k, mesh, cic):
             raise ValueError("Invalid scale factor or wave number")
         if mp.norm(total) <= mp.mpf("1e-10") * scale:
             return dict(status="unresolved_cancellation")
-        units = [1, 1, -k*a**2, -k*a**2]
+        units = [1, 1, -k * a**2, -k * a**2]
         tests = {}
-        for label, extra in (("endpoint_currents", []), ("fixed_initial_radiation", radiation),
-                             ("fixed_initial_radiation_and_volume", volume)):
+        for label, extra in (
+            ("endpoint_currents", []),
+            ("fixed_initial_radiation", radiation),
+            ("fixed_initial_radiation_and_volume", volume),
+        ):
             constraints.extend(extra)
             test = project(sample, constraints, target=total)
             tests[label] = test
@@ -83,13 +86,14 @@ def rational_controls(initial, sample, k, mesh, cic):
             test["expected_divergence"] = expected
             for key, data in (("mesh", mesh), ("cic", cic)):
                 rows = [row(data[i, j].tolist()) for j in (0, 1) for i in (0, 1)]
-                leakage = max(abs((r * v)[0]) / max(mp.norm(src)*abs(factor), mp.mpf("1e-50"))
-                              for r, src, factor in zip(rows, constraints[:4], units, strict=True))
+                leakage = max(
+                    abs((r * v)[0]) / max(mp.norm(src) * abs(factor), mp.mpf("1e-50"))
+                    for r, src, factor in zip(rows, constraints[:4], units, strict=True)
+                )
                 y = row(data[0, 2].tolist()) + row(data[1, 2].tolist())
                 measured = (y * v)[0]
                 relative_error = abs(measured - expected) / abs(expected)
-                test[key] = dict(normalized_current_leakage=leakage, divergence=measured,
-                                 relative_error=relative_error)
+                test[key] = dict(normalized_current_leakage=leakage, divergence=measured, relative_error=relative_error)
                 if leakage > mp.mpf("1e-9") or relative_error > mp.mpf("1e-7"):
                     test["status"] = "unresolved_projection"
         return serialized(dict(status="evaluated", tests=tests), 35)
@@ -101,12 +105,19 @@ def follow(samples, test, k):
     direction = mp.matrix(test["witness"])
     track = []
     for sample in samples:
-        no, nt, vo, vt = [(r * direction)[0] for r in currents(sample)]
+        no, nt, vo, vt = ((r * direction)[0] for r in currents(sample))
         flux = sample["transport"]
         incoming = row(flux["volume_ordinary_count"]["integral"]) - row(flux["volume_twin_count"]["integral"])
-        track.append(dict(tau=sample["tau"], number_gap=no - nt, drift_gap=vo - vt,
-                          count_rate=-k * (vo - vt), acceleration=(relative(sample) * direction)[0],
-                          integrated_gap=(incoming * direction)[0]))
+        track.append(
+            dict(
+                tau=sample["tau"],
+                number_gap=no - nt,
+                drift_gap=vo - vt,
+                count_rate=-k * (vo - vt),
+                acceleration=(relative(sample) * direction)[0],
+                integrated_gap=(incoming * direction)[0],
+            )
+        )
     for sample in track:
         sample["continuity_error"] = sample["number_gap"] - track[0]["number_gap"] - sample["integrated_gap"]
     return dict(test, evolution=track)
@@ -130,8 +141,13 @@ def audit(report):
             for label, extra in (
                 ("currents", []),
                 ("fixed_radiation", [mp.eye(12)[i, :] for i in (4, 10)]),
-                ("fixed_radiation_and_twin_volume", [row(initial["ordinary_volume_chart"][key]) for key in (
-                    "proper_minus_count_difference", "proper_minus_count_difference_rate")]),
+                (
+                    "fixed_radiation_and_twin_volume",
+                    [
+                        row(initial["ordinary_volume_chart"][key])
+                        for key in ("proper_minus_count_difference", "proper_minus_count_difference_rate")
+                    ],
+                ),
             ):
                 constraints.extend(extra)
                 tests[label] = follow(samples, project(initial, constraints), report["k"])

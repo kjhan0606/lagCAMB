@@ -25,7 +25,7 @@ class ForceMemory(unittest.TestCase):
             self.assertEqual(case["fixed_radiation_volume"]["additional_linear_data"], 3)
             delay = case["fixed_initial_forces"]
             self.assertEqual(delay["additional_linear_data"], 2)
-            self.assertLess(delay["leakage"], 1.e-25)
+            self.assertLess(delay["leakage"], 1.0e-25)
             self.assertGreater(mp.norm(delay["force_response"]), 0)
             self.assertEqual(case["fixed_two_epochs"]["additional_linear_data"], 1)
 
@@ -73,11 +73,11 @@ class ForceMemory(unittest.TestCase):
             for case in audit(data)["cases"]:
                 result = case["delayed_channels"]["relative"]
                 first, mid, last = result["evolution"]
-                self.assertLess(abs(first["acceleration"]), 1.e-25)
-                self.assertAlmostEqual(float(abs(last["acceleration"])), .001)
-                self.assertAlmostEqual(float(last["number_gap"] / mid["number_gap"]), 8.)
-                self.assertAlmostEqual(float(abs(last["proper_density_gap"] - last["number_gap"])), 1.e-6)
-                self.assertLess(abs(last["continuity_error"]), 1.e-35)
+                self.assertLess(abs(first["acceleration"]), 1.0e-25)
+                self.assertAlmostEqual(float(abs(last["acceleration"])), 0.001)
+                self.assertAlmostEqual(float(last["number_gap"] / mid["number_gap"]), 8.0)
+                self.assertAlmostEqual(float(abs(last["proper_density_gap"] - last["number_gap"])), 1.0e-6)
+                self.assertLess(abs(last["continuity_error"]), 1.0e-35)
 
     def test_cancellation(self):
         data = example()

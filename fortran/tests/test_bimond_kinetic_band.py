@@ -26,7 +26,7 @@ class KineticBand(unittest.TestCase):
                 changed = m.copy()
                 changed[1:, 1:] += t * u
                 predicted = 1 + t * out["linear"] + t**2 * out["quadratic"]
-                self.assertLess(abs(mp.det(changed) / mp.det(m) - predicted), 1.e-65)
+                self.assertLess(abs(mp.det(changed) / mp.det(m) - predicted), 1.0e-65)
 
     def test_coupled_fixture(self):
         with mp.workdps(75):
@@ -37,7 +37,7 @@ class KineticBand(unittest.TestCase):
             for k in (1, 100, 1000):
                 actual = operator_inertia(system.evaluate(dict(values, k=k)))
                 self.assertEqual(out["negative_directions"], actual["reduced_negative"])
-            system.blocks["Ay"][0, 0] += system.symbols["k"]**4
+            system.blocks["Ay"][0, 0] += system.symbols["k"] ** 4
             with self.assertRaises(ValueError):
                 check_powers(system)
 
@@ -70,8 +70,8 @@ class KineticBand(unittest.TestCase):
         with mp.workdps(75):
             system, values = fixture(True)
             k = system.symbols["k"]
-            system.blocks["Ay"][0, 0] = 1 - k**2/100
-            system.blocks["C"][0, 0] = k/10
+            system.blocks["Ay"][0, 0] = 1 - k**2 / 100
+            system.blocks["C"][0, 0] = k / 10
             op = system.evaluate(values)
             out = kinetic_band(op, operator_inertia(op), high=20)
             partition = out["partition"]

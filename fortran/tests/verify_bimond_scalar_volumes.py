@@ -1,4 +1,5 @@
 """Locate negative kinetic directions by restricting rates after both shift constraints."""
+
 import json
 from pathlib import Path
 
@@ -22,7 +23,7 @@ def compare_archive(system, branch, kd, coupling, shifts):
     archive = json.loads(path.read_text())
     if archive["dynamic_field_order"] != list(map(str, system.dynamic_fields)):
         raise ValueError("Archived rate basis differs")
-    point, = [p for p in archive["points"] if p["Z_sign"] == branch]
+    (point,) = (p for p in archive["points"] if p["Z_sign"] == branch)
     results = []
     for wave, row in zip((10, 100, 1000), point["k_results"], strict=True):
         if row["k"] != wave:
@@ -42,7 +43,7 @@ def long_waves(bordered, shifts, k):
     # Test the full bordered determinant independently of the k>=10 screen.
     def powers(matrix):
         polynomial = sp.Poly(exact_coefficients(matrix)[-1], k, domain=EXRAW)
-        return {degree:c for (degree,), c in polynomial.terms() if sign(c)}
+        return {degree: c for (degree,), c in polynomial.terms() if sign(c)}
 
     if set(powers(shifts)) != {2}:
         raise ValueError("Shift invertibility on positive k is unresolved")
@@ -64,7 +65,7 @@ def long_waves(bordered, shifts, k):
         p, m, z = inertia_at_anchor(shifts, k, lo)
         if zero or z:
             raise ValueError("Singular bracketing point")
-        report.update(root=[str(lo.evalf(18)), str(hi.evalf(18))], below=[pos-p, neg-m, 0])
+        report.update(root=[str(lo.evalf(18)), str(hi.evalf(18))], below=[pos - p, neg - m, 0])
     return report
 
 
@@ -141,7 +142,10 @@ if __name__ == "__main__":
     generator = load_module("volume_generator", root / "camb/bimond_symbolic.py")
     implementation = load_module("volume_scalar", root / "camb/bimond_scalar.py")
     system = implementation.constrained_scalar_system(generator.quadratic_action("scalar", include_matter=True))
-    report = dict(order=["positive", "negative", "zero"], isotropic_hessian_identity=True,
-                  branches=[probe(system, branch) for branch in (1, -1)],
-                  scope="Two original local backgrounds, no twin dust or supplementary invariants.")
+    report = dict(
+        order=["positive", "negative", "zero"],
+        isotropic_hessian_identity=True,
+        branches=[probe(system, branch) for branch in (1, -1)],
+        scope="Two original local backgrounds, no twin dust or supplementary invariants.",
+    )
     Path("scalar_volumes.json").write_text(json.dumps(report, indent=2) + "\n")

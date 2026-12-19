@@ -58,8 +58,9 @@ class BorderedVectorTest(unittest.TestCase):
             Bd = mp.matrix([[0, cd, 0], [0, 0, 0], [0, 0, 0]])
             Dd = mp.matrix([[0, 0, 0], [0, ad, 0], [0, 0, 0]])
             zero = mp.matrix(3)
-            out, diag = bordered_vector_rhs(K, B, zero, zero, Bd, zero, Dd,
-                                            mp.matrix([0, 0, vq, vr, shift]), mp.matrix([0, p, -pt]))
+            out, diag = bordered_vector_rhs(
+                K, B, zero, zero, Bd, zero, Dd, mp.matrix([0, 0, vq, vr, shift]), mp.matrix([0, p, -pt])
+            )
             acceleration = -(cd * vq + ad * shift) / c
             shift_rate = -(acceleration + cd * shift) / c
             self.assertLess(mp.norm(out - mp.matrix([vq, vr, acceleration, -pt, shift_rate])), mp.mpf("1e-60"))
@@ -72,9 +73,13 @@ class BorderedVectorTest(unittest.TestCase):
             qv, sv, rv = (sp.diff(x, t) for x in (q, s, r))
             po, pt = sp.Rational(3, 10), -sp.Rational(1, 10)
             K = sp.diag(2 + t, 0, 3 + t**2)
-            B = sp.Matrix([[sp.Rational(1, 5) + t**2, 1 + t, sp.Rational(1, 20)],
-                           [sp.Rational(2, 5) + t / 10, 0, sp.Rational(1, 10) - t / 10],
-                           [sp.Rational(1, 20) + t, -sp.Rational(3, 10) + t / 5, 0]])
+            B = sp.Matrix(
+                [
+                    [sp.Rational(1, 5) + t**2, 1 + t, sp.Rational(1, 20)],
+                    [sp.Rational(2, 5) + t / 10, 0, sp.Rational(1, 10) - t / 10],
+                    [sp.Rational(1, 20) + t, -sp.Rational(3, 10) + t / 5, 0],
+                ]
+            )
             D = sp.Matrix([[1 + t, t / 7, -t / 3], [t / 7, 4 + t, t / 5], [-t / 3, t / 5, 2 + t**2]])
             fields, rates = sp.Matrix([q, s, r]), sp.Matrix([qv, sv, rv])
             source = sp.Matrix([0, po + pt, -pt])
@@ -83,17 +88,30 @@ class BorderedVectorTest(unittest.TestCase):
             equations = [sp.diff(sp.diff(action, v), t) - sp.diff(action, x) for x, v in zip(fields, rates)]
             q0, r0, vq0, vr0, s0 = sp.symbols("q0 r0 vq0 vr0 s0", real=True)
             replacements = {q: q0, r: r0, s: s0, qv: vq0, rv: vr0}
-            values = {t: sp.Rational(2, 5), q0: sp.Rational(1, 5), r0: -sp.Rational(3, 10),
-                      vq0: sp.Rational(3, 5), vr0: sp.Rational(2, 5)}
+            values = {
+                t: sp.Rational(2, 5),
+                q0: sp.Rational(1, 5),
+                r0: -sp.Rational(3, 10),
+                vq0: sp.Rational(3, 5),
+                vr0: sp.Rational(2, 5),
+            }
             shift = sp.solve(equations[1].xreplace(replacements).subs(values), s0)[0]
             values[s0] = shift
             unknowns = sp.symbols("qacc racc srate", real=True)
             derivatives = {sp.diff(q, t, 2): unknowns[0], sp.diff(r, t, 2): unknowns[1], sv: unknowns[2]}
             direct_equations = (equations[0], equations[2], sp.diff(equations[1], t))
-            direct = sp.solve([expr.xreplace(derivatives).xreplace(replacements).subs(values)
-                               for expr in direct_equations], unknowns, dict=True)[0]
-            as_mp = lambda x: mp.mpf(str(sp.N(x.subs(t, values[t]), 65)))
-            mat = lambda x: mp.matrix([[as_mp(x[i, j]) for j in range(3)] for i in range(3)])
+            direct = sp.solve(
+                [expr.xreplace(derivatives).xreplace(replacements).subs(values) for expr in direct_equations],
+                unknowns,
+                dict=True,
+            )[0]
+
+            def as_mp(x):
+                return mp.mpf(str(sp.N(x.subs(t, values[t]), 65)))
+
+            def mat(x):
+                return mp.matrix([[as_mp(x[i, j]) for j in range(3)] for i in range(3)])
+
             args = [mat(x) for x in (K, B, D, K.diff(t), B.diff(t), B.diff(t, 2), D.diff(t))]
             state = mp.matrix([as_mp(values[x]) for x in (q0, r0, vq0, vr0, s0)])
             rhs, _ = bordered_vector_rhs(*args, state, mp.matrix([0, as_mp(po + pt), as_mp(-pt)]))
@@ -107,8 +125,9 @@ class BorderedVectorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Singular bordered"):
                 bordered_vector_rhs(K, zero, zero, zero, zero, zero, zero, mp.matrix(5, 1), mp.matrix(3, 1))
             with self.assertRaisesRegex(ValueError, "tolerance or condition"):
-                bordered_vector_rhs(K, zero, zero, zero, zero, zero, zero, mp.matrix(5, 1), mp.matrix(3, 1),
-                                    max_condition="inf")
+                bordered_vector_rhs(
+                    K, zero, zero, zero, zero, zero, zero, mp.matrix(5, 1), mp.matrix(3, 1), max_condition="inf"
+                )
 
     def test_collocation_evolves_across_zero_shift_coefficient(self):
         with mp.workdps(60):
@@ -118,9 +137,11 @@ class BorderedVectorTest(unittest.TestCase):
             Ddot = mp.matrix([[0, 0, 0], [0, 1, 0], [0, 0, 0]])
             zeros = mp.matrix(3)
             momentum = mp.mpf("0.25")
+
             def operator(time):
                 D = mp.matrix([[0, 0, 0], [0, time - mp.mpf("0.5"), 0], [0, 0, 0]])
                 return bordered_vector_operator(K, B, D, zeros, zeros, zeros, Ddot, mp.matrix([0, momentum, 0]))
+
             def evolve(steps):
                 width = mp.mpf(1) / steps
                 state = mp.matrix([0, 0, 1, 0, mp.mpf("2.5"), 1])
@@ -129,20 +150,21 @@ class BorderedVectorTest(unittest.TestCase):
                     ops = [operator(width * (step + node))[0] for node in nodes]
                     block, right = mp.eye(18), mp.zeros(18, 1)
                     for i in range(3):
-                        right[6*i:6*(i+1), :] = state
+                        right[6 * i : 6 * (i + 1), :] = state
                         for j in range(3):
-                            block[6*i:6*(i+1), 6*j:6*(j+1)] -= width * tableau[i, j] * ops[j]
+                            block[6 * i : 6 * (i + 1), 6 * j : 6 * (j + 1)] -= width * tableau[i, j] * ops[j]
                     stage = mp.lu_solve(block, right)
                     for i, weight in enumerate(weights):
                         _, stage_constraint, _ = operator(width * (step + nodes[i]))
-                        max_stage_constraint = max(max_stage_constraint,
-                                                   abs((stage_constraint * stage[6*i:6*(i+1), :])[0]))
-                        state += width * weight * ops[i] * stage[6*i:6*(i+1), :]
+                        max_stage_constraint = max(
+                            max_stage_constraint, abs((stage_constraint * stage[6 * i : 6 * (i + 1), :])[0])
+                        )
+                        state += width * weight * ops[i] * stage[6 * i : 6 * (i + 1), :]
                     _, constraint, _ = operator(width * (step + 1))
                     max_constraint = max(max_constraint, abs((constraint * state)[0]))
-                exact = mp.matrix([mp.mpf("3.5") + mp.mpf("3.75") * mp.log(mp.mpf(1) / 3),
-                                   0, -4, 0, mp.mpf("7.5"), 1])
+                exact = mp.matrix([mp.mpf("3.5") + mp.mpf("3.75") * mp.log(mp.mpf(1) / 3), 0, -4, 0, mp.mpf("7.5"), 1])
                 return mp.norm(state - exact), max_constraint, max_stage_constraint
+
             coarse, fine = evolve(7), evolve(15)
             self.assertLess(fine[0], coarse[0] / 20)
             self.assertLess(fine[0], mp.mpf("1e-5"))
@@ -157,8 +179,7 @@ class BorderedVectorTest(unittest.TestCase):
         with mp.workdps(70):
             zeros = mp.matrix(3)
             with self.assertRaisesRegex(ValueError, "Singular bordered"):
-                bordered_vector_rhs(zeros, zeros, zeros, zeros, zeros, zeros, zeros,
-                                    mp.matrix(5, 1), mp.matrix(3, 1))
+                bordered_vector_rhs(zeros, zeros, zeros, zeros, zeros, zeros, zeros, mp.matrix(5, 1), mp.matrix(3, 1))
 
 
 if __name__ == "__main__":

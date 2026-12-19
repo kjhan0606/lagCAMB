@@ -14,15 +14,25 @@ def synthesize(n, modes, phases, amplitudes):
     m = np.asarray(modes)
     phases = np.asarray(phases)
     amplitudes = np.asarray(amplitudes)
-    if (type(n) is not int or n < 4 or m.ndim != 2 or m.shape[1] != 3 or not len(m)
-            or m.dtype.kind not in "iu" or np.any(np.abs(m.astype(float)) >= n / 2)
-            or not np.all(m.any(axis=1))):
+    if (
+        type(n) is not int
+        or n < 4
+        or m.ndim != 2
+        or m.shape[1] != 3
+        or not len(m)
+        or m.dtype.kind not in "iu"
+        or np.any(np.abs(m.astype(float)) >= n / 2)
+        or not np.all(m.any(axis=1))
+    ):
         raise ValueError("Expected nonzero integer modes strictly below Nyquist")
     m = m.astype(np.int64)
     if len(np.unique(np.vstack((m, -m)), axis=0)) != 2 * len(m):
         raise ValueError("Duplicate Fourier mode or conjugate")
-    if (phases.shape != (len(m),) or amplitudes.shape != (len(m), 2, 3)
-            or any(a.dtype.kind not in "fiu" or not np.isfinite(a).all() for a in (phases, amplitudes))):
+    if (
+        phases.shape != (len(m),)
+        or amplitudes.shape != (len(m), 2, 3)
+        or any(a.dtype.kind not in "fiu" or not np.isfinite(a).all() for a in (phases, amplitudes))
+    ):
         raise ValueError("Expected finite real phases and two-sector amplitudes")
     phases, amplitudes = phases.astype(float), amplitudes.astype(float)
     norm = np.linalg.norm(m, axis=1)
@@ -35,7 +45,7 @@ def synthesize(n, modes, phases, amplitudes):
         # Direct integration over the two tangential dimensions of each face.
         window = np.prod(np.sinc(np.delete(m, axis, axis=1) / n), axis=1)
         face = -1j * carrier * np.exp(1j * np.pi * m[:, axis] / n) * window * m[:, axis] / norm
-        values[:, :, 1+axis::3] = face[:, None, None] * amplitudes
+        values[:, :, 1 + axis :: 3] = face[:, None, None] * amplitudes
     # Transform one channel at a time to avoid twenty full complex grids.
     output = np.empty((n, n, n, 2, 10))
     spectrum = np.zeros((n, n, n), complex)
@@ -60,7 +70,7 @@ def density_closure(fields):
     target = data[:, 0, 2] - data[:, 1, 2]
     scale = np.linalg.norm(target, axis=1)
     absolute = np.linalg.norm(data[:, :, 2], axis=2).max(axis=1)
-    if np.any(scale <= 1.e-10 * absolute):
+    if np.any(scale <= 1.0e-10 * absolute):
         return dict(status="unresolved_relative_force")
     y = (target / scale[:, None]).ravel()
     design = np.stack((-data[:, 0, 0], data[:, 1, 0]), axis=2) / scale[:, None, None]
@@ -70,7 +80,7 @@ def density_closure(fields):
         return dict(status="unresolved_count_rank")
     unit = design / sizes
     u, singular, vt = np.linalg.svd(unit, full_matrices=False)
-    if singular[-1] <= 1.e-8 * singular[0]:
+    if singular[-1] <= 1.0e-8 * singular[0]:
         return dict(status="unresolved_count_rank")
     coeff = (vt.T @ ((u.T @ y) / singular)) / sizes
     residual = y - design @ coeff
@@ -78,20 +88,21 @@ def density_closure(fields):
     result = dict(coefficients=coeff.tolist(), relative_errors=errors.tolist(), singular_values=singular.tolist())
     # This is a diagnostic on binary64 projections. Keep marginal cases open.
     status = "unresolved"
-    if errors.max() > 1.e-7:
+    if errors.max() > 1.0e-7:
         status = "outside_density_span"
         if len(data) == 1:
             direction = residual - u @ (u.T @ residual)
             direction /= np.linalg.norm(direction)
             leakage = np.max(abs(unit.T @ direction))
             response = float(target[0] @ direction)
-            if leakage > 1.e-10 or abs(response) < 0.99 * scale[0] * errors[0]:
+            if leakage > 1.0e-10 or abs(response) < 0.99 * scale[0] * errors[0]:
                 return dict(result, status="unresolved_witness")
-            result.update(witness=direction.tolist(), normalized_count_leakage=float(leakage),
-                          relative_force_divergence=response)
-    elif errors.max() <= 1.e-9 and np.all(coeff > 0):
+            result.update(
+                witness=direction.tolist(), normalized_count_leakage=float(leakage), relative_force_divergence=response
+            )
+    elif errors.max() <= 1.0e-9 and np.all(coeff > 0):
         status = "consistent_positive_coefficients"
-    elif errors.max() <= 1.e-9 and np.min(coeff * sizes) < -1.e-7 / singular[-1]:
+    elif errors.max() <= 1.0e-9 and np.min(coeff * sizes) < -1.0e-7 / singular[-1]:
         status = "wrong_coefficient_sign"
     return dict(result, status=status)
 
@@ -126,7 +137,7 @@ def checked_closure(fields, samples):
                 return dict(result, mesh_status=native, status="unresolved_source_force")
             blocks.append((-ordinary / scale, twin / scale, target / scale, scale))
         # Orthogonalize the two count columns directly in decimal arithmetic.
-        x, z, y = [mp.matrix([v for block in blocks for v in block[i]]) for i in range(3)]
+        x, z, y = (mp.matrix([v for block in blocks for v in block[i]]) for i in range(3))
         nx, nz = mp.norm(x), mp.norm(z)
         if min(nx, nz) == 0:
             return dict(result, mesh_status=native, status="unresolved_source_rank")
@@ -140,9 +151,10 @@ def checked_closure(fields, samples):
         beta = mp.fdot(v, y) / length
         alpha = (mp.fdot(u, y) - beta * overlap) / nx
         residual = y - alpha * x - beta * z
-        errors = [mp.norm(residual[12*i:12*(i+1), :]) for i in range(len(blocks))]
-        source = dict(coefficients=[mp.nstr(c, 40) for c in (alpha, beta)],
-                      relative_errors=[mp.nstr(e, 40) for e in errors])
+        errors = [mp.norm(residual[12 * i : 12 * (i + 1), :]) for i in range(len(blocks))]
+        source = dict(
+            coefficients=[mp.nstr(c, 40) for c in (alpha, beta)], relative_errors=[mp.nstr(e, 40) for e in errors]
+        )
         result.update(mesh_status=native, producer=source)
         valid = False
         if native == "outside_density_span":
@@ -152,8 +164,9 @@ def checked_closure(fields, samples):
                 leakage = max(abs(mp.fdot(direction, x)) / nx, abs(mp.fdot(direction, z)) / nz)
                 response = mp.fdot(direction, y) * blocks[0][3]
                 shift = abs(response - result["relative_force_divergence"]) / blocks[0][3]
-                source.update(normalized_count_leakage=mp.nstr(leakage, 40),
-                              relative_force_divergence=mp.nstr(response, 40))
+                source.update(
+                    normalized_count_leakage=mp.nstr(leakage, 40), relative_force_divergence=mp.nstr(response, 40)
+                )
                 valid &= leakage <= mp.mpf("1e-10") and shift <= mp.mpf("1e-8") and response > 0
         elif native in ("consistent_positive_coefficients", "wrong_coefficient_sign"):
             expected = 1 if native == "consistent_positive_coefficients" else -1
@@ -189,18 +202,24 @@ def equal_mass_closure(fields, samples, *, channel="difference"):
             x = -a * (count[0] + sign * count[1])
             y = k * a**4 * (force[0] + sign * force[1])
             nx, ny = mp.norm(x), mp.norm(y)
-            if (nx <= mp.mpf("1e-10") * a * max(map(mp.norm, count))
-                    or ny <= mp.mpf("1e-10") * k * a**4 * max(map(mp.norm, force))):
+            if nx <= mp.mpf("1e-10") * a * max(map(mp.norm, count)) or ny <= mp.mpf("1e-10") * k * a**4 * max(
+                map(mp.norm, force)
+            ):
                 return dict(status="unresolved_cancellation", k=k, scale_factor=str(a))
             mx = -a * (mp.matrix(mesh[0, 0].tolist()) + sign * mp.matrix(mesh[1, 0].tolist()))
             my = mp.matrix(mesh[0, 2].tolist()) + sign * mp.matrix(mesh[1, 2].tolist())
-            error = max(mp.norm(mx-x)/nx, mp.norm(my-y)/ny)
+            error = max(mp.norm(mx - x) / nx, mp.norm(my - y) / ny)
             if error > mp.mpf("1e-10"):
                 return dict(status="unresolved_projection", k=k, scale_factor=str(a), error=mp.nstr(error, 16))
             best = mp.fdot(x, y) / nx**2
-            residual = mp.norm(y - best*x) / ny
-            row = dict(k=k, scale_factor=str(a), best=mp.nstr(best, 24),
-                       residual=mp.nstr(residual, 16), mesh_error=mp.nstr(error, 16))
+            residual = mp.norm(y - best * x) / ny
+            row = dict(
+                k=k,
+                scale_factor=str(a),
+                best=mp.nstr(best, 24),
+                residual=mp.nstr(residual, 16),
+                mesh_error=mp.nstr(error, 16),
+            )
             if channel == "sum" and residual > mp.mpf("1e-7"):
                 # Project onto an initial direction with zero endpoint total count.
                 v = (y - best * x) / (ny * residual)
@@ -209,9 +228,11 @@ def equal_mass_closure(fields, samples, *, channel="difference"):
                 if leakage > mp.mpf("2e-10") or response < mp.mpf("0.99") * residual:
                     return dict(status="unresolved_witness", k=k, scale_factor=str(a))
                 row["zero_sum_count_witness"] = dict(
-                    coefficients=[mp.nstr(z, 32) for z in v], normalized_leakage=mp.nstr(leakage, 16),
-                    mesh_force_fraction=mp.nstr(response, 16))
-            rows.append((best, residual, ny/nx, row))
+                    coefficients=[mp.nstr(z, 32) for z in v],
+                    normalized_leakage=mp.nstr(leakage, 16),
+                    mesh_force_fraction=mp.nstr(response, 16),
+                )
+            rows.append((best, residual, ny / nx, row))
 
         def interval(tolerance):
             lo, hi = mp.mpf(0), mp.inf
@@ -219,7 +240,7 @@ def equal_mass_closure(fields, samples, *, channel="difference"):
                 if residual > tolerance:
                     return None
                 half = ratio * mp.sqrt(tolerance**2 - residual**2)
-                lo, hi = max(lo, best-half), min(hi, best+half)
+                lo, hi = max(lo, best - half), min(hi, best + half)
             if hi < lo or hi <= 0:
                 return None
             return [mp.nstr(lo, 24), mp.nstr(hi, 24)]

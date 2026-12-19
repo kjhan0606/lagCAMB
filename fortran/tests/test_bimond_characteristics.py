@@ -71,7 +71,7 @@ class CharacteristicTest(unittest.TestCase):
         with mp.workdps(60):
             p = history.positive_eh_tensor_vector((0, -mp.log(2) / 2, mp.log(2) / 2), 1 / mp.sqrt(8))
             k, g = p.tensor_kinetic, p.tensor_gradient
-            self.assertLess(abs(mp.det(g - k) + p.m**2 * (1 - p.s)**2), mp.mpf("1e-55"))
+            self.assertLess(abs(mp.det(g - k) + p.m**2 * (1 - p.s) ** 2), mp.mpf("1e-55"))
             slow, fast = history.tensor_characteristics(p)
             self.assertTrue(0 < slow < 1 < fast < 1 / p.s)
             self.assertLess(abs(slow * fast - mp.det(g) / mp.det(k)), mp.mpf("1e-55"))
@@ -92,12 +92,12 @@ class CharacteristicTest(unittest.TestCase):
             self.assertLess(abs(sum(w for _, w in poles) - (k**-1)[0, 0]), mp.mpf("1e-60"))
             for u in (-1, 0, 1, 1 / p.s):
                 value = sum(w / (speed - u) for speed, w in poles)
-                self.assertLess(abs(value - ((g - u * k)**-1)[0, 0]), mp.mpf("1e-60"))
+                self.assertLess(abs(value - ((g - u * k) ** -1)[0, 0]), mp.mpf("1e-60"))
 
     def test_coincident_cones(self):
         p = history.positive_eh_tensor_vector((0, 0, 0), "0.25")
         self.assertIsNone(p.vector_relative_kinetic)
-        (speed, weight), = history.ordinary_tensor_poles(p)
+        ((speed, weight),) = history.ordinary_tensor_poles(p)
         self.assertEqual(speed, 1)
         self.assertAlmostEqual(float(weight), 1.5)
         for root in history.tensor_characteristics(p):
@@ -143,8 +143,13 @@ class CharacteristicTest(unittest.TestCase):
                         derivative = interaction.jet(sign * y**2)[1]
                         p = history.positive_eh_tensor_vector(q, derivative)
                         k, g = p.tensor_kinetic, p.tensor_gradient
-                        direct = (k[0, 0] > 0 and mp.det(k) > 0 and mp.det(g) > 0
-                                  and p.vector_relative_kinetic is not None and p.vector_relative_kinetic > 0)
+                        direct = (
+                            k[0, 0] > 0
+                            and mp.det(k) > 0
+                            and mp.det(g) > 0
+                            and p.vector_relative_kinetic is not None
+                            and p.vector_relative_kinetic > 0
+                        )
                         self.assertEqual(window is not None and window[0] < y < window[1], direct)
 
     def test_open_boundaries(self):
@@ -164,5 +169,5 @@ class CharacteristicTest(unittest.TestCase):
             step = mp.mpf("1e-80")
             lo, hi = history.tensor_vector_window((0, 0, step))
             self.assertLess(abs(lo / step**2 - mp.mpf(".5")), mp.mpf("1e-23"))
-            self.assertAlmostEqual(float(hi / step), 4.)
+            self.assertAlmostEqual(float(hi / step), 4.0)
             self.assertIsNone(history.tensor_vector_window((0, 0, -step)))

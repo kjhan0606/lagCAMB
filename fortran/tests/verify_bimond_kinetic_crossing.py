@@ -1,14 +1,14 @@
 """Separate a singular shift elimination from a zero of the coupled scalar matrix."""
+
 import json
 from pathlib import Path
 
 import mpmath as mp
-
 from bimond_evolving_resume import validate
 from verify_bimond_evolving_dust import (
     END,
-    K,
     BackgroundHistory,
+    K,
     make_action,
     reduction,
     serialized,
@@ -37,10 +37,20 @@ def sample(bg, fraction):
     assert error < mp.mpf("1e-30")
     print(mp.nstr(fraction, 13), mp.nstr(ay[0, 0], 10), mp.nstr(det_joint, 10), negatives, flush=True)
     return dict(
-        fraction=fraction, time=bg.end_time * fraction, shift=ay[0, 0], shift_rate=op.derivatives["Ay"][0, 0],
-        coupling_norm=mp.norm(coupling), joint_det=det_joint, reduced_det=det_k, reduced_negative=negatives,
-        joint_negative=count, min_reduced=min(reduced), max_reduced=max(reduced),
-        closest_joint=min(coupled, key=abs), determinant_error=error, diagnostics=op.diagnostics,
+        fraction=fraction,
+        time=bg.end_time * fraction,
+        shift=ay[0, 0],
+        shift_rate=op.derivatives["Ay"][0, 0],
+        coupling_norm=mp.norm(coupling),
+        joint_det=det_joint,
+        reduced_det=det_k,
+        reduced_negative=negatives,
+        joint_negative=count,
+        min_reduced=min(reduced),
+        max_reduced=max(reduced),
+        closest_joint=min(coupled, key=abs),
+        determinant_error=error,
+        diagnostics=op.diagnostics,
     )
 
 
@@ -53,8 +63,15 @@ def run():
     system, algebraic = reduction(action, trace=True)
     assert algebraic
     bg = BackgroundHistory(
-        system, source["parameters"], k=K, end_time=END, dps=80, degree=32,
-        background_tolerance="1e-52", on_shell_tolerance="1e-30", max_condition="1e40",
+        system,
+        source["parameters"],
+        k=K,
+        end_time=END,
+        dps=80,
+        degree=32,
+        background_tolerance="1e-52",
+        on_shell_tolerance="1e-30",
+        max_condition="1e40",
     )
     grid = [sample(bg, mp.mpf(i) / 16) for i in range(17)]
     assert grid[0]["reduced_negative"] == 0 and grid[-1]["reduced_negative"] > 0
@@ -74,8 +91,15 @@ def run():
             assert right["fraction"] - left["fraction"] == mp.mpf(2) ** -28
             brackets.append(dict(quantity=key, left=left, right=right))
     assert brackets
-    report = dict(candidate=1, k=K, end=END, samples=grid, brackets=brackets,
-                  constraint=bg.maximum_constraint, tadpole=bg.maximum_tadpole)
+    report = dict(
+        candidate=1,
+        k=K,
+        end=END,
+        samples=grid,
+        brackets=brackets,
+        constraint=bg.maximum_constraint,
+        tadpole=bg.maximum_tadpole,
+    )
     Path("crossing.json").write_text(json.dumps(serialized(report, 45), indent=2) + "\n")
 
 

@@ -5,14 +5,12 @@ from pathlib import Path
 
 import mpmath as mp
 import sympy as sp
-
+from bimond_scalar import ScalarReductionError
 from verify_bimond_combined_argument import initial_values
 from verify_bimond_curvature_nullspace import structural_derivatives
 from verify_bimond_independent_curvatures import fixture_prepare, make_action, validate_corrections
 from verify_bimond_scalar_history import serialized
 from verify_bimond_sq_interaction import GEOMETRIES, operator_signs, reduction, tensor_matrices
-from bimond_scalar import ScalarReductionError
-
 
 NAMES = ("trace_curvature", "sq_curvature", "mixed_curvature")
 
@@ -21,14 +19,14 @@ def augmented(op):
     k, c, a = (op.blocks[key] for key in ("Kd", "C", "Ay"))
     assert a.rows == 1
     w = mp.zeros(k.rows + 1)
-    w[:k.rows, :k.rows], w[:k.rows, k.rows:] = k, c
-    w[k.rows:, :k.rows], w[k.rows:, k.rows:] = c.T, a
+    w[: k.rows, : k.rows], w[: k.rows, k.rows :] = k, c
+    w[k.rows :, : k.rows], w[k.rows :, k.rows :] = c.T, a
     return w
 
 
 def complete(w, changes):
     # P spans the common kernel and Q the two adjustable directions.
-    gram = sum((d.T * d / mp.norm(d)**2 for d in changes), mp.zeros(w.rows))
+    gram = sum((d.T * d / mp.norm(d) ** 2 for d in changes), mp.zeros(w.rows))
     eig, axes = mp.eigsy(gram)
     n = w.rows - 2
     if abs(eig[n]) < mp.mpf("1e-30") or max(abs(x) for x in eig[:n]) > mp.mpf("1e-45"):
@@ -45,16 +43,16 @@ def complete(w, changes):
     if negative >= 2:
         return dict(report, status="multiple_negative")
     schur = c - b.T * (a**-1) * b
-    shift = q.T[:, w.rows-1:]
+    shift = q.T[:, w.rows - 1 :]
     # With one negative in A, positivity after eliminating S requires
     # both a positive Schur complement and a negative auxiliary diagonal.
-    floor = w[w.rows-1, w.rows-1] - (shift.T * schur * shift)[0]
+    floor = w[w.rows - 1, w.rows - 1] - (shift.T * schur * shift)[0]
     report["shift_floor"] = floor
     if negative and floor > tol:
         return dict(report, status="positive_shift_floor")
     if negative and abs(floor) <= tol:
         return dict(report, status="unresolved_floor")
-    target = -floor / (2 * max(1, mp.norm(shift)**2)) if negative else max(1, mp.norm(w))
+    target = -floor / (2 * max(1, mp.norm(shift) ** 2)) if negative else max(1, mp.norm(w))
 
     def pack(m):
         return mp.matrix([m[0, 0], m[0, 1], m[1, 1]])
@@ -115,7 +113,9 @@ def main():
                         except ScalarReductionError as exc:
                             rows.append(dict(key, status="baseline_rejected", reason=str(exc)))
                             continue
-                        changes = [system._evaluate("fixed_" + name, derivatives[name], op.background) for name in NAMES]
+                        changes = [
+                            system._evaluate("fixed_" + name, derivatives[name], op.background) for name in NAMES
+                        ]
                         result = complete(augmented(op), changes)
                         rows.append(dict(key, **result))
                         if result["status"] != "candidate":

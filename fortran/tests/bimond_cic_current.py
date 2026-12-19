@@ -1,7 +1,6 @@
 """Number flux for the periodic, equal-weight BIMOND vertex load."""
 
 import numpy as np
-
 from chart_cells import divergence
 from chart_particles import particles
 from verify_bimond_two_sector import deposit
@@ -21,12 +20,12 @@ def current(displacement, drift):
     for axis in range(3):
         # A vertex transports count across the face normal to axis. Only
         # the two transverse CIC factors survive the normal derivative.
-        a, b = [j for j in range(3) if j != axis]
+        a, b = (j for j in range(3) if j != axis)
         for i, j in np.ndindex(2, 2):
             shift = [0, 0, 0]
             shift[axis], shift[a], shift[b] = -1, -i, -j
-            weight = (0.5 + (1 - 2*i)*d[..., a]) * (0.5 + (1 - 2*j)*d[..., b])
-            flux[..., axis] += np.roll(u[..., axis]*weight, shift[::-1], axis=(0, 1, 2))
+            weight = (0.5 + (1 - 2 * i) * d[..., a]) * (0.5 + (1 - 2 * j) * d[..., b])
+            flux[..., axis] += np.roll(u[..., axis] * weight, shift[::-1], axis=(0, 1, 2))
     return flux
 
 
@@ -37,7 +36,7 @@ def audit_current(vertex, fields):
     peak = np.max(abs(d))
     speed = np.max(abs(u))
     if not speed:
-        np.testing.assert_array_equal(fields[..., 4:7], 0.)
+        np.testing.assert_array_equal(fields[..., 4:7], 0.0)
         return dict(status="zero_drift")
     # Independent common normalizations keep the derivative well conditioned
     # even for a pure velocity basis column. Preserve relative sector sizes.
@@ -46,34 +45,38 @@ def audit_current(vertex, fields):
     u = u * step
     scaled = np.zeros_like(vertex)
     scaled[:, :, 0], scaled[:, :, 1] = d, u
-    position, drift, _ = particles(scaled, 1.)
+    position, drift, _ = particles(scaled, 1.0)
     reports = {}
     rates = []
     for s in range(2):
         ref = fields[..., s, 4:7] * step
-        np.testing.assert_allclose(current(np.zeros_like(d[s]), u[s]), ref, atol=1e-13, rtol=0.)
+        np.testing.assert_allclose(current(np.zeros_like(d[s]), u[s]), ref, atol=1e-13, rtol=0.0)
         flux = current(d[s], u[s])
-        np.testing.assert_allclose(flux.mean(axis=(0, 1, 2)), u[s].mean(axis=0), atol=1e-13, rtol=0.)
+        np.testing.assert_allclose(flux.mean(axis=(0, 1, 2)), u[s].mean(axis=0), atol=1e-13, rtol=0.0)
         rate = -divergence(flux)
         tangent = -divergence(ref)
 
         def counts(t):
-            return deposit((position[s] + t*drift[s]) % 1., 1. / n**3, n).T
+            return deposit((position[s] + t * drift[s]) % 1.0, 1.0 / n**3, n).T
 
         # Exact on a fixed trilinear stencil, including the cubic term.
-        direct = (8*(counts(0.5) - counts(-0.5)) - (counts(1.) - counts(-1.))) / 6
-        np.testing.assert_allclose(rate, direct, atol=1e-12, rtol=0.)
+        direct = (8 * (counts(0.5) - counts(-0.5)) - (counts(1.0) - counts(-1.0))) / 6
+        np.testing.assert_allclose(rate, direct, atol=1e-12, rtol=0.0)
         rates.append(np.stack((rate, tangent, direct)))
 
     def summary(values):
         actual, linear, direct = values
-        return dict(rate_max=float(abs(actual).max()), finite_minus_linear_max=float(abs(actual-linear).max()),
-                    continuity_error_max=float(abs(actual-direct).max()))
+        return dict(
+            rate_max=float(abs(actual).max()),
+            finite_minus_linear_max=float(abs(actual - linear).max()),
+            continuity_error_max=float(abs(actual - direct).max()),
+        )
 
-    for key, values in zip(("ordinary", "twin", "ordinary_minus_twin"), [*rates, rates[0]-rates[1]], strict=True):
+    for key, values in zip(("ordinary", "twin", "ordinary_minus_twin"), [*rates, rates[0] - rates[1]], strict=True):
         reports[key] = summary(values)
-    return dict(status="measured", drift_step=float(step),
-                displacement_peak_cells=0.04 if peak else 0., sectors=reports)
+    return dict(
+        status="measured", drift_step=float(step), displacement_peak_cells=0.04 if peak else 0.0, sectors=reports
+    )
 
 
 def audit_curvature(vertex, fields):
@@ -156,17 +159,29 @@ def interval_transport(left, right, clocks):
         np.testing.assert_allclose(residual, 0.0, atol=2e-12, rtol=0.0)
         # RAMSES drift and force are per code time. Integrate both in tau.
         u0, u1 = (load[1][s] for load in loads)
-        weights = 0.5 * dt / time[:, 1]**2
+        weights = 0.5 * dt / time[:, 1] ** 2
         integrated = sum(w * current(d, u) for w, d, u in zip(weights, (d0, d1), (u0, u1), strict=True))
         drift = weights[0] * u0 + weights[1] * u1
         kick = sum(w * load[2][s] for w, load in zip(weights, loads, strict=True))
         rows.append((change, residual, change + divergence(integrated), delta, delta - drift, u1 - u0, u1 - u0 - kick))
 
     def summary(values):
-        names = ("count_change", "chord_error", "count_trapezoid_error", "displacement_change",
-                 "displacement_trapezoid_error", "drift_change", "drift_trapezoid_error")
+        names = (
+            "count_change",
+            "chord_error",
+            "count_trapezoid_error",
+            "displacement_change",
+            "displacement_trapezoid_error",
+            "drift_change",
+            "drift_trapezoid_error",
+        )
         return {name + "_max": float(abs(x).max()) for name, x in zip(names, values, strict=True)}
 
     difference = [x - y for x, y in zip(*rows, strict=True)]
-    return dict(amplitude=amplitude, clocks=time.tolist(), ordinary=summary(rows[0]), twin=summary(rows[1]),
-                ordinary_minus_twin=summary(difference))
+    return dict(
+        amplitude=amplitude,
+        clocks=time.tolist(),
+        ordinary=summary(rows[0]),
+        twin=summary(rows[1]),
+        ordinary_minus_twin=summary(difference),
+    )

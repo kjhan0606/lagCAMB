@@ -37,9 +37,11 @@ def evaluate(report, controls, replay):
                 raise ValueError("Invalid initial direction")
             first, _, last = test["evolution"]
             # Count error is relative to the change. Drift error is relative to the final rate.
-            reference = dict(count=mp.mpf(last["number_gap"]) - mp.mpf(first["number_gap"]),
-                             drift=mp.mpf(last["drift_gap"]) * a**2 / box,
-                             offset=-mp.mpf(last["integrated_gap"]) / (report["k"] * box))
+            reference = dict(
+                count=mp.mpf(last["number_gap"]) - mp.mpf(first["number_gap"]),
+                drift=mp.mpf(last["drift_gap"]) * a**2 / box,
+                offset=-mp.mpf(last["integrated_gap"]) / (report["k"] * box),
+            )
             result["reference"] = reference
             for step in ("one_step", "two_steps"):
                 stats = result[step] = {}
@@ -54,7 +56,9 @@ def evaluate(report, controls, replay):
 
 if __name__ == "__main__":
     with mp.workdps(60):
-        inputs = [json.loads(Path(name + ".json").read_text()) for name in ("coupled", "fixed_radiation", "mesh_replay")]
+        inputs = [
+            json.loads(Path(name + ".json").read_text()) for name in ("coupled", "fixed_radiation", "mesh_replay")
+        ]
         with Path("mesh_modes.json").open("x") as stream:
             json.dump(serialized(evaluate(*inputs), 25), stream, indent=2, allow_nan=False)
             stream.write("\n")

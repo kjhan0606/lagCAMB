@@ -27,41 +27,42 @@ class RelativeContinuityTest(unittest.TestCase):
 
 class ReaderModes(unittest.TestCase):
     def setUp(self):
-        self.k = 2 * np.pi * .67 / 25 * np.array([.5, 1., 7., 8., 16.])
-        self.delta = np.array([1.e5, 2., -3., 4., 1.e5])[:, None] / (1 + REDSHIFTS)**2
+        self.k = 2 * np.pi * 0.67 / 25 * np.array([0.5, 1.0, 7.0, 8.0, 16.0])
+        self.delta = np.array([1.0e5, 2.0, -3.0, 4.0, 1.0e5])[:, None] / (1 + REDSHIFTS) ** 2
 
     def rows(self, b, w, vb, vw):
         from .fdm_continuity import reader_modes
+
         return reader_modes(self.k, b, w, vb, vw)
 
     def test_sign_stencil_and_cancellation(self):
         d = self.delta
-        rows = self.rows(d, -d, 2*d, -2*d)
+        rows = self.rows(d, -d, 2 * d, -2 * d)
         self.assertEqual(len(rows), 9)
         self.assertEqual({r["status"] for r in rows}, {"consistent"})
         for r in rows:
             if r["vector"] == [0, 0, 8]:
-                self.assertAlmostEqual(r["response"], 2/np.pi)
+                self.assertAlmostEqual(r["response"], 2 / np.pi)
             if r["vector"] == [2, -3, 6]:
                 self.assertLess(r["gas_minus_wave_growth"], 0)
-        rows = self.rows(d, d*(1-1.e-8), 2*d, 2*d*(1-1.e-8))
+        rows = self.rows(d, d * (1 - 1.0e-8), 2 * d, 2 * d * (1 - 1.0e-8))
         self.assertEqual({r["status"] for r in rows}, {"unresolved_precision"})
 
     def test_global_pass_hides_sign_flip(self):
         d = self.delta
-        v = 2*d
+        v = 2 * d
         v[2] *= -1
         relative_closure(d, v, "test")
-        rows = self.rows(d, d*0, v, d*0)
-        self.assertEqual([r["z"] for r in rows if r["status"] == "mismatch"], [99,49,19])
-        self.assertTrue(all(r["vector"] == [2,-3,6] for r in rows if r["status"] == "mismatch"))
+        rows = self.rows(d, d * 0, v, d * 0)
+        self.assertEqual([r["z"] for r in rows if r["status"] == "mismatch"], [99, 49, 19])
+        self.assertTrue(all(r["vector"] == [2, -3, 6] for r in rows if r["status"] == "mismatch"))
 
     def test_common_shift_invisible_to_relative_growth(self):
         d = self.delta
-        reference = self.rows(d, -d, 2*d, -2*d)
-        shifted = self.rows(d, -d, 2*d + 1, -2*d + 1)
+        reference = self.rows(d, -d, 2 * d, -2 * d)
+        shifted = self.rows(d, -d, 2 * d + 1, -2 * d + 1)
         for original, changed in zip(reference, shifted, strict=True):
             self.assertEqual(changed["status"], "consistent")
             self.assertAlmostEqual(original["gas_minus_wave_velocity"], changed["gas_minus_wave_velocity"])
             for key in ("gas_velocity", "wave_velocity"):
-                self.assertAlmostEqual(changed[key] - original[key], 1.)
+                self.assertAlmostEqual(changed[key] - original[key], 1.0)

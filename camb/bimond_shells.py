@@ -4,6 +4,7 @@ Use a common radius unit, acceleration in a0, and masses in a0 R_unit^2/G.
 Regular central flux and zero external field are required. No cosmological
 background, disc or perturbation calculation is implied.
 """
+
 from dataclasses import dataclass
 
 import mpmath as mp

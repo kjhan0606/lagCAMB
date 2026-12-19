@@ -46,8 +46,9 @@ def missing(inputs, targets):
         leakage = mp.norm(a * direction)
         if leakage > mp.mpf("1e-25"):
             return dict(result, status="unresolved_witness", leakage=leakage)
-        result.update(witness=list(direction), leakage=leakage,
-                      force_response=[(vector * direction)[0] for vector in targets])
+        result.update(
+            witness=list(direction), leakage=leakage, force_response=[(vector * direction)[0] for vector in targets]
+        )
     return result
 
 
@@ -60,8 +61,10 @@ def channels(inputs, forces, samples, k):
     result = {"joint": joint}
     for name, targets in (("common", common), ("relative", relative)):
         # A near cancellation must not become a unit row of numerical noise.
-        ratios = [mp.norm(t) / max(mp.norm(a), mp.norm(b)) if mp.norm(a) or mp.norm(b) else mp.mpf(0)
-                  for t, (a, b) in zip(targets, pairs, strict=True)]
+        ratios = [
+            mp.norm(t) / max(mp.norm(a), mp.norm(b)) if mp.norm(a) or mp.norm(b) else mp.mpf(0)
+            for t, (a, b) in zip(targets, pairs, strict=True)
+        ]
         if any(0 < ratio < mp.mpf("1e-18") for ratio in ratios):
             result[name] = dict(status="unresolved_cancellation", ratios=ratios)
             continue
@@ -72,23 +75,28 @@ def channels(inputs, forces, samples, k):
             for point, sample in zip(test["evolution"], samples, strict=True):
                 volume = row(sample["ordinary_volume_chart"]["proper_minus_count_difference"])
                 point["proper_density_gap"] = point["number_gap"] + (volume * direction)[0]
-                a, b = [row(sample["mesh_acceleration"][key]) for key in ("ordinary", "twin")]
+                a, b = (row(sample["mesh_acceleration"][key]) for key in ("ordinary", "twin"))
                 point["common_acceleration"] = ((a + b) * direction)[0] / 2
         result[name] = test
     if any(test["status"] != "resolved" for test in result.values()):
         return dict(result, status="unresolved_channels")
-    total, plus, minus = [result[name]["additional_linear_data"] for name in ("joint", "common", "relative")]
+    total, plus, minus = (result[name]["additional_linear_data"] for name in ("joint", "common", "relative"))
     if not max(plus, minus) <= total <= plus + minus:
         return dict(result, status="inconsistent_ranks")
-    return dict(result, status="resolved", shared=plus + minus - total,
-                common_only=total - minus, relative_only=total - plus)
+    return dict(
+        result, status="resolved", shared=plus + minus - total, common_only=total - minus, relative_only=total - plus
+    )
 
 
 def audit(report):
     names = ["zeta", "phihat", "zetahat", "ellhat", "chi", "D_twin"]
-    if (report["basis"] != names + [s + "_dot" for s in names] or report["k"] != 10
-            or report["physical_transfer_functions"] is not False or report["primordial_initial_modes"] is not False
-            or [case["branch"] for case in report["cases"]] != [1, -1]):
+    if (
+        report["basis"] != names + [s + "_dot" for s in names]
+        or report["k"] != 10
+        or report["physical_transfer_functions"] is not False
+        or report["primordial_initial_modes"] is not False
+        or [case["branch"] for case in report["cases"]] != [1, -1]
+    ):
         raise ValueError("Expected both coupled diagnostic bases")
     output = []
     with mp.workdps(75):
@@ -99,17 +107,28 @@ def audit(report):
             first = samples[0]
             dust = currents(first)
             initial = dust + [mp.eye(12)[i, :] for i in (4, 10)]
-            initial += [row(first["ordinary_volume_chart"][key]) for key in
-                        ("proper_minus_count_difference", "proper_minus_count_difference_rate")]
+            initial += [
+                row(first["ordinary_volume_chart"][key])
+                for key in ("proper_minus_count_difference", "proper_minus_count_difference_rate")
+            ]
             forces = [row(s["mesh_acceleration"][key]) for s in samples for key in ("ordinary", "twin")]
             delayed = channels(initial + forces[:2], forces[2:], samples, report["k"])
-            output.append(dict(branch=case["branch"], dust_only=missing(dust, forces),
-                               fixed_radiation_volume=missing(initial, forces),
-                               fixed_initial_forces=delayed.pop("joint"),
-                               delayed_channels=delayed,
-                               fixed_two_epochs=missing(initial + forces[:4], forces[4:])))
-    return dict(basis=report["basis"], cases=output, physical_transfer_functions=False,
-                order="ordinary then twin, chronological, unconstrained epochs only")
+            output.append(
+                dict(
+                    branch=case["branch"],
+                    dust_only=missing(dust, forces),
+                    fixed_radiation_volume=missing(initial, forces),
+                    fixed_initial_forces=delayed.pop("joint"),
+                    delayed_channels=delayed,
+                    fixed_two_epochs=missing(initial + forces[:4], forces[4:]),
+                )
+            )
+    return dict(
+        basis=report["basis"],
+        cases=output,
+        physical_transfer_functions=False,
+        order="ordinary then twin, chronological, unconstrained epochs only",
+    )
 
 
 if __name__ == "__main__":

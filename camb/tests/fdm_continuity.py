@@ -38,7 +38,7 @@ def relative_closure(density, velocity, other):
 def reader_modes(k, delta_b, delta_w, vel_b, vel_w):
     """Check signed relative continuity at the exact wavevectors of the 32-cell reader."""
     k = np.asarray(k, float)
-    if (k.ndim != 1 or len(k) < 2 or not np.isfinite(k).all() or k[0] <= 0 or np.any(np.diff(k) <= 0)):
+    if k.ndim != 1 or len(k) < 2 or not np.isfinite(k).all() or k[0] <= 0 or np.any(np.diff(k) <= 0):
         raise ValueError("Invalid transfer wavenumbers")
     vectors = np.array([[1, 0, 0], [0, 0, 8], [2, -3, 6]])
     target = 2 * np.pi * np.linalg.norm(vectors, axis=1) * 0.67 / 25
@@ -52,9 +52,9 @@ def reader_modes(k, delta_b, delta_w, vel_b, vel_w):
         return np.array([np.interp(np.log(target), np.log(k), column) for column in field.T]).T
 
     db, dw, vb, vw = map(sample, (delta_b, delta_w, vel_b, vel_w))
-    db_abs, dw_abs, vb_abs, vw_abs = [sample(np.abs(a)) for a in (delta_b, delta_w, vel_b, vel_w)]
+    db_abs, dw_abs, vb_abs, vw_abs = (sample(np.abs(a)) for a in (delta_b, delta_w, vel_b, vel_w))
     # Gas minus wave, matching lagRamses. Both common metric terms cancel.
-    weights = np.array([1., -8., 0., 8., -1.]) / (12 * STEP)
+    weights = np.array([1.0, -8.0, 0.0, 8.0, -1.0]) / (12 * STEP)
     eps = np.finfo(np.float32).eps
     rows = []
     for i, vector in enumerate(vectors):
@@ -69,8 +69,9 @@ def reader_modes(k, delta_b, delta_w, vel_b, vel_w):
             velocity = float(vb[i, centre] - vw[i, centre])
             # Conservative scale for one float32 storage rounding per signed species.
             # Absolute values must be interpolated before cancellation in k.
-            noise = float(eps * (abs(weights) @ (db_abs[i, times] + dw_abs[i, times])
-                                 + vb_abs[i, centre] + vw_abs[i, centre]))
+            noise = float(
+                eps * (abs(weights) @ (db_abs[i, times] + dw_abs[i, times]) + vb_abs[i, centre] + vw_abs[i, centre])
+            )
             change = abs(growth - fine)
             if abs(velocity) <= noise or abs(growth) <= noise:
                 status = "unresolved_precision"
@@ -80,9 +81,21 @@ def reader_modes(k, delta_b, delta_w, vel_b, vel_w):
                 status = "mismatch"
             else:
                 status = "consistent"
-            rows.append(dict(vector=vector.tolist(), z=z, k_Mpc_inv=float(target[i]), status=status,
-                             gas_velocity=float(vb[i, centre]), wave_velocity=float(vw[i, centre]),
-                             gas_minus_wave_growth=growth, gas_minus_wave_velocity=velocity,
-                             storage_scale=noise, time_step_change=change, response=response,
-                             centred_growth=response * growth, centred_velocity=response * velocity))
+            rows.append(
+                dict(
+                    vector=vector.tolist(),
+                    z=z,
+                    k_Mpc_inv=float(target[i]),
+                    status=status,
+                    gas_velocity=float(vb[i, centre]),
+                    wave_velocity=float(vw[i, centre]),
+                    gas_minus_wave_growth=growth,
+                    gas_minus_wave_velocity=velocity,
+                    storage_scale=noise,
+                    time_step_change=change,
+                    response=response,
+                    centred_growth=response * growth,
+                    centred_velocity=response * velocity,
+                )
+            )
     return rows

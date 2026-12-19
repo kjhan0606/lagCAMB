@@ -17,7 +17,7 @@ class TransverseDustTest(unittest.TestCase):
         shift, speed = sp.symbols("shift speed", real=True)
         # Evaluate -m sqrt(-g_mu_nu dx^mu/dt dx^nu/dt) independently
         # from the metric, including the quadratic shift in g_00.
-        g00 = -lapse**2 + scale**2 * epsilon**2 * shift**2
+        g00 = -(lapse**2) + scale**2 * epsilon**2 * shift**2
         g01 = scale**2 * epsilon * shift
         g11 = scale**2
         exact = -mass * sp.sqrt(-g00 - 2 * g01 * epsilon * speed - g11 * epsilon**2 * speed**2)
@@ -31,8 +31,9 @@ class TransverseDustTest(unittest.TestCase):
         ordinary = transverse_dust_action(m, a, 1, s, ud)
         twin = transverse_dust_action(mt, b, lapse, t, utd)
         total = ordinary + twin
-        transformed = total.subs({s: s + gauge_rate, t: t + gauge_rate,
-                                  ud: ud - gauge_rate, utd: utd - gauge_rate}, simultaneous=True)
+        transformed = total.subs(
+            {s: s + gauge_rate, t: t + gauge_rate, ud: ud - gauge_rate, utd: utd - gauge_rate}, simultaneous=True
+        )
         self.assertEqual(sp.expand(transformed - total), 0)
         self.assertEqual(sp.simplify(sp.diff(total, ud) - m * a**2 * (s + ud)), 0)
         self.assertEqual(sp.simplify(sp.diff(total, utd) - mt * b**2 * (t + utd) / lapse), 0)

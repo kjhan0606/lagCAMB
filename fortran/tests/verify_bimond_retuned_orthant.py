@@ -4,10 +4,9 @@ This is an energy-constraint screen. It does not solve the remaining field
 constraints or certify a physically viable background.
 """
 
-from decimal import Decimal, localcontext
 import json
+from decimal import Decimal, localcontext
 from pathlib import Path
-
 
 with localcontext() as context:
     context.prec = 70
@@ -39,13 +38,22 @@ with localcontext() as context:
             feasibility = "energy_constraint_allows_positive_dust_pairs"
         else:
             feasibility = "energy_feasibility_unresolved_near_zero"
-        records.append(dict(candidate=candidate, nondust_energy=str(nondust_energy),
-                            ordinary_density_coefficient=str(scale**3), twin_mass_coefficient=str(lapse),
-                            equal_sector_density=str(equal_density), source_energy_residual=str(energy_residual),
-                            sign_guard=str(sign_guard),
-                            energy_only_feasibility=feasibility,
-                            prior_full_constraint_status=item["status"]))
-    result = dict(records=records,
-                  scope="Fixed archived geometry, lapse and rates after a hypothetical M0 retuning. "
-                        "Energy-only nonnegative dust feasibility; no tadpole, perturbation or time-evolution verdict.")
+        records.append(
+            dict(
+                candidate=candidate,
+                nondust_energy=str(nondust_energy),
+                ordinary_density_coefficient=str(scale**3),
+                twin_mass_coefficient=str(lapse),
+                equal_sector_density=str(equal_density),
+                source_energy_residual=str(energy_residual),
+                sign_guard=str(sign_guard),
+                energy_only_feasibility=feasibility,
+                prior_full_constraint_status=item["status"],
+            )
+        )
+    result = dict(
+        records=records,
+        scope="Fixed archived geometry, lapse and rates after a hypothetical M0 retuning. "
+        "Energy-only nonnegative dust feasibility; no tadpole, perturbation or time-evolution verdict.",
+    )
     Path("retuned_orthant.json").write_text(json.dumps(result, indent=2) + "\n")

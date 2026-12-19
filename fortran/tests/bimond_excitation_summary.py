@@ -49,9 +49,20 @@ def inspect(row, prior):
                 continue
             test = proj["excitation"]
             gap = min(separate(m, mode) for ii, mode in enumerate(modes) if i != ii)
-            result = dict(k=k, mode=i, real=m[0], imag=m[1], relative_gap=gap, status=test["status"],
-                          restricted_norm=number(test["restricted_norm"]), amplitude=None, overlap=None,
-                          leakage=None, left_residual=None, ordinary_rate=number(proj["ordinary_density_rate"]))
+            result = dict(
+                k=k,
+                mode=i,
+                real=m[0],
+                imag=m[1],
+                relative_gap=gap,
+                status=test["status"],
+                restricted_norm=number(test["restricted_norm"]),
+                amplitude=None,
+                overlap=None,
+                leakage=None,
+                left_residual=None,
+                ordinary_rate=number(proj["ordinary_density_rate"]),
+            )
             if gap < D("1e-18"):
                 result["status"] = "cluster"
             else:
@@ -60,13 +71,13 @@ def inspect(row, prior):
             if result["status"] == "resolved":
                 x = list(map(number, test["initial_state"]))
                 assert len(x) == 14
-                near(sum(z*z for z in x), D(1))
+                near(sum(z * z for z in x), D(1))
                 v = dict(zip(names, x[7:], strict=True))
-                near(v["D_twin"], 3*v["zeta"])
-                near(v["D_twin"], 2*v["zetahat"] + v["ellhat"])
+                near(v["D_twin"], 3 * v["zeta"])
+                near(v["D_twin"], 2 * v["zetahat"] + v["ellhat"])
                 a = number(test["real_amplitude"])
                 norm = result["restricted_norm"]
-                assert 0 < a <= norm + tol and norm <= 1 + tol and 2*a*a >= norm*norm - tol
+                assert 0 < a <= norm + tol and norm <= 1 + tol and 2 * a * a >= norm * norm - tol
                 overlap = number(test["left_right_overlap"])
                 leakage = number(test["leakage"])
                 residual = number(test["left_residual"])

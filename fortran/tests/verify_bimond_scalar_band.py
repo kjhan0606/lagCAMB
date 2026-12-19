@@ -3,6 +3,7 @@
 Generate the physical action only under Grammar Slurm. Algebraic helpers can
 be exercised on synthetic matrices without a CAMB installation.
 """
+
 import json
 from pathlib import Path
 
@@ -18,19 +19,20 @@ def enclosure(expr):
     if expr == sp.sqrt(2):
         n = 10**60
         from math import isqrt
+
         a = isqrt(2 * n**2)
         return sp.Rational(a, n), sp.Rational(a + 1, n)
     if expr == sp.log(2):
         # 2 atanh(1/3), geometric upper bound on the omitted tail.
-        value = sum(sp.Rational(2, (2*j+1)*3**(2*j+1)) for j in range(70))
-        return value, value + sp.Rational(9, 4*3**141)
+        value = sum(sp.Rational(2, (2 * j + 1) * 3 ** (2 * j + 1)) for j in range(70))
+        return value, value + sp.Rational(9, 4 * 3**141)
     if expr.is_Add:
         lo, hi = zip(*(enclosure(x) for x in expr.args))
         return sum(lo), sum(hi)
     if expr.is_Mul:
         bounds = (1, 1)
         for arg in expr.args:
-            products = [a*b for a in bounds for b in enclosure(arg)]
+            products = [a * b for a in bounds for b in enclosure(arg)]
             bounds = min(products), max(products)
         return bounds
     if expr.is_Pow and expr.exp.is_Integer:
@@ -83,7 +85,7 @@ def certificate(matrix, k):
     if poly.is_zero or any(power % 2 for (power,), _ in poly.terms()):
         raise ValueError("Expected a nonzero determinant polynomial in k squared")
     x = sp.Symbol("x")
-    p = sp.Poly(sum(c*x**(i//2) for (i,), c in poly.terms()), x, domain=EXRAW)
+    p = sp.Poly(sum(c * x ** (i // 2) for (i,), c in poly.terms()), x, domain=EXRAW)
     for start in (0, 10):
         shifted = p.shift(start**2)
         signs = [sign(c) for c in shifted.all_coeffs()]
@@ -97,8 +99,12 @@ def audit(kd, coupling, shifts, k):
     blocks = [certificate(matrix, k) for matrix in (shifts, full)]
     lower = [b["lower_k"] for b in blocks]
     n = negative_count(full.subs(k, 10)) - negative_count(shifts.subs(k, 10))
-    return dict(shifts=blocks[0], bordered=blocks[1], negatives_at_k10=n,
-                certified_interval=None if None in lower else ("k>=10" if max(lower) else "k>0"))
+    return dict(
+        shifts=blocks[0],
+        bordered=blocks[1],
+        negatives_at_k10=n,
+        certified_interval=None if None in lower else ("k>=10" if max(lower) else "k>0"),
+    )
 
 
 def physical_blocks(system, branch):

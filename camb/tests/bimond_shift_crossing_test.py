@@ -2,10 +2,10 @@
 
 import importlib.util
 import json
-from pathlib import Path
 import sys
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 import mpmath as mp
 
@@ -43,8 +43,9 @@ class Background:
 
 class ShiftCrossingTests(unittest.TestCase):
     def test_recorded_crossing(self):
-        report = json.loads((ROOT / "fortran/tests/bimond_validation_2026-11-07/"
-                             "kinetic_crossing_1779696/crossing.json").read_text())
+        report = json.loads(
+            (ROOT / "fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/crossing.json").read_text()
+        )
         samples = report["samples"][:2]
         with self.assertRaisesRegex(HistoryDomainError, "changes sign"):
             check_shift_samples([(mp.mpf(row["time"]), operator(mp.mpf(row["shift"]))) for row in samples])

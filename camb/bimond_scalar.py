@@ -223,7 +223,9 @@ class ScalarSystem:
             diagnostics["energy_residual"] = abs(energy) / energy_scale
             left = self._evaluate("tadpole_left", self.tadpole_left, local)
             right = self._evaluate("tadpole_right", self.tadpole_right, local)
-            diagnostics["tadpole_residual"] = max(abs(l - r) / max(1, abs(l), abs(r)) for l, r in zip(left, right))
+            diagnostics["tadpole_residual"] = max(
+                abs(lhs - rhs) / max(1, abs(lhs), abs(rhs)) for lhs, rhs in zip(left, right, strict=True)
+            )
             gates = self._evaluate("auxiliary_gates", self.auxiliary_gates, local)
             diagnostics["auxiliary_gate_residual"] = max(abs(item) for item in gates)
             if any(

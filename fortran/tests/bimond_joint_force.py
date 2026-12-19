@@ -51,12 +51,14 @@ def project_pair(measurements, force):
         projection = target * resolved
         if mp.norm(fit - projection) > mp.mpf("1e-40"):
             raise ValueError("Dual reconstruction does not recover the resolved force projection")
-        sensitivity.update({
-            f"{name}_fit_rank": rank,
-            f"{name}_fit_relative_residual": mp.norm(force / scale - fit),
-            f"{name}_fit_l2_gain": max(mp.svd_r(coefficients, compute_uv=False)),
-            f"{name}_fit_minimum_sv": values[rank - 1],
-        })
+        sensitivity.update(
+            {
+                f"{name}_fit_rank": rank,
+                f"{name}_fit_relative_residual": mp.norm(force / scale - fit),
+                f"{name}_fit_l2_gain": max(mp.svd_r(coefficients, compute_uv=False)),
+                f"{name}_fit_minimum_sv": values[rank - 1],
+            }
+        )
 
     total = force[0, :] + force[1, :]
     relative = force[0, :] - force[1, :]

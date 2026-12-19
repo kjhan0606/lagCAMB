@@ -84,8 +84,15 @@ if __name__ == "__main__":
         system, algebraic = reduction(action, trace=True)
         assert algebraic
         background = BackgroundHistory(
-            system, case["parameters"], k=K, end_time=END, dps=80, degree=32,
-            background_tolerance="1e-52", on_shell_tolerance="1e-30", max_condition="1e40",
+            system,
+            case["parameters"],
+            k=K,
+            end_time=END,
+            dps=80,
+            degree=32,
+            background_tolerance="1e-52",
+            on_shell_tolerance="1e-30",
+            max_condition="1e40",
         )
         # The first two intervals resolve the previously bracketed sign change.
         times = [background.end_time * i / 32 for i in (0, 1, 2, 3, 5, 9, 13, 17, 21, 25, 29, 32)]
@@ -97,7 +104,11 @@ if __name__ == "__main__":
         shifts = [op.blocks["Ay"][0, 0] for _, op in grid]
         assert shifts[0] < 0 < shifts[times.index(background.end_time / 16)]
         report = {
-            "candidate": 1, "k": K, "end": END, "stages": 4, "shift": shifts,
+            "candidate": 1,
+            "k": K,
+            "end": END,
+            "stages": 4,
+            "shift": shifts,
             "measurements": measure(background, grid, counts, grading=3 if sys.argv[1:] == ["graded"] else 1),
             "scope": "Local numerical refinement only. No stability or transfer-function inference.",
         }

@@ -9,11 +9,24 @@ import mpmath as mp
 import sympy as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))
-from bimond_history import HistoryDomainError, matched_current_basis, ordinary_volume_rows
-from bimond_history import ScalarHistory, coupled_currents, coupled_transport, reconstruction_residuals, shift_and_rate
+from bimond_history import (
+    HistoryDomainError,
+    ScalarHistory,
+    coupled_currents,
+    coupled_transport,
+    matched_current_basis,
+    ordinary_volume_rows,
+    reconstruction_residuals,
+    shift_and_rate,
+)
 from bimond_scalar import ScalarReductionError, constrained_scalar_system, twin_dust_action
 from verify_bimond_coupled_twin import (
-    canonical_drift, check_geodesic, closure_probe, mesh_terms, operator_inertia, twin_inertia,
+    canonical_drift,
+    check_geodesic,
+    closure_probe,
+    mesh_terms,
+    operator_inertia,
+    twin_inertia,
 )
 
 
@@ -37,7 +50,7 @@ def fixture(coupled):
         Z0=sp.S.One,
         lagrangian0=kinetic + mass + sp.Rational(7, 4) + radiation,
         lagrangian1=mass * q[4] * sy["X"],
-        lagrangian2=sum(dq[i] ** 2 for i in (2, 4, 6, 7, 10)) + q[1]**2 + q[5]**2 - sy["a"]**3 * q[9] * q[0],
+        lagrangian2=sum(dq[i] ** 2 for i in (2, 4, 6, 7, 10)) + q[1] ** 2 + q[5] ** 2 - sy["a"] ** 3 * q[9] * q[0],
     )
     system = constrained_scalar_system(action, twin_dust=coupled)
     values = {name: 1 for name in names.split()}
@@ -58,8 +71,9 @@ class CoupledTests(unittest.TestCase):
             shift, rate = mp.matrix([1, 3]), mp.matrix([2, 1])
             # p=4, p'=18, (X/b^2)'=3/4, v_t=0 and v_t'=15.5 before chart change.
             acc[5] = mp.mpf("-46.5")
-            op = SimpleNamespace(background=bg, system=SimpleNamespace(symbols={s: s for s in bg}),
-                                 acceleration=lambda q, dq: acc)
+            op = SimpleNamespace(
+                background=bg, system=SimpleNamespace(symbols={s: s for s in bg}), acceleration=lambda q, dq: acc
+            )
             chart = dict(ordinary_dz_dtau=mp.matrix([3]), twin_dz_dtau=mp.matrix([4]))
             with patch("verify_bimond_coupled_twin.history.shift_and_rate", return_value=(shift, rate)):
                 terms = mesh_terms(op, basis, chart, mp.matrix([4]))
@@ -79,7 +93,7 @@ class CoupledTests(unittest.TestCase):
             probe = closure_probe(chart, force + 2 * e[7, :])
             self.assertEqual(probe["rank"], 3)
             self.assertEqual(probe["status"], "independent_response")
-            self.assertAlmostEqual(float(probe["acceleration"]), 2.)
+            self.assertAlmostEqual(float(probe["acceleration"]), 2.0)
             self.assertEqual(probe["witness"][7], 1)
             chart[keys[-1]] += mp.mpf("1e-34") * e[7, :]
             self.assertEqual(closure_probe(chart, force)["status"], "unresolved_rank")
@@ -96,6 +110,7 @@ class CoupledTests(unittest.TestCase):
             self.assertEqual(chart["ordinary_count"], chart["twin_count"])
             self.assertEqual(chart["proper_minus_count_difference"][0], -5)
             self.assertEqual(chart["proper_minus_count_difference_rate"][0], -7)
+
             # Push a uniform lattice through the particle displacement then the
             # time-dependent spatial relabelling. Project onto cos and sin.
             def project(e, velocity):
@@ -174,8 +189,11 @@ class CoupledTests(unittest.TestCase):
                 self.assertEqual(op.diagnostics["energy_residual"], 0)
                 self.assertEqual(op.diagnostics["tadpole_residual"], 0)
                 background = SimpleNamespace(
-                    dps=60, system=system, operator=lambda t: op,
-                    end_time=mp.mpf("0.01"), on_shell_tolerance=mp.mpf("1e-45")
+                    dps=60,
+                    system=system,
+                    operator=lambda t: op,
+                    end_time=mp.mpf("0.01"),
+                    on_shell_tolerance=mp.mpf("1e-45"),
                 )
                 history = ScalarHistory(background, steps=1, stages=2)
                 matrix, _ = history.evaluate(background.end_time)
@@ -267,10 +285,11 @@ class CoupledTests(unittest.TestCase):
                 return basis, None
 
             steps = [SimpleNamespace(start=mp.mpf(i), width=mp.mpf(1), evaluate=evaluate) for i in range(2)]
-            history = SimpleNamespace(dps=60, stage_count=2, background=SimpleNamespace(operator=lambda t: op),
-                                      steps=steps)
+            history = SimpleNamespace(
+                dps=60, stage_count=2, background=SimpleNamespace(operator=lambda t: op), steps=steps
+            )
             for t, integral in enumerate(coupled_transport(history)):
-                expected = 3 * (t + mp.mpf(t)**4 / 4)
+                expected = 3 * (t + mp.mpf(t) ** 4 / 4)
                 self.assertLess(abs(integral[0, 0] - expected), mp.mpf("1e-50"))
                 self.assertEqual(mp.norm(integral[0, 1:]), 0)
 

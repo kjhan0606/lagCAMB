@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 import mpmath as mp
-
 from bimond_fixed_radiation import currents, project, row
 
 
@@ -20,24 +19,26 @@ def audit(report, checked):
         initial = samples[0]
         chart = initial["ordinary_volume_chart"]
         initial_constraints = [mp.eye(12)[index, :] for index in (4, 10)]
-        initial_constraints += [row(chart[key]) for key in
-                                ("proper_minus_count_difference", "proper_minus_count_difference_rate")]
+        initial_constraints += [
+            row(chart[key]) for key in ("proper_minus_count_difference", "proper_minus_count_difference_rate")
+        ]
         for epoch, sample in enumerate(samples[1:], 1):
             reference = checked[case["branch"], epoch]["rational_controls"][str(k)]
             if reference["status"] != "evaluated":
                 raise ValueError("The simultaneous native mesh endpoint is unverified")
             fields = sample["mesh_acceleration"]
             force = row(fields["ordinary"]) + row(fields["twin"])
-            pieces = {key: row(fields[key]) for key in
-                      ("ordinary_shift", "twin_shift", "twin_lapse", "twin_clock")}
+            pieces = {key: row(fields[key]) for key in ("ordinary_shift", "twin_shift", "twin_lapse", "twin_clock")}
             if mp.norm(force - sum(pieces.values(), mp.zeros(1, 12))) > mp.mpf("1e-32") * mp.norm(force):
                 raise ValueError("The signed force terms do not add to the archived total")
             endpoint = currents(sample)
             for label, extra in (
                 ("currents_and_initial_constraints", initial_constraints),
                 ("plus_proper_densities", [row(sample["ordinary_delta"]), row(sample["twin_delta"])]),
-                ("plus_relative_volume_rate", [row(sample["ordinary_volume_chart"]
-                                                   ["proper_minus_count_difference_rate"])]),
+                (
+                    "plus_relative_volume_rate",
+                    [row(sample["ordinary_volume_chart"]["proper_minus_count_difference_rate"])],
+                ),
                 ("plus_twin_lapse", [pieces["twin_lapse"]]),
             ):
                 endpoint.extend(extra)
@@ -46,9 +47,16 @@ def audit(report, checked):
                     previous = reference["tests"]["fixed_initial_radiation_and_volume"]
                     assert previous["status"] == test["status"]
                     assert abs(mp.mpf(previous["fraction"]) - test["fraction"]) < mp.mpf("1e-30")
-                result = dict(k=k, branch=case["branch"], epoch=epoch, tau=sample["tau"], data=label,
-                              status=test["status"], rank=test.get("rank", ""),
-                              fraction=mp.nstr(test.get("fraction", mp.nan), 20))
+                result = dict(
+                    k=k,
+                    branch=case["branch"],
+                    epoch=epoch,
+                    tau=sample["tau"],
+                    data=label,
+                    status=test["status"],
+                    rank=test.get("rank", ""),
+                    fraction=mp.nstr(test.get("fraction", mp.nan), 20),
+                )
                 terms = dict.fromkeys(pieces, "")
                 if "witness" in test:
                     v = mp.matrix(test["witness"])

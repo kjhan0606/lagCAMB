@@ -1,4 +1,5 @@
 """Regression for compilation of the expanded BIMOND dust reconstruction."""
+
 import sys
 import unittest
 from pathlib import Path

@@ -5,13 +5,12 @@ from pathlib import Path
 
 import mpmath as mp
 import sympy as sp
-
+from bimond_history import BackgroundHistory, ScalarHistory, gauss_coefficients, shift_and_rate
 from verify_bimond_combined_argument import initial_values
 from verify_bimond_fixed_spectrum import quiet_subspace
 from verify_bimond_independent_curvatures import fixture_prepare, make_action, validate_corrections
 from verify_bimond_scalar_history import serialized
 from verify_bimond_sq_interaction import GEOMETRIES, reduction
-from bimond_history import BackgroundHistory, ScalarHistory, gauss_coefficients, shift_and_rate
 
 K = 10000
 END = "0.00001"
@@ -52,19 +51,30 @@ def evolve(background, initial, steps):
 def run_case(action, system, row, frozen):
     assert all(row[k] == frozen[k] for k in ("geometry", "trace", "branch", "sq", "root"))
     assert frozen["state_fields"] == list(map(str, system.dynamic_fields))
-    point, = [p for p in frozen["spectrum"] if p["k"] == K]
-    test, = [p["excitation"] for p in point["projections"] if "excitation" in p]
+    (point,) = (p for p in frozen["spectrum"] if p["k"] == K)
+    (test,) = (p["excitation"] for p in point["projections"] if "excitation" in p)
     assert test["status"] == "resolved"
     initial = mp.matrix([mp.mpf(x) for x in test["initial_state"]])
     cases, _ = initial_values(
-        system, GEOMETRIES[row["geometry"]], sp.Rational(row["trace"]), sp.Rational(row["sq"]),
-        row["branch"], prepare=fixture_prepare(action, row["weights"])
+        system,
+        GEOMETRIES[row["geometry"]],
+        sp.Rational(row["trace"]),
+        sp.Rational(row["sq"]),
+        row["branch"],
+        prepare=fixture_prepare(action, row["weights"]),
     )
-    values, = [v for root, v, density in cases if root == row["root"] and density > 0]
+    (values,) = (v for root, v, density in cases if root == row["root"] and density > 0)
     params = {str(key): mp.nstr(value, 85) for key, value in values.items() if not str(key).startswith("M")}
     bg = BackgroundHistory(
-        system, params, k=K, end_time=END, dps=70, degree=18, background_tolerance="1e-48",
-        on_shell_tolerance="1e-30", max_condition="1e40"
+        system,
+        params,
+        k=K,
+        end_time=END,
+        dps=70,
+        degree=18,
+        background_tolerance="1e-48",
+        on_shell_tolerance="1e-30",
+        max_condition="1e40",
     )
     op = bg.operator(0)
     rows, _ = quiet_subspace(op, K)
@@ -79,9 +89,15 @@ def run_case(action, system, row, frozen):
         assert final.background[system.symbols[key]] == value
     difference = abs(fine["ordinary_contrast_change"] - coarse["ordinary_contrast_change"])
     return dict(
-        parameters=params, initial_leakage=leakage, coarse=coarse, fine=fine, absolute_difference=difference,
-        final_background=list(bg.state(bg.end_time)), min_kinetic_final=min(mp.eigsy(final.kinetic, eigvals_only=True)),
-        max_energy_residual=bg.maximum_constraint, max_tadpole_residual=bg.maximum_tadpole,
+        parameters=params,
+        initial_leakage=leakage,
+        coarse=coarse,
+        fine=fine,
+        absolute_difference=difference,
+        final_background=list(bg.state(bg.end_time)),
+        min_kinetic_final=min(mp.eigsy(final.kinetic, eigvals_only=True)),
+        max_energy_residual=bg.maximum_constraint,
+        max_tadpole_residual=bg.maximum_tadpole,
         max_conditions=bg.maximum_conditions,
     )
 
@@ -99,8 +115,12 @@ def main():
         result = run_case(action, system, row, prior)
         result.update(candidate=i, k=K, end_time=END)
         Path(f"case_{i:02d}.json").write_text(json.dumps(serialized(result, 45), indent=2) + "\n")
-        print(i, mp.nstr(result["fine"]["ordinary_contrast_change"], 10),
-              mp.nstr(result["absolute_difference"], 5), flush=True)
+        print(
+            i,
+            mp.nstr(result["fine"]["ordinary_contrast_change"], 10),
+            mp.nstr(result["absolute_difference"], 5),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

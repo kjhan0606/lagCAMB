@@ -25,8 +25,15 @@ def number(value):
 
 with mp.workdps(80):
     prior = json.loads(Path("flat_tuning.json").read_text())
-    if not all(prior[key] for key in ("correction_background_zero", "correction_tadpole_zero",
-                                      "full_quadratic_correction_identity", "static_correction_zero")):
+    if not all(
+        prior[key]
+        for key in (
+            "correction_background_zero",
+            "correction_tadpole_zero",
+            "full_quadratic_correction_identity",
+            "static_correction_zero",
+        )
+    ):
         raise ValueError("Prior restricted vacuum tuning did not pass")
     action = make_action("scalar", include_matter=True)
     system, algebraic = reduction(action, trace=True)
@@ -48,9 +55,11 @@ with mp.workdps(80):
         if abs(shift - recorded) > mp.mpf("1e-42") * max(1, abs(shift)):
             raise ValueError("Vacuum shift does not match the prior independent calculation")
         z = system._evaluate("retune_Z", system.z, values)
+
         def set_jet(m0):
             jet = SignedRationalInteraction(m0=mp.nstr(m0, 85)).jet(z)
             values.update(zip((sy[name] for name in ("Mbar", "Mprime", "Msecond", "Mthird", "Mfourth")), jet))
+
         set_jet(mp.mpf(0))
         original_energy = system._evaluate("retune_energy", system.energy, values)
         if abs(original_energy) > mp.mpf("1e-30"):
@@ -76,10 +85,15 @@ with mp.workdps(80):
         energy = system._evaluate("retune_energy", system.energy, values)
         if abs(energy) > mp.mpf("1e-40") * max(1, abs(energy_zero), abs(slope * density)):
             raise ValueError("Refitted background energy constraint failed")
-        record = dict(candidate=candidate, shift=shift, original_density=original_density,
-                      fixed_old_density_energy_change=retuned_old_density_energy-original_energy,
-                      energy_density_slope=slope, refitted_equal_coordinate_density=density,
-                      refitted_energy=energy)
+        record = dict(
+            candidate=candidate,
+            shift=shift,
+            original_density=original_density,
+            fixed_old_density_energy_change=retuned_old_density_energy - original_energy,
+            energy_density_slope=slope,
+            refitted_equal_coordinate_density=density,
+            refitted_energy=energy,
+        )
         if density <= 0:
             record["status"] = "nonpositive_equal_coordinate_dust"
         else:
@@ -90,15 +104,19 @@ with mp.workdps(80):
             else:
                 eigenvalues = mp.eigsy(op.kinetic, eigvals_only=True)
                 threshold = mp.mpf("1e-35") * max(1, *(abs(x) for x in eigenvalues))
-                record.update(status="local_scalar_operator_evaluated",
-                              scalar_kinetic_eigenvalues=list(eigenvalues),
-                              negative_scalar_directions=sum(x < -threshold for x in eigenvalues),
-                              energy_residual=op.diagnostics["energy_residual"],
-                              tadpole_residual=op.diagnostics["tadpole_residual"])
+                record.update(
+                    status="local_scalar_operator_evaluated",
+                    scalar_kinetic_eigenvalues=list(eigenvalues),
+                    negative_scalar_directions=sum(x < -threshold for x in eigenvalues),
+                    energy_residual=op.diagnostics["energy_residual"],
+                    tadpole_residual=op.diagnostics["tadpole_residual"],
+                )
         records.append(record)
         print("RETUNED_CANDIDATE", candidate, record["status"], flush=True)
-    report = dict(records=records,
-                  scope="Two fixed geometries and lapse rates, positive ordinary and twin dust with equal "
-                        "coordinate mass. Local screening only; no full retuned background history, "
-                        "vector/tensor admission, Boltzmann transfer or galaxy formation.")
+    report = dict(
+        records=records,
+        scope="Two fixed geometries and lapse rates, positive ordinary and twin dust with equal "
+        "coordinate mass. Local screening only; no full retuned background history, "
+        "vector/tensor admission, Boltzmann transfer or galaxy formation.",
+    )
     Path("retuned_background.json").write_text(json.dumps(report, default=number, indent=2, allow_nan=False) + "\n")

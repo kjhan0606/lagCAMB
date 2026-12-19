@@ -1,4 +1,5 @@
 """Compare lapse reconstruction with the archived integral of dust continuity."""
+
 import json
 import sys
 from pathlib import Path
@@ -43,8 +44,14 @@ def reconstruct(op, state, k):
     if rho <= 0 or not mp.isfinite(delta):
         raise ValueError("Invalid dust contrast")
     kinetic = list(mp.eigsy(op.kinetic, eigvals_only=True))
-    return dict(delta=delta, rho=rho, lapse_relative=lapse_error, retained_relative=raw_error,
-                minimum_kinetic=min(kinetic), negative_kinetic=sum(x < 0 for x in kinetic))
+    return dict(
+        delta=delta,
+        rho=rho,
+        lapse_relative=lapse_error,
+        retained_relative=raw_error,
+        minimum_kinetic=min(kinetic),
+        negative_kinetic=sum(x < 0 for x in kinetic),
+    )
 
 
 def main():
@@ -60,9 +67,18 @@ def main():
     params, interaction, shift = retuned_fixture(system)
     if abs(shift - mp.mpf(prior["interaction_constant_shift"])) > mp.mpf("1e-42"):
         raise ValueError("Wrong interaction offset")
-    bg = BackgroundHistory(system, params, k=k, end_time=prior["end"], dps=80, degree=24,
-                           background_tolerance="1e-52", on_shell_tolerance="1e-30", max_condition="1e40",
-                           interaction=interaction)
+    bg = BackgroundHistory(
+        system,
+        params,
+        k=k,
+        end_time=prior["end"],
+        dps=80,
+        degree=24,
+        background_tolerance="1e-52",
+        on_shell_tolerance="1e-30",
+        max_condition="1e40",
+        interaction=interaction,
+    )
     print("LAPSE_READY", len(system.dust_reconstruction.args), len(system.lapse_equation.args), flush=True)
     start = reconstruct(bg.operator(0), prior["initial_state"], k)
     end = bg.operator(bg.end_time)
@@ -78,14 +94,32 @@ def main():
         if abs(volume - mp.mpf(history["volume_change"])) + abs(flux - volume - expected_change) > mp.mpf("1e-40"):
             raise ValueError("Archived volume or dust continuity definition changed")
         error = abs(delta - expected_change)
-        rows.append(dict(steps=count, final=final, lapse_change=delta, volume_change=volume,
-                         integrated_shift=flux, continuity_change=expected_change, absolute_difference=error))
+        rows.append(
+            dict(
+                steps=count,
+                final=final,
+                lapse_change=delta,
+                volume_change=volume,
+                integrated_shift=flux,
+                continuity_change=expected_change,
+                absolute_difference=error,
+            )
+        )
         print("LAPSE_CHANGE", count, mp.nstr(delta, 18), mp.nstr(error, 8), flush=True)
     converged = rows[2]["absolute_difference"] < rows[1]["absolute_difference"] < rows[0]["absolute_difference"]
-    report = dict(candidate=0, k=k, end=bg.end_time, fields=order, initial=start, endpoints=rows,
-                  dust_terms=len(system.dust_reconstruction.args), lapse_terms=len(system.lapse_equation.args),
-                  decreasing_error=converged, finest_within_1e_8=bool(rows[-1]["absolute_difference"] < mp.mpf("1e-8")),
-                  scope="Local retuned witness only. Both methods share the same evolved endpoint states.")
+    report = dict(
+        candidate=0,
+        k=k,
+        end=bg.end_time,
+        fields=order,
+        initial=start,
+        endpoints=rows,
+        dust_terms=len(system.dust_reconstruction.args),
+        lapse_terms=len(system.lapse_equation.args),
+        decreasing_error=converged,
+        finest_within_1e_8=bool(rows[-1]["absolute_difference"] < mp.mpf("1e-8")),
+        scope="Local retuned witness only. Both methods share the same evolved endpoint states.",
+    )
     Path("retuned_lapse.json").write_text(json.dumps(serialized(report, 45), indent=2) + "\n")
 
 

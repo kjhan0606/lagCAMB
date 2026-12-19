@@ -50,6 +50,7 @@ class FDMTransferTest(unittest.TestCase):
                         expected = (baryons * column("delta_baryon") + mixed) / (baryons + dark)
                         for name in ("delta_tot", "delta_nonu"):
                             np.testing.assert_allclose(column(name), expected, rtol=2e-6, atol=1e-5)
+
                     # Restore dimensionless variables before combining modes with different k.
                     def modes(name):
                         i = camb.model.transfer_names.index(name)
@@ -64,8 +65,13 @@ class FDMTransferTest(unittest.TestCase):
                         print(json.dumps(dict(fraction=fraction, absolute=absolute, checks=rows)), flush=True)
                     if fraction == 1 and not absolute and "RAR_FDM_EXPORT" in os.environ:
                         directory = Path(os.environ["RAR_FDM_EXPORT"])
-                        rows = reader_modes(table.q, modes("delta_baryon"), modes("delta_fdm"),
-                                            modes("v_newtonian_baryon"), modes("v_newtonian_fdm"))
+                        rows = reader_modes(
+                            table.q,
+                            modes("delta_baryon"),
+                            modes("delta_fdm"),
+                            modes("v_newtonian_baryon"),
+                            modes("v_newtonian_fdm"),
+                        )
                         with (directory / "reader_modes.json").open("x") as stream:
                             json.dump(rows, stream, indent=2, allow_nan=False)
                         self.assertNotIn("mismatch", [item["status"] for item in rows])

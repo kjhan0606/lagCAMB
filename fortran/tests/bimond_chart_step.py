@@ -36,6 +36,7 @@ def transport(labels, frames):
     if len(labels) != 12 or len(set(labels)) != 12 or len(frames) != 3:
         raise ValueError("Expected twelve basis labels and three frames")
     auxiliary = None
+    previous_inverse = None
     readouts = []
     steps = []
     for i, (fine, coarse, chart, forces) in enumerate(frames):
@@ -58,24 +59,41 @@ def transport(labels, frames):
         if min(values) <= mp.mpf("1e-20") * max(values):
             return dict(status="unresolved_chart", epoch=i)
         force_from_state = local[4:, :] * state**-1
-        if i == 0:
+        if previous_inverse is None:
             initial = state * fine
             evolved = initial.copy()
         else:
             step = state * coarse * previous_inverse
             evolved = step * evolved
-            predicted = stack([evolved[j, :] for j in range(4)] +
-                              [(force_from_state * evolved)[j, :] for j in range(2)])
+            predicted = stack(
+                [evolved[j, :] for j in range(4)] + [(force_from_state * evolved)[j, :] for j in range(2)]
+            )
             errors = [mp.norm(predicted[j, :] - readout[j, :]) / max(1, mp.norm(readout[j, :])) for j in range(6)]
-            steps.append(dict(epoch=i, transition=step.tolist(), force_from_state=force_from_state.tolist(),
-                              scaled_row_errors=errors, condition=max(values) / min(values)))
-        previous_inverse = (state * coarse)**-1
+            steps.append(
+                dict(
+                    epoch=i,
+                    transition=step.tolist(),
+                    force_from_state=force_from_state.tolist(),
+                    scaled_row_errors=errors,
+                    condition=max(values) / min(values),
+                )
+            )
+        previous_inverse = (state * coarse) ** -1
     coordinates = list(CURRENTS) + [labels[j] for j in auxiliary]
-    response = (auxiliary_response(coordinates, initial, readouts, steps) if mp.mp.dps >= 50
-                else dict(status="insufficient_precision"))
-    return dict(status="compared", coordinates=coordinates, auxiliary_response=response,
-                steps=steps, error_order=list(CURRENTS) + ["ordinary_force", "twin_force"],
-                physical_transfer_functions=False, primordial_initial_modes=False)
+    response = (
+        auxiliary_response(coordinates, initial, readouts, steps)
+        if mp.mp.dps >= 50
+        else dict(status="insufficient_precision")
+    )
+    return dict(
+        status="compared",
+        coordinates=coordinates,
+        auxiliary_response=response,
+        steps=steps,
+        error_order=list(CURRENTS) + ["ordinary_force", "twin_force"],
+        physical_transfer_functions=False,
+        primordial_initial_modes=False,
+    )
 
 
 def auxiliary_response(coordinates, initial, readouts, steps):
@@ -105,11 +123,11 @@ def auxiliary_response(coordinates, initial, readouts, steps):
         for epoch, (exact, test) in enumerate(zip(readouts, predicted, strict=True)):
             target = exact * unit
             coarse = test[:, j] / norm
-            scales = [max(mp.norm(exact[i, :]), mp.norm(exact[i+1, :])) for i in (0, 2, 4)]
+            scales = [max(mp.norm(exact[i, :]), mp.norm(exact[i + 1, :])) for i in (0, 2, 4)]
             responses = {}
             for i, label in enumerate(("count", "drift", "force")):
-                left, right = target[2*i], target[2*i+1]
-                error = max(abs(coarse[k] - target[k]) for k in (2*i, 2*i+1))
+                left, right = target[2 * i], target[2 * i + 1]
+                error = max(abs(coarse[k] - target[k]) for k in (2 * i, 2 * i + 1))
                 size = max(abs(left), abs(right))
                 scale = scales[i]
                 if not scale:
@@ -122,14 +140,31 @@ def auxiliary_response(coordinates, initial, readouts, steps):
                     status = "resolved"
                 else:
                     status = "unresolved"
-                responses[label] = dict(ordinary=left, twin=right, relative=left-right,
-                                        reference_scale=scale, transport_error=error, status=status)
+                responses[label] = dict(
+                    ordinary=left,
+                    twin=right,
+                    relative=left - right,
+                    reference_scale=scale,
+                    transport_error=error,
+                    status=status,
+                )
             history.append(dict(epoch=epoch, responses=responses))
         force_status = [s["responses"]["force"]["status"] for s in history]
         first = next((i for i, status in enumerate(force_status) if status == "resolved"), None)
         if any(status in ("unresolved", "transport_mismatch") for status in force_status[:first]):
             first = None
-        rows.append(dict(coordinate=name, direction=list(unit), initial_coordinate=1/norm, leakage=leakage,
-                         first_resolved_force_epoch=first, history=history))
-    return dict(status="evaluated", witnesses=rows,
-                scope="Unit vectors in initial scalar basis. Only one named auxiliary varies per witness.")
+        rows.append(
+            dict(
+                coordinate=name,
+                direction=list(unit),
+                initial_coordinate=1 / norm,
+                leakage=leakage,
+                first_resolved_force_epoch=first,
+                history=history,
+            )
+        )
+    return dict(
+        status="evaluated",
+        witnesses=rows,
+        scope="Unit vectors in initial scalar basis. Only one named auxiliary varies per witness.",
+    )

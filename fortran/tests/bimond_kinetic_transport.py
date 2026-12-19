@@ -69,7 +69,7 @@ def transport_case(system, wave_number: int, checkpoint: dict) -> dict:
     bg = history.BackgroundHistory(system, seed, k=wave_number, end_time="0.001")
     if bg.branch != branch:
         raise ValueError("Wrong interaction branch")
-    coarse, fine = [history.ScalarHistory(bg, steps=steps) for steps in (2, 4)]
+    coarse, fine = (history.ScalarHistory(bg, steps=steps) for steps in (2, 4))
     n = len(system.dynamic_fields)
     initial_values, initial_vectors = mp.eigsy(bg.operator(0).kinetic)
     positive = columns(initial_vectors, [i for i, value in enumerate(initial_values) if value > 0])

@@ -6,9 +6,7 @@ import json
 from pathlib import Path
 
 import mpmath as mp
-
 from verify_bimond_scalar_history import load_module, require, serialized
-
 
 REPO = Path(__file__).resolve().parents[2]
 ARCHIVE = Path("fortran/tests/bimond_validation_2026-11-07")
@@ -26,7 +24,7 @@ def check_sample(implementation, interaction, sample, sign):
 
     # Reconstruct the action terms from the individual metric factors.
     # The interaction coefficients here come from the connection contraction.
-    a, b, x = [mp.exp(mp.mpf(value)) for value in log_metric]
+    a, b, x = (mp.exp(mp.mpf(value)) for value in log_metric)
     ordinary_volume = a**3
     twin_kinetic_weight = b**3 / x
     twin_gradient_weight = b * x
@@ -40,7 +38,7 @@ def check_sample(implementation, interaction, sample, sign):
         kinetic = (
             ordinary_volume * p**2
             + twin_kinetic_weight * q**2
-            + interaction_weight * (-p**2 + 2 * s * p * q + (1 - 2 * s) * q**2)
+            + interaction_weight * (-(p**2) + 2 * s * p * q + (1 - 2 * s) * q**2)
         ) / ordinary_volume
         gradient = (a * p**2 + twin_gradient_weight * q**2 - interaction_weight / a**2 * (p - q) ** 2) / a
         errors.extend(

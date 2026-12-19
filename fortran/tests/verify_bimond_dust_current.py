@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 
 import mpmath as mp
-
 from verify_bimond_scalar_history import serialized
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camb"))

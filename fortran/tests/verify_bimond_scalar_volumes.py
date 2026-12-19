@@ -19,7 +19,9 @@ def inertia_at_anchor(matrix, k):
 
 def probe(system, branch):
     k = system.symbols["k"]
+    print("REDUCTION_READY", branch, flush=True)
     kd, coupling, shifts = physical_blocks(system, branch)
+    print("BLOCKS_READY", branch, flush=True)
     if list(map(str, system.dynamic_fields)) != ["zeta", "phihat", "zetahat", "ellhat", "chi"]:
         raise ValueError("Unexpected rate basis")
     if kd.has(k):
@@ -31,7 +33,7 @@ def probe(system, branch):
     volume = sp.Matrix.hstack(ordinary, twin, lapse)
     # Homogeneous rates are (U,V,W). Spatial averaging supplies the factor of 1/2.
     diff = 2 * volume.T * system.blocks["Kd"] * volume - system.background_hessian
-    if any(sp.expand(x) != 0 for x in diff):
+    if any(sp.expand(x) != 0 and sp.simplify(x) != 0 for x in diff):
         raise ValueError("Isotropic rate block disagrees with the background Hessian")
     if radiation.T * coupling != sp.zeros(1, 2) or kd[:4, 4] != sp.zeros(4, 1) or sign(kd[4, 4]) != 1:
         raise ValueError("Radiation is not an isolated positive kinetic direction")

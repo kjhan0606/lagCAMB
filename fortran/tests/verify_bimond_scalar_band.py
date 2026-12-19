@@ -69,7 +69,7 @@ def negative_count(matrix):
 def certificate(matrix, k):
     if matrix != matrix.T or matrix.free_symbols - {k} or matrix.has(sp.Float):
         raise ValueError("Expected an exact symmetric matrix in k alone")
-    poly = sp.Poly(sp.expand(matrix.det(method="berkowitz")), k)
+    poly = sp.Poly(sp.expand(matrix.det(method="domain-ge")), k)
     if poly.is_zero or any(power % 2 for (power,), _ in poly.terms()):
         raise ValueError("Expected a nonzero determinant polynomial in k squared")
     x = sp.Symbol("x")
@@ -93,12 +93,28 @@ def audit(kd, coupling, shifts, k):
 
 def physical_blocks(system, branch):
     sy = system.symbols
-    values = {v: sp.simplify(x) for v, x in established_fixture(system, branch).items()}
+    # Keep log(2) formal during rational simplification. Log combination
+    # can turn large coefficients into enormous integer powers of two.
+    log_two = sp.Dummy("log_two", positive=True)
+
+    def simplify(expr):
+        formal = sp.expand_log(sp.sympify(expr)).xreplace({sp.log(2): log_two})
+        result = sp.cancel(formal, extension=sp.sqrt(2))
+        return sp.expand(result.xreplace({log_two: sp.log(2)}))
+
+    fixture = established_fixture(system, branch)
+    values = {v: simplify(sp.simplify(x)) for v, x in fixture.items() if v not in (sy["Mbar"], sy["dust_density"])}
+    # sqrt(abs(Z)) = 4*(sqrt(2)-1), so log(1+sqrt(abs(Z))/4) = log(2)/2.
+    values[sy["Mbar"]] = branch * (16 * (sp.sqrt(2) - 1) - 8 * sp.log(2))
+    rho = sy["dust_density"]
+    energy = system.energy.xreplace(values)
+    values[rho] = simplify(-energy.subs(rho, 0) / energy.diff(rho))
+    for key in (sy["Mbar"], rho):
+        if abs((values[key] - fixture[key]).evalf(100)) > sp.Rational(1, 10**90):
+            raise ValueError("Compact jet disagrees with established fixture")
     k = sy["k"]
     # Retain the existing on-shell, auxiliary and rank checks at the anchor.
     system.evaluate({**values, k: 10}, dps=80)
-    def simplify(expr):
-        return sp.expand(sp.expand_log(sp.simplify(expr), force=False))
     h = system.background_hessian.xreplace(values).applyfunc(simplify)
     rhs = system.background_rhs.xreplace(values).applyfunc(simplify)
     acceleration = (h.inv() * rhs).applyfunc(simplify)

@@ -3,7 +3,7 @@
 #SBATCH --partition=normal
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=4G
+#SBATCH --mem=12G
 #SBATCH --time=00:20:00
 #SBATCH --output=/gpfs/kjhan/RAR_QUMOND/logs/bimond_volumes_%j.out
 #SBATCH --error=/gpfs/kjhan/RAR_QUMOND/logs/bimond_volumes_%j.err

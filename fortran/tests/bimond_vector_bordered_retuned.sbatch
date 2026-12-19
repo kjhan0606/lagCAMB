@@ -19,7 +19,8 @@ root=/gpfs/kjhan/RAR_QUMOND/analysis/bimond_vector_bordered_retuned_${SLURM_JOB_
 mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
-files=(camb/bimond_{history,scalar,symbolic,vector_evolution}.py "$runner" fortran/tests/bimond_retuned_fixture.py
+legacy=fortran/tests/bimond_validation_2026-11-07/vector_bordered_retuned_1781519/vector_bordered_real.json
+files=("$legacy" camb/bimond_{history,scalar,symbolic,vector_evolution}.py "$runner" fortran/tests/bimond_retuned_fixture.py
     fortran/tests/verify_bimond_vector_bordered_real.py
     fortran/tests/verify_bimond_{independent_curvatures,combined_argument,sq_interaction,trace_interaction,scalar_history,scalar_operator}.py
     fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/case_00.json
@@ -33,6 +34,24 @@ module purge
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 srun --ntasks=1 env -u LD_LIBRARY_PATH -u PYTHONPATH -u PYTHONOPTIMIZE /home/kjhan/miniconda3/bin/python -sB \
     fortran/tests/verify_bimond_vector_bordered_real.py --retuned
+# The old report stored the sampled shift under the interaction key.
+# Compare both quantities against independent records and check every other field.
+env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -IsB - "$legacy" <<'CHECK'
+import json
+import sys
+from pathlib import Path
+
+old = json.loads(Path(sys.argv[1]).read_text())
+new = json.loads(Path("vector_bordered_real.json").read_text())
+background = json.loads(Path("retuned_background.json").read_text())["records"][0]
+if new.pop("interaction_constant_shift") != background["shift"]:
+    raise ValueError("The interaction offset disagrees with the retuned background")
+if new.pop("sample_common_shift") != old.pop("interaction_constant_shift"):
+    raise ValueError("The common shift changed at the archived sample")
+if new != old:
+    raise ValueError("The metadata correction changed other vector diagnostics")
+print("BIMOND_RETUNED_SHIFT_REGRESSION_PASSED")
+CHECK
 sha256sum --strict --status -c source.sha256
 sha256sum revision.txt source.sha256 vector_bordered_real.json > artifacts.sha256
 echo BIMOND_VECTOR_BORDERED_RETUNED_VERIFIED > COMPLETE

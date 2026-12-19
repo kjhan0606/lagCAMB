@@ -24,14 +24,37 @@ mkdir "$root"
 cd "$root"
 trap 'touch FAILED' ERR
 git -C "$repo" archive "$rev" camb inifiles "$runner" fortran/HighLExtrapTemplate_lenspotentialCls.dat \
+    fortran/tests/{test_bimond_characteristics,verify_bimond_scalar_history}.py \
     fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/crossing.json | tar xf -
+git -C "$repo" show 2b590017e7e9fbca202d9d8b6420739842ea0511:camb/bimond_history.py > old_history.py
 cp "$old/source/camb/camblib.so" camb/camblib.so
 echo "$rev" > revision.txt
 sha256sum camb/camblib.so revision.txt fortran/tests/bimond_python_regression.sbatch \
-    camb/{bimond_history,bimond_scalar}.py camb/tests/bimond_{bordered,shift_crossing}_test.py > source.sha256
+    camb/{bimond_history,bimond_scalar,bimond_vector_evolution}.py camb/tests/bimond*_test.py old_history.py \
+    fortran/tests/{test_bimond_characteristics,verify_bimond_scalar_history}.py > source.sha256
 module purge
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:?}
 export BIMOND_TEST_REPORT="$root/bimond_background_report.json"
+unset PYTHONOPTIMIZE
+env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB - > primitive.log <<'PY'
+import sys
+import mpmath as mp
+import old_history
+sys.path.insert(0, "camb")
+import bimond_history
+
+for precision in (40, 80):
+    with mp.workdps(precision):
+        for z in map(mp.mpf, ("1e-200", "-1e-200", "1e-60", "-1e-60")):
+            before, after = (m.SignedRationalInteraction().jet(z) for m in (old_history, bimond_history))
+            assert before[1:] == after[1:]
+            print(precision, z, "old M/Z", before[0]/z, "new M/Z", after[0]/z)
+            if abs(z) < mp.mpf("1e-190"):
+                assert before[0] == 0 and after[0]/z == mp.mpf("0.5")
+PY
+env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB -m unittest discover \
+    -s fortran/tests -p test_bimond_characteristics.py -v > characteristics.log 2>&1
+env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_vector_bordered_test.py -v > vector.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_bordered_test.py -v > bordered.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_shift_crossing_test.py -v > crossing.log 2>&1
 srun --ntasks=1 --cpus-per-task="$SLURM_CPUS_PER_TASK" env -u LD_LIBRARY_PATH -u PYTHONPATH \
@@ -39,5 +62,6 @@ srun --ntasks=1 --cpus-per-task="$SLURM_CPUS_PER_TASK" env -u LD_LIBRARY_PATH -u
 srun --ntasks=1 --cpus-per-task="$SLURM_CPUS_PER_TASK" env -u LD_LIBRARY_PATH -u PYTHONPATH \
     /home/kjhan/miniconda3/bin/python -sB -m unittest camb.tests.camb_test > camb.log 2>&1
 sha256sum --strict --status -c source.sha256
-sha256sum revision.txt source.sha256 bordered.log crossing.log bimond.log camb.log bimond_background_report.json > artifacts.sha256
+sha256sum revision.txt source.sha256 bordered.log crossing.log bimond.log camb.log bimond_background_report.json \
+    primitive.log characteristics.log vector.log > artifacts.sha256
 echo BIMOND_PYTHON_REGRESSION_VERIFIED > COMPLETE

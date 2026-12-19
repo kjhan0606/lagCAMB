@@ -9,6 +9,33 @@ from verify_bimond_scalar_history import load_module
 history = load_module("test_bimond_history_module", Path(__file__).resolve().parents[2] / "camb/bimond_history.py")
 
 
+class InteractionTest(unittest.TestCase):
+    def test_signed_primitive(self):
+        # Integrate M' after Z' = Z*u**2. Dividing by Z keeps the
+        # quadrature O(1) even when the primitive is far below epsilon.
+        for precision in (40, 80):
+            with mp.workdps(precision):
+                interaction = history.SignedRationalInteraction()
+                for arg in ("1e-200", "1e-60", "0.999999999", "1", "1.000000001", "100"):
+                    magnitude = mp.mpf(arg)
+                    expected = mp.quad(lambda u: 4 * u / (4 + mp.sqrt(magnitude) * u), [0, 1])
+                    for z in (magnitude, -magnitude):
+                        with self.subTest(z=z, precision=precision):
+                            actual = interaction.jet(z)[0] / z
+                            self.assertLess(abs(actual / expected - 1), 100 * mp.eps)
+
+    def test_offset_and_domain(self):
+        with mp.workdps(60):
+            for z in (mp.mpf("-0.25"), mp.mpf("4")):
+                base = history.SignedRationalInteraction().jet(z)
+                shifted = history.SignedRationalInteraction(m0="1.25").jet(z)
+                self.assertTrue(mp.almosteq(shifted[0] - base[0], mp.mpf("1.25")))
+                self.assertEqual(shifted[1:], base[1:])
+            for z in (0, mp.inf, -mp.inf, mp.nan):
+                with self.assertRaises(history.HistoryDomainError):
+                    history.SignedRationalInteraction().jet(z)
+
+
 class SphericalTest(unittest.TestCase):
     def test_fluxes_and_sector_signs(self):
         with mp.workdps(90):

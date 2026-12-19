@@ -48,12 +48,21 @@ class SignedRationalInteraction:
     m0: Any = "0"
 
     def jet(self, z):
+        z = mp.mpf(z)
+        if not mp.isfinite(z):
+            raise HistoryDomainError("Interaction argument must be finite")
         if z == 0:
             raise HistoryDomainError("Interaction derivatives are singular at Z=0")
         y, sign = mp.sqrt(abs(z)), mp.sign(z)
         denominator = 4 + y
+        # x - log(1+x) loses the entire O(x**2) term near zero. Integrating
+        # M' with x = sqrt(|Z|)/4 gives Z/2 * 2F1(1,2;3;-x) on both sides.
+        if y <= 1:
+            increment = z / 2 * mp.hyp2f1(1, 2, 3, -y / 4)
+        else:
+            increment = sign * (4 * y - 16 * mp.log1p(y / 4))
         return (
-            exact_number(self.m0, "M0") + sign * (4 * y - 16 * mp.log1p(y / 4)),
+            exact_number(self.m0, "M0") + increment,
             2 / denominator,
             -sign / (y * denominator**2),
             1 / (2 * y**3 * denominator**2) + 1 / (y**2 * denominator**3),

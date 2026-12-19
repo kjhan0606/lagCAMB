@@ -58,6 +58,7 @@ env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB -m un
     -s fortran/tests -p test_bimond_characteristics.py -v > characteristics.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB \
     fortran/tests/verify_bimond_tensor_vector_checkpoints.py --characteristics --output tensor_vector.json
+env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_long_sum_test.py -v > long_sum.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_vector_bordered_test.py -v > vector.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_bordered_test.py -v > bordered.log 2>&1
 env -u LD_LIBRARY_PATH -u PYTHONPATH /home/kjhan/miniconda3/bin/python -sB camb/tests/bimond_shift_crossing_test.py -v > crossing.log 2>&1
@@ -67,5 +68,5 @@ srun --ntasks=1 --cpus-per-task="$SLURM_CPUS_PER_TASK" env -u LD_LIBRARY_PATH -u
     /home/kjhan/miniconda3/bin/python -sB -m unittest camb.tests.camb_test > camb.log 2>&1
 sha256sum --strict --status -c source.sha256
 sha256sum revision.txt source.sha256 bordered.log crossing.log bimond.log camb.log bimond_background_report.json \
-    primitive.log characteristics.log vector.log tensor_vector.json > artifacts.sha256
+    primitive.log characteristics.log vector.log long_sum.log tensor_vector.json > artifacts.sha256
 echo BIMOND_PYTHON_REGRESSION_VERIFIED > COMPLETE

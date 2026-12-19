@@ -91,7 +91,7 @@ def audit(kd, coupling, shifts, k):
                 certified_interval=None if None in lower else ("k>=10" if max(lower) else "k>0"))
 
 
-def physical(system, branch):
+def physical_blocks(system, branch):
     sy = system.symbols
     values = {v: sp.simplify(x) for v, x in established_fixture(system, branch).items()}
     k = sy["k"]
@@ -105,7 +105,12 @@ def physical(system, branch):
     values.update(zip((sy[name] for name in ("U_acc", "V_acc", "W_acc")), acceleration, strict=True))
     if any(simplify(e.xreplace(values)) != 0 for e in system.auxiliary_gates):
         raise ValueError("Shift auxiliary conditions fail away from the anchor")
-    blocks = [system.blocks[name].xreplace(values).applyfunc(simplify) for name in ("Kd", "C", "Ay")]
+    return [system.blocks[name].xreplace(values).applyfunc(simplify) for name in ("Kd", "C", "Ay")]
+
+
+def physical(system, branch):
+    k = system.symbols["k"]
+    blocks = physical_blocks(system, branch)
     result = audit(*blocks, k)
     if result["negatives_at_k10"] != 2:
         raise ValueError("Archived inertia at k=10 was not reproduced")

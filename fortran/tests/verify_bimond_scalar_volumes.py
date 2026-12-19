@@ -1,20 +1,71 @@
 """Locate negative kinetic directions by restricting rates after both shift constraints."""
-import faulthandler
 import json
 from pathlib import Path
 
 import sympy as sp
+from sympy.polys.domains import EXRAW
 from verify_bimond_scalar_band import audit, exact_coefficients, negative_count, physical_blocks, sign
 from verify_bimond_scalar_operator import load_module
 
 
-def inertia_at_anchor(matrix, k):
+def inertia_at_anchor(matrix, k, wave=10):
     # Count inertia also when a restricted subspace contains null directions.
-    signs = [sign(x) for x in exact_coefficients(matrix.subs(k, 10))]
+    signs = [sign(x) for x in exact_coefficients(matrix.subs(k, wave))]
     zeros = next(i for i, value in enumerate(reversed(signs)) if value)
     nonzero = [value for value in signs if value]
     negative = sum(a != b for a, b in zip(nonzero, nonzero[1:]))
     return [matrix.rows - negative - zeros, negative, zeros]
+
+
+def compare_archive(system, branch, kd, coupling, shifts):
+    path = Path(__file__).parent / "bimond_validation_2026-11-07/scalar_constraints.json"
+    archive = json.loads(path.read_text())
+    if archive["dynamic_field_order"] != list(map(str, system.dynamic_fields)):
+        raise ValueError("Archived rate basis differs")
+    point, = [p for p in archive["points"] if p["Z_sign"] == branch]
+    results = []
+    for wave, row in zip((10, 100, 1000), point["k_results"], strict=True):
+        if row["k"] != wave:
+            raise ValueError("Unexpected archived k")
+        A, B, Y = (m.subs(system.symbols["k"], wave).evalf(110) for m in (kd, coupling, shifts))
+        reduced = A - B * Y.inv() * B.T
+        ref = sp.Matrix([[sp.Float(x, 90) for x in line] for line in row["Kphys"]])
+        error = max(abs(x - y) / max(1, abs(y)) for x, y in zip(reduced, ref, strict=True))
+        if not error < sp.Rational(1, 10**55):
+            raise ValueError(f"Archived kinetic matrix differs at {wave}: {error}")
+        results.append(dict(k=wave, max_scaled_error=str(error.evalf(9))))
+    return results
+
+
+def long_waves(bordered, shifts, k):
+    # The two shifts give det(Y) proportional to k^2 on both fixtures.
+    # Test the full bordered determinant independently of the k>=10 screen.
+    def powers(matrix):
+        polynomial = sp.Poly(exact_coefficients(matrix)[-1], k, domain=EXRAW)
+        return {degree:c for (degree,), c in polynomial.terms() if sign(c)}
+
+    if set(powers(shifts)) != {2}:
+        raise ValueError("Shift invertibility on positive k is unresolved")
+    terms = powers(bordered)
+    if not set(terms) <= {2, 4} or 2 not in terms:
+        raise ValueError("Unexpected bordered determinant")
+    coefficients = [sign(terms.get(i, sp.S.Zero)) for i in (2, 4)]
+    report = dict(signs_k2_k4=coefficients, root=None)
+    if coefficients[0] * coefficients[1] < 0:
+        # Locate the unique positive simple zero with an exact sign check on each side.
+        ratio = -terms[2] / terms[4]
+        den = 10**12
+        lo = sp.Rational(int(sp.sqrt(ratio).evalf(70) * den), den)
+        hi = lo + sp.Rational(1, den)
+        ends = [sign(terms[2] + terms[4] * wave**2) for wave in (lo, hi)]
+        if not 0 < lo < hi < 10 or ends != coefficients:
+            raise ValueError("Could not certify positive zero")
+        pos, neg, zero = inertia_at_anchor(bordered, k, lo)
+        p, m, z = inertia_at_anchor(shifts, k, lo)
+        if zero or z:
+            raise ValueError("Singular bracketing point")
+        report.update(root=[str(lo.evalf(18)), str(hi.evalf(18))], below=[pos-p, neg-m, 0])
+    return report
 
 
 def probe(system, branch):
@@ -22,7 +73,7 @@ def probe(system, branch):
     print("REDUCTION_READY", branch, flush=True)
     kd, coupling, shifts = physical_blocks(system, branch)
     print("BLOCKS_READY", branch, flush=True)
-    faulthandler.dump_traceback_later(30, repeat=True)
+    comparisons = compare_archive(system, branch, kd, coupling, shifts)
     if list(map(str, system.dynamic_fields)) != ["zeta", "phihat", "zetahat", "ellhat", "chi"]:
         raise ValueError("Unexpected rate basis")
     if kd.has(k):
@@ -75,12 +126,14 @@ def probe(system, branch):
             entry["bordered"] = result["bordered"]
             if name == "all":
                 entry["shifts"] = result["shifts"]
+            if name in ("all", "expansions_and_lapse", "both_expansions"):
+                entry["long_waves"] = long_waves(bordered, shifts, k)
+                print("LONG_WAVES", branch, name, entry["long_waves"], flush=True)
         rows[name] = entry
         print(branch, name, before, after, entry.get("interval"), flush=True)
     if rows["all"]["reduced_at_10"] != [3, 2, 0]:
         raise ValueError("Original kinetic signature not reproduced")
-    faulthandler.cancel_dump_traceback_later()
-    return dict(branch=branch, shift_negatives_at_10=shift_n, restrictions=rows)
+    return dict(branch=branch, shift_negatives_at_10=shift_n, restrictions=rows, archive=comparisons)
 
 
 if __name__ == "__main__":

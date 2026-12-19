@@ -25,6 +25,7 @@ printf '%s\n' "$revision" > revision.txt
 printf 'two fixed jets, symbolic scalar inertia, no snapshots or backups, free_bytes=%s\n' "$free" > output_policy.txt
 verify=fortran/tests/verify_bimond_scalar_volumes.py
 files=("$runner" "$verify" camb/bimond_{scalar,symbolic}.py fortran/tests/verify_bimond_scalar_{operator,band}.py fortran/tests/test_bimond_scalar_band.py)
+files+=(fortran/tests/bimond_validation_2026-11-07/scalar_constraints.json)
 git -C "$repo" archive "$revision" "${files[@]}" | tar -xf -
 sha256sum "${files[@]}" > source.sha256
 module purge

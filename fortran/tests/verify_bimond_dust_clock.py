@@ -1,4 +1,4 @@
-"""Compare the proper-density clocks of the two dust sectors at the initial trial epoch."""
+"""Compare the proper-density clocks of both dust sectors and ordinary radiation at the initial trial epoch."""
 
 import json
 from decimal import Decimal, localcontext
@@ -28,13 +28,30 @@ def measure(params: dict, currents: dict, growth: dict) -> dict:
             raise ValueError("Proper density contrast disagrees with the count and metric perturbation")
     ratio = twin_rate / ordinary_rate
     difference = twin - ratio * ordinary
+    # In dust time phi=0. The radiation scalar has rho_r proportional to chi_dot_total**4.
+    # Archived rate components are d/d(k*tau), whereas radiation_rate is d(chi_background)/d(tau).
+    radiation_rate = Decimal(params["radiation_rate"])
+    if radiation_rate <= 0 or len(seed) != 14:
+        raise ValueError("Invalid scalar seed or background radiation rate")
+    radiation = 4 * k * seed[7 + 5] / radiation_rate
+    radiation_common = Decimal(4) * ordinary / 3
+    radiation_difference = radiation - radiation_common
     # Under the same infinitesimal time shift T, delta_i acquires 3 H_i T.
     for shift in (Decimal("-0.37"), Decimal("0.13")):
         shifted = (twin + 3 * twin_rate * shift) - ratio * (ordinary + 3 * ordinary_rate * shift)
         if abs(shifted - difference) > Decimal("1e-65") * max(1, abs(difference)):
             raise ValueError("Common coordinate-time shift changed the relative density perturbation")
+        radiation_shifted = (
+            radiation + 4 * ordinary_rate * shift - Decimal(4) / 3 * (ordinary + 3 * ordinary_rate * shift)
+        )
+        if abs(radiation_shifted - radiation_difference) > Decimal("1e-65") * max(1, abs(radiation_difference)):
+            raise ValueError("Common coordinate-time shift changed the radiation relative density")
     return {
         "k": k,
+        "radiation_delta": str(radiation),
+        "radiation_delta_for_common_clock": str(radiation_common),
+        "radiation_minus_common_clock": str(radiation_difference),
+        "radiation_over_common_clock_in_ordinary_dust_gauge": str(radiation / radiation_common),
         "U": str(ordinary_rate),
         "V": str(twin_rate),
         "ordinary_delta": str(ordinary),

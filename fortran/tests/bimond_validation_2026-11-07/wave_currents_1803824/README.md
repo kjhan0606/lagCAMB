@@ -1,6 +1,6 @@
 # Long-wave coordinate currents for a shared spatial dilation
 
-Grammar job 1803824 averaged the signed longitudinal coordinate currents of ordinary and twin dust over the same background interval, from conformal time 0 to 0.004. The calculation used the two wavenumbers of the [archived local BIMOND solution](../dilation_history_1803348/). Its scale factor starts at unity in local units. The amplitudes use unit initial curvature.
+Grammar job 1803824 averaged the signed longitudinal coordinate currents of ordinary and twin dust over the same background interval, from 0 to 0.004 in dimensionless ordinary dust time τ = H_ref t. The calculation used the two wavenumbers of the [archived local BIMOND solution](../dilation_history_1803348/). Its scale factor starts at unity in local units. The amplitudes use unit initial curvature.
 
 | Local wavenumber | Ordinary mean from flux | Twin mean from number change | Twin minus ordinary mean | Ordinary continuity discrepancy in current units |
 | ---: | ---: | ---: | ---: | ---: |

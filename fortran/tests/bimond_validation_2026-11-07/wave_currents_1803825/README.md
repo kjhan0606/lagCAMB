@@ -1,6 +1,6 @@
 # Mean dust currents after matching the initial density perturbations
 
-Grammar job 1803825 used the [density-matched evolution](../matched_densities_1803432/) over the local conformal time interval from 0 to 0.004. The ordinary mean comes from integrating the longitudinal flux. The twin mean comes from the change in coordinate particle number. The continuity check compares the ordinary mean from flux with the ordinary mean from the endpoint counts. All amplitudes use the same unit initial spatial curvature.
+Grammar job 1803825 used the [density-matched evolution](../matched_densities_1803432/) over the interval from 0 to 0.004 in dimensionless ordinary dust time τ = H_ref t. The ordinary mean comes from integrating the longitudinal flux. The twin mean comes from the change in coordinate particle number. The continuity check compares the ordinary mean from flux with the ordinary mean from the endpoint counts. All amplitudes use the same unit initial spatial curvature.
 
 | Local wavenumber | Ordinary mean | Twin mean | Twin minus ordinary mean | Ordinary continuity check |
 | ---: | ---: | ---: | ---: | ---: |

@@ -10,7 +10,7 @@ set -Eeuo pipefail
 umask 077
 repo=/home/kjhan/BackUP/rar/code/lagCAMB
 rev=${1:?pinned revision}
-test "$#" = 1
+[[ $# == 1 || ( $# == 2 && $2 == extend ) ]]
 runner=fortran/tests/bimond_retuned_growth.sbatch
 cmp "$0" <(git -C "$repo" show "$rev:$runner")
 root=/gpfs/kjhan/RAR_QUMOND/analysis/bimond_retuned_growth_${SLURM_JOB_ID:?}
@@ -22,6 +22,12 @@ files=(camb/bimond_{history,scalar,symbolic}.py "$runner" fortran/tests/bimond_r
     fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/case_00.json
     fortran/tests/bimond_validation_2026-11-07/retuned_background_1781288_1781315/retuned_background.json
     fortran/tests/bimond_validation_2026-11-07/retuned_spectrum_1781990/retuned_spectrum.json)
+args=()
+if [[ ${2:-} == extend ]]; then
+    prior=fortran/tests/bimond_validation_2026-11-07/retuned_growth_1789989/retuned_growth.json
+    files+=("$prior")
+    args=(--extend-from "$prior")
+fi
 git -C "$repo" archive "$rev" "${files[@]}" | tar xf -
 cp fortran/tests/bimond_validation_2026-11-07/kinetic_crossing_1779696/case_00.json .
 cp fortran/tests/bimond_validation_2026-11-07/retuned_background_1781288_1781315/retuned_background.json .
@@ -32,7 +38,7 @@ echo '7184d45fc8289705db9171cc6f41cc1e08606e724095699c80178f8eb2f17f86  retuned_
 module purge
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 srun --ntasks=1 env -u LD_LIBRARY_PATH -u PYTHONPATH -u PYTHONOPTIMIZE /home/kjhan/miniconda3/bin/python -sB \
-    fortran/tests/verify_bimond_retuned_growth.py
+    fortran/tests/verify_bimond_retuned_growth.py "${args[@]}"
 sha256sum --strict --status -c source.sha256
 sha256sum revision.txt source.sha256 retuned_growth.json > artifacts.sha256
 echo BIMOND_RETUNED_GROWTH_MEASURED > COMPLETE

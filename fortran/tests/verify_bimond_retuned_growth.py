@@ -1,5 +1,6 @@
 """Propagate a real scalar eigenvector on the changing retuned background."""
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -81,12 +82,13 @@ def integrate(bg, seed, transform, initial, steps):
     )
 
 
-def measure(system, params, interaction, k, reference):
+def measure(system, params, interaction, k, reference, prior_run=None):
+    span = 4 if prior_run is not None else 2
     bg = BackgroundHistory(
         system,
         params,
         k=k,
-        end_time=mp.nstr(mp.mpf(2) / k, 45),
+        end_time=mp.nstr(mp.mpf(span) / k, 45),
         dps=80,
         degree=24,
         background_tolerance="1e-52",
@@ -111,9 +113,20 @@ def measure(system, params, interaction, k, reference):
     )
     print("START", k, mp.nstr(rate, 12), flush=True)
     try:
-        for steps in (4, 8, 16):
+        for steps in (2 * span, 4 * span, 8 * span):
             run = integrate(bg, seed, transform, initial, steps)
             last = run["endpoints"][-1]
+            if prior_run is not None:
+                anchor = next(row for row in prior_run["runs"] if row["steps"] == steps // 2)["endpoints"][-1]
+                middle = run["endpoints"][1]
+                if abs(middle["k_tau"] - mp.mpf(anchor["k_tau"])) > mp.mpf("1e-35"):
+                    raise ValueError("Checkpoint times differ")
+                old_state = mp.matrix([mp.mpf(value) for value in anchor["state"]])
+                error_at_anchor = mp.norm(mp.matrix(middle["state"]) - old_state) / mp.norm(old_state)
+                if not mp.isfinite(error_at_anchor) or error_at_anchor > mp.mpf("1e-8"):
+                    raise ValueError(f"Midpoint state disagrees with the archived first interval: {error_at_anchor}")
+                run["relative_midpoint_error"] = error_at_anchor
+                run["second_interval_gain"] = last["norm"] / middle["norm"]
             if result["runs"]:
                 previous = result["runs"][-1]["endpoints"][-1]
                 run["relative_step_change"] = (
@@ -137,6 +150,15 @@ def measure(system, params, interaction, k, reference):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--extend-from", type=Path)
+    args = parser.parse_args()
+    anchors = None
+    if args.extend_from is not None:
+        archive = json.loads(args.extend_from.read_text())
+        anchors = {row["k"]: row for row in archive["measurements"] if row["status"] == "integrated"}
+        if set(anchors) != {10000, 100000, 1000000}:
+            raise ValueError("Missing short-interval result")
     prior = json.loads(Path("retuned_spectrum.json").read_text())
     (reference,) = (p for p in prior["spectrum"] if p["k"] == 10000 and p["dps"] == 80)
     system, algebraic = reduction(make_action("scalar", include_matter=True), trace=True)
@@ -151,7 +173,9 @@ def main():
         scope="One retuned background. Arbitrary linear eigenvector, no primordial normalization.",
     )
     for k in (10000, 100000, 1000000):
-        report["measurements"].append(measure(system, params, interaction, k, reference))
+        report["measurements"].append(
+            measure(system, params, interaction, k, reference, anchors[k] if anchors else None)
+        )
         Path("retuned_growth.json").write_text(json.dumps(serialized(report, 45), indent=2) + "\n")
 
 

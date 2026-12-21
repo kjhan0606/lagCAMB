@@ -14,7 +14,9 @@ from verify_bimond_scalar_history import serialized
 from verify_bimond_sq_interaction import reduction
 
 
-def sample(system, values, k, precision):
+def sample(system, values, scale, precision):
+    # Parse the decimal at the precision used by both evaluation and reconstruction.
+    k = mp.mpf(scale)
     sy = system.symbols
     values = {**values, sy["k"]: k}
     op = system.evaluate(values, dps=precision, tolerance="1e-30", max_condition="1e40")
@@ -56,14 +58,14 @@ def main():
     values.update(zip((sy[key] for key in ("Mbar", "Mprime", "Msecond", "Mthird", "Mfourth")), interaction.jet(z)))
     rows = []
     for scale in ("0.1", "0.01", "0.001", "0.0001"):
-        k = mp.mpf(scale)
         with mp.workdps(60):
-            low = sample(system, values, k, 60)
-        high = sample(system, values, k, 80)
+            low = sample(system, values, scale, 60)
+        high = sample(system, values, scale, 80)
         for field, val in high.items():
             if not mp.isfinite(val) or abs(low[field] - val) > mp.mpf("1e-28") * max(1, abs(val)):
                 raise ValueError(f"Precision disagreement for {field} at {scale}")
         rows.append(high)
+        print("DILATION_CHECKED", scale, flush=True)
     Path("long_dilation.json").write_text(json.dumps(serialized(rows, 45), indent=2) + "\n")
 
 

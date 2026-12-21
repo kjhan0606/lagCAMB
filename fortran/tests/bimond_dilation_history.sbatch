@@ -19,10 +19,15 @@ archive=$tests/bimond_validation_2026-11-07/retuned_growth_1802189
 cmp "$0" <(git -C "$repo" show "$rev:$tests/bimond_dilation_history.sbatch")
 (cd "$src"; for file in COMPLETE artifacts.sha256 source.sha256; do cmp "$file" <(git -C "$repo" show "$rev:$archive/$file"); done
  sha256sum --strict --status -c artifacts.sha256 source.sha256)
-parent=$base/bimond_long_dilation_1802978
+parent_id=${2:?verified initial dilation job}
+parent_rev=${3:?revision of initial dilation job}
+[[ $parent_id =~ ^[0-9]+$ && $parent_rev =~ ^[0-9a-f]{40}$ ]]
+parent=$base/bimond_long_dilation_$parent_id
 (cd "$parent"
  grep -Fxq BIMOND_LONG_DILATION_VERIFIED COMPLETE
- grep -Fxq 1eef283ce11e9d8fea24fa018eea948d6eeee451 revision.txt
+ grep -Fxq "$parent_rev" revision.txt
+ cmp job.sbatch <(git -C "$repo" show "$rev:$tests/bimond_long_dilation.sbatch")
+ cmp reference/"$tests"/verify_bimond_long_dilation.py <(git -C "$repo" show "$rev:$tests/verify_bimond_long_dilation.py")
  sha256sum --strict --status -c artifacts.sha256 inputs.sha256)
 mkdir "$out"; cd "$out"
 trap 'touch FAILED' ERR

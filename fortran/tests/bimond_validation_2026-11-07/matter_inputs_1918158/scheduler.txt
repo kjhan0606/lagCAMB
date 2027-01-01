@@ -1,0 +1,8 @@
+JobId=1918158
+JobName=rar-bimond-matter-inputs
+JobState=PENDING
+Reason=Priority
+TimeLimit=00:45:00
+StartTime=Unknown
+ReqTRES=cpu=2,mem=24G,node=1,billing=2
+WorkDir=/gpfs/kjhan/RAR_QUMOND/analysis/bimond_retuned_matter_inputs_stage_moftWmFg

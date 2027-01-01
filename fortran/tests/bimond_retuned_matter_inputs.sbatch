@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --job-name=rar-bimond-matter-inputs
 #SBATCH --partition=normal,normal1,normal2
-#SBATCH --ntasks=1
+#SBATCH --ntasks=2
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=12G
+#SBATCH --mem-per-cpu=12G
 #SBATCH --time=00:45:00
 #SBATCH --nice=1000
 #SBATCH --no-requeue
@@ -38,8 +38,15 @@ echo '1da15ae952d644d9e414ab76d729d1183f9f6a89be56d10181ed588154d23b1b  retuned_
     | sha256sum --strict --status -c -
 module purge
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-srun --ntasks=1 env -u LD_LIBRARY_PATH -u PYTHONPATH -u PYTHONOPTIMIZE /home/kjhan/miniconda3/bin/python -sB \
-    fortran/tests/verify_bimond_retuned_matter_inputs.py
+srun --ntasks=2 --cpus-per-task=1 --cpu-bind=cores --kill-on-bad-exit=1 --label bash -c '
+    case "$SLURM_PROCID" in
+        0) k=10000 ;;
+        1) k=100000 ;;
+        *) exit 2 ;;
+    esac
+    exec env -u LD_LIBRARY_PATH -u PYTHONPATH -u PYTHONOPTIMIZE /home/kjhan/miniconda3/bin/python -sB \
+        fortran/tests/verify_bimond_retuned_matter_inputs.py "$k"
+'
 sha256sum --strict --status -c source.sha256
-sha256sum revision.txt source.sha256 policy.txt matter_inputs.json >artifacts.sha256
+sha256sum revision.txt source.sha256 policy.txt matter_inputs_{10000,100000}.json >artifacts.sha256
 echo BIMOND_RETUNED_MATTER_CONSTRAINTS_MEASURED >COMPLETE

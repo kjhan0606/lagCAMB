@@ -1,5 +1,6 @@
 """Test whether matching the matter inputs excludes the local fast BIMOND scalar mode."""
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -181,7 +182,7 @@ def measure(system, params, interaction, reference):
     return dict(report, linear_solve_residual=residual, convergence_steps=[steps // 2, steps])
 
 
-def main():
+def main(k):
     prior = json.loads(Path("retuned_growth.json").read_text())
     if prior["fields"] != list(FIELDS):
         raise ValueError("The reference uses different scalar coordinates")
@@ -192,18 +193,18 @@ def main():
     archived_shift = mp.mpf(prior["interaction_constant_shift"])
     if abs(shift - archived_shift) > mp.mpf("1e-42") * max(1, abs(shift)):
         raise ValueError("The reference uses a different interaction offset")
-    results = []
-    for k in (10000, 100000):
-        (reference,) = (row for row in prior["measurements"] if row["k"] == k and row["status"] == "integrated")
-        results.append(measure(system, params, interaction, reference))
-        report = dict(
-            scope="Local ordinary-dust slicing and fixed Fourier chart. Scaled position and rate norm.",
-            interaction_constant_shift=shift,
-            results=results,
-        )
-        Path("matter_inputs.json").write_text(json.dumps(serialized(report, 45), indent=2) + "\n")
+    (reference,) = (row for row in prior["measurements"] if row["k"] == k and row["status"] == "integrated")
+    report = dict(
+        scope="Local ordinary-dust slicing and fixed Fourier chart. Scaled position and rate norm.",
+        interaction_constant_shift=shift,
+        measurement=measure(system, params, interaction, reference),
+    )
+    Path(f"matter_inputs_{k}.json").write_text(json.dumps(serialized(report, 45), indent=2) + "\n")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("k", type=int, choices=(10000, 100000))
+    args = parser.parse_args()
     with mp.workdps(80):
-        main()
+        main(args.k)

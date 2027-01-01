@@ -95,3 +95,81 @@ variation checks the equations before this coordinate conversion.
     BIMOND_LAGRAMSES=/path/to/pinned/LagRamses python -IsB fortran/tests/test_bimond_shared_dust.py -v
 
 No simulation initial conditions or changes to G451 follow from this check.
+
+## How long can a regular difference wave follow the linear solution?
+
+In the matter limit define conformal time \(\eta=2/(aH)\) and \(x=k\eta\).
+The proposed difference equation becomes \(D_{xx}+2D_x/x-D=0\).
+Requiring a finite coordinate count as \(x\to0\) removes the
+\(\cosh(x)/x\) solution. The remaining solution has
+
+\[
+D=D_*\,\frac{\sinh x}{x},\qquad
+W=aD(\coth x-1/x).
+\]
+
+The regular common solution has constant \(\Psi\) and \(U=2k\Psi/(3H)\).
+Regularity alone does not select the ratio of \(D_*\) to \(\Psi\).
+The [implementation](../../../camb/bimond_dust_growth.py) uses
+logarithms for the growth factor and a series at small \(x\).
+It accepts only the matter limit. Neither the regular condition nor the
+formal exponential growth determines a physical primordial spectrum.
+
+### A local test of the first nonlinear correction
+
+Take a single relative mode with vanishing common perturbations. Write
+\(B=a_0^2 Z_2\) for the quadratic contribution to the connection invariant.
+For the rational interaction, the first term beyond \(B/2\) from the
+nonanalytic part of the action per background volume is
+\(-B\sqrt{|B|}/(12a_0)\). This follows by integrating
+\(M'(Z)=2/(4+\sqrt{|Z|})\) at small \(|Z|\). Vary this term with respect
+to the relative lapse \(f\) before imposing any spatial phase. At a
+cosine crest, \(B=\dot D^2\). For nonzero \(\dot D\), the proposed
+contribution to the lapse equation, in the convention
+\(\partial L/\partial f-d(\partial L/\partial\dot f)/dt
+-\partial_z(\partial L/\partial f_z)\) divided by \(a^3\), is
+
+\[
+\frac{6H\dot D|\dot D|}{8a_0}.
+\]
+
+Divide its magnitude by the explicit matter source \(\rho |D|/2\).
+Along the regular branch this gives
+
+\[
+R=\frac{\dot D^2}{2a_0 H |D|}
+  =\frac{H}{8a_0}(x\coth x-1)^2 |D|.
+\]
+
+The [check](../verify_bimond_dust_growth.py) separately differentiates
+the full quadratic invariant in the symbolic metric description.
+It tests the coefficient above and the time derivatives of all four
+regular amplitudes. It uses \(R=0.01\) as an illustrative comparison
+level at each endpoint. The inferred initial amplitude is the value
+that would give this ratio at the selected endpoint under linear
+evolution. The ratio tests one contribution to one equation at a crest.
+It omits other nonlinear terms, nodes, mode coupling and the response
+of the perturbed fields. It gives no error bound on the solution.
+
+### Relation to G451 and execution record
+
+The calculation samples 1, 8, 64, 512 and 2048 cycles across
+\(25\,h^{-1}\mathrm{Mpc}\) from \(a=0.01\) to
+\(a=0.011699877790578905\). The G451 QUMOND input from stage 1912083
+supplies only the length, starting epoch, reference Hubble constant
+\(67.36\,\mathrm{km\,s^{-1}\,Mpc^{-1}}\) and the density normalization
+\(0.0493017\). We use this density in each sector and take
+\(a_0=1.2\times10^{-8}\,\mathrm{cm\,s^{-2}}\) from run 1914869.
+The reference Hubble constant sets units. We drop the QUMOND vacuum
+density for this analytic calculation. The short waves sample scales
+within the refined region. They do not describe a uniform resolution
+across the zoom or imply that G451 contains any particular relative mode.
+
+Five [algebra and precision tests](../test_bimond_dust_growth.py)
+passed. Grammar job 1920095 pins revision
+673fe59acf2929b65e0f43aef43fc9f4f62b2a31. At 21:48 KST on
+1 January 2027 it was waiting for successful completion of job 1920051.
+The stored [batch script](../bimond_dust_growth.sbatch) matched the
+committed version. It requests one CPU and 2 GiB for up to ten minutes
+and writes no simulation snapshots. Both the field equations and the
+nonlinear coefficient await the scheduled checks.

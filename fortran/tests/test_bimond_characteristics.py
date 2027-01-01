@@ -103,6 +103,34 @@ class CharacteristicTest(unittest.TestCase):
         for root in history.tensor_characteristics(p):
             self.assertAlmostEqual(float(root), 1)
 
+    def test_coincident_metrics_at_the_rational_zero_field_limit(self):
+        with mp.workdps(90):
+            geometry = (0, 0, 0)
+            relative = mp.matrix([1, -1])
+            shared = mp.matrix([1, 1])
+            interaction = history.SignedRationalInteraction()
+            for contrast in ("1e-4", "1e-14", "1e-30"):
+                ordinary = 1 + mp.mpf(contrast) / 2
+                twin = 1 - mp.mpf(contrast) / 2
+                forces, _ = history.spherical_force_limits(ordinary, twin)
+                y = forces.ordinary - forces.twin
+                derivative = interaction.jet(y**2)[1]
+                principal = history.positive_eh_tensor_vector(geometry, derivative)
+                gap = (ordinary - twin) / y
+                for matrix in (principal.tensor_kinetic, principal.tensor_gradient):
+                    separation = (matrix * relative)[0]
+                    self.assertLess(abs(separation / gap - 1), mp.mpf("1e-50"))
+                ((speed, weight),) = history.ordinary_tensor_poles(principal)
+                self.assertEqual(speed, 1)
+                self.assertLess(abs(2 * weight / (1 + 1 / gap) - 1), mp.mpf("1e-50"))
+
+            limit = history.positive_eh_tensor_vector(geometry, "0.5")
+            for matrix in (limit.tensor_kinetic, limit.tensor_gradient):
+                self.assertEqual(matrix * shared, shared)
+                self.assertEqual(matrix * relative, mp.zeros(2, 1))
+            with self.assertRaisesRegex(history.HistoryDomainError, "positive definite"):
+                history.ordinary_tensor_poles(limit)
+
     def test_unresolved_cones(self):
         with mp.workdps(60):
             for step in ("1e-80", "-1e-80"):

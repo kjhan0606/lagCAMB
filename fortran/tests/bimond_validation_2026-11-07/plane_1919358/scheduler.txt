@@ -1,0 +1,11 @@
+JobId=1919358
+JobName=rar-bimond-plane
+JobState=PENDING
+Reason=Priority
+Dependency=(null)
+TimeLimit=00:05:00
+SubmitTime=2027-01-01T18:17:34
+StartTime=Unknown
+Partition=debug,normal,normal1,normal2
+ReqTRES=cpu=1,mem=1G,node=1,billing=1
+WorkDir=/home/kjhan/BackUP/rar/code/lagCAMB

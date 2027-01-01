@@ -1,0 +1,2 @@
+sbatch: [grammar] 1코어 작업은 우선순위가 최하로 조정됩니다 (2026-09-15 운영위 기준). 1코어 작업은 RNA/DNA 클러스터 이용을 권장합니다.
+sbatch: Job 1919357 to start at 2027-01-04T15:25:22 using 1 processors on nodes grammar-debug in partition debug

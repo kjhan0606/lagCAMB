@@ -45,6 +45,22 @@ def _invariants(c, scale, lapse):
     return (forms + forms.transpose(0, 2, 1)) / 2
 
 
+def _periodic_inverse(tangents):
+    """Check both the local inverses and the response of the mean gradient to a constant flux."""
+    try:
+        inverse = np.linalg.inv(tangents)
+        mean = inverse.mean(axis=0)
+        # An indefinite response can cancel between phases even if every
+        # local inverse has the same inertia and a small condition number.
+        scale = np.linalg.norm(inverse, axis=(1, 2)).mean()
+        smallest = np.linalg.svd(mean, compute_uv=False)[-1]
+        if not np.isfinite(scale) or not smallest > 1e-11 * scale:
+            raise ArithmeticError("Periodic mean-gradient response is unresolved")
+        return inverse, np.linalg.inv(mean)
+    except np.linalg.LinAlgError as exc:
+        raise ArithmeticError("Could not invert periodic flux response") from exc
+
+
 @dataclass(frozen=True)
 class PlaneSolution:
     gradients: np.ndarray
@@ -160,14 +176,14 @@ class FrozenPlane:
                 raise ArithmeticError("Local flux tangent is unresolved")
             if np.any(np.count_nonzero(eig < 0, axis=1) != initial_inertia):
                 raise ArithmeticError("Flux tangent changed inertia on the sampled branch")
+            inverse, mean_inverse = _periodic_inverse(reduced)
             if norm < 1e-9:
                 if np.max(np.abs(v.mean(axis=0))) > 1e-10 * np.max(np.abs(v)):
                     raise ArithmeticError("Nonperiodic solution")
                 return PlaneSolution(v, constant, z, float(norm), float(smallest), iteration)
             # Eliminate local gradients first. The remaining system is only 6 by 6.
-            inverse = np.linalg.inv(reduced)
             correction = np.einsum("nij,nj->ni", inverse, error @ basis)
-            offset = np.linalg.solve(inverse.mean(axis=0), (correction - v @ basis).mean(axis=0))
+            offset = mean_inverse @ (correction - v @ basis).mean(axis=0)
             step = (inverse @ offset - correction) @ basis.T
             for power in range(13):
                 trial = v + step / 2**power

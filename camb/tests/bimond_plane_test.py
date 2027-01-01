@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from bimond_plane import FrozenPlane
+from bimond_plane import FrozenPlane, _periodic_inverse
 
 
 def coefficients(**overrides):
@@ -84,6 +84,18 @@ class PlaneTests(unittest.TestCase):
         np.testing.assert_allclose(model.flux(result.gradients)[0], forcing + result.flux_offset, atol=5e-12)
         negative = model.periodic(-source, 16)
         np.testing.assert_allclose(negative.gradients, np.roll(result.gradients, 8, axis=0), atol=1e-12)
+
+    def test_periodic_mean_cancellation(self):
+        # Unit singular values and equal inertia at both phases do not imply
+        # a unique periodic integration constant.
+        h = np.diag([-1.0, 1.0, 1.0, -1.0, 1.0, 1.0])
+        other = h[[1, 0, 2, 3, 4, 5]][:, [1, 0, 2, 3, 4, 5]]
+        with self.assertRaisesRegex(ArithmeticError, "mean-gradient"):
+            _periodic_inverse(np.stack([h, other]))
+        with self.assertRaisesRegex(ArithmeticError, "mean-gradient"):
+            _periodic_inverse(np.stack([h, other * (1 + 1e-14)]))
+        with self.assertRaisesRegex(ArithmeticError, "invert"):
+            _periodic_inverse(np.stack([h, np.zeros_like(h)]))
 
     def test_reject(self):
         with self.assertRaises(ValueError):

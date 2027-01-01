@@ -90,3 +90,37 @@ class SharedDust:
         if len(values) != 4 or not all(map(mp.isfinite, values)):
             raise ValueError("Expected four finite scalar amplitudes")
         return _response(a, h, rho, self.vacuum, self.k, *values)
+
+    def ordinary_volume_chart(self, a, columns):
+        """Return number and signed velocity rows for lagRamses CurrentUnits.mode.
+
+        The new clock follows ordinary dust and the spatial volume
+        perturbation of the ordinary metric vanishes. The same shift
+        of time and position acts on the twin sector. Keep the caller's
+        length and time units with c=1. This maps kinematics only.
+        """
+        a = mp.mpf(a)
+        rho, h = self.background(a)
+        k = self.k
+        z = 4 * self.vacuum - rho
+        det = z**2 - 3 * rho**2
+        volume_factor = -6 * rho**2 / det
+        factor_rate = 144 * h * rho**2 * self.vacuum * z / det**2
+        rows = {f"{sector}_{item}": [] for sector in ("ordinary", "twin") for item in ("count", "dz_dtau")}
+        for column in columns:
+            state = tuple(map(mp.mpf, column))
+            rates, _ = self.evaluate(a, state)
+            psi, momentum, number, relative_momentum = state
+            # Subtract 3*(zeta_o - H*U_o/k) from both coordinate counts.
+            # Cancel the common O(Psi) terms analytically for long waves.
+            mean_count = -2 * k**2 * psi / (rho * a**2)
+            mean_count += (3 * h * relative_momentum / k - volume_factor * number) / 2
+            volume_rate = factor_rate * number + volume_factor * rates[2]
+            clock_rate = 3 * (h * rates[3] - rho * relative_momentum / 2) / k
+            mean_velocity = momentum / a**2 + (volume_rate - clock_rate) / (2 * k)
+            for sector, sign in (("ordinary", 1), ("twin", -1)):
+                rows[sector + "_count"].append(mean_count + sign * number / 2)
+                rows[sector + "_dz_dtau"].append(mean_velocity - sign * rates[2] / (2 * k))
+        if not rows["ordinary_count"]:
+            raise ValueError("Expected one or more perturbation columns")
+        return rows

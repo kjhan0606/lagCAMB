@@ -73,9 +73,17 @@ The [verification script](../verify_bimond_shared_dust.py) varies eight
 metric fields and two particle displacements before applying the gauge.
 It compares five differences of the equations to the relative action,
 then substitutes the runtime solution into all ten original equations
-and checks both continuity equations. Grammar job 1920051 pins revision
-2fa2536c30e905bce6de5e822b4bac9dd422d30d. It was pending at 21:42 KST
-on 1 January 2027.
+and checks both continuity equations.
+
+Grammar job 1920051 failed at the ordinary continuity equation. SymPy
+identified the mean momentum with the background expansion rate because
+both used the real symbol `U`. The chain rule then differentiated the
+same variable twice. The spurious residual was
+\(-3H(2k\Psi-\rho)/(2k)\). The former relative momentum also shared
+the name of a background lapse rate, although that rate had already
+been set to zero. The corrected check assigns independent symbols to
+all four perturbation amplitudes and rejects any overlap with the
+background. The evolution equations and the scalar action are unchanged.
 
 The later coordinate conversion uses the ordinary dust clock offset
 \(T=(U+W/2)/k\). Its time derivative equals the ordinary lapse perturbation.
@@ -89,7 +97,7 @@ Nine [tests](../test_bimond_shared_dust.py) passed with the following
 command and the [lagRamses unit converter](https://github.com/kjhan0606/LagRamses/blob/c82f9ca789f09f567d593880977b413bfc9d45bd/tests/bimond/current_units.py).
 The unit-box test supplies synthetic mode columns. The check of the
 clock and volume differentiates the transformation independently.
-These tests cover the interface and algebraic limits. The queued
+These tests cover the interface and algebraic limits. The symbolic
 variation checks the equations before this coordinate conversion.
 
     BIMOND_LAGRAMSES=/path/to/pinned/LagRamses python -IsB fortran/tests/test_bimond_shared_dust.py -v
@@ -166,10 +174,14 @@ within the refined region. They do not describe a uniform resolution
 across the zoom or imply that G451 contains any particular relative mode.
 
 Five [algebra and precision tests](../test_bimond_dust_growth.py)
-passed. Grammar job 1920095 pins revision
-673fe59acf2929b65e0f43aef43fc9f4f62b2a31. At 21:48 KST on
-1 January 2027 it was waiting for successful completion of job 1920051.
-The stored [batch script](../bimond_dust_growth.sbatch) matched the
-committed version. It requests one CPU and 2 GiB for up to ten minutes
-and writes no simulation snapshots. Both the field equations and the
-nonlinear coefficient await the scheduled checks.
+passed. Slurm cancelled job 1920095 before it ran when the first
+variation failed. On 2 January 2027 at 11:46 KST we submitted the
+[variation](../bimond_shared_dust.sbatch) as job 1924782 and the
+[growth calculation](../bimond_dust_growth.sbatch) as job 1924783.
+Both scripts matched revision `a20b7e61815307aa23aeb3df7ed9083653c8a0bc`
+in Slurm. The first job includes the pinned lagRamses unit conversion.
+The second requires success of the first through `afterok:1924782`
+and checks its completion marker, revision, source and output digests.
+Each requests one CPU and 2 GiB for ten minutes without snapshots.
+Both were pending at 11:46:52 KST. The algebraic tests alone do not
+establish that the ten equations vanish or confirm the crest coefficient.

@@ -62,10 +62,23 @@ def crest():
     reduced = -direct + 3 * h * temporal + dt(temporal) + dz(spatial)
     reduced += (dt(wave) * temporal + dz(wave) * spatial) / (2 * wave)
     result = sp.factor(reduced.subs(origin))
-    require_zero(result - 6 * h * rate, "relative lapse variation")
+    expected = 4 * h * rate + k**2 * d / a**2
+    require_zero(result - expected, "relative lapse variation")
+    # Check the action itself using independent lapse, time and space variations.
+    # B is positive near the crest. Take all derivatives before fixing the phase.
+    jets = sp.symbols("epsilon epsilon_t epsilon_z", real=True)
+    perturbed = mode.copy()
+    for variables, jet in zip((action.fields, action.time_derivatives, action.spatial_derivatives), jets, strict=True):
+        perturbed[variables[0]] += jet / 2
+        perturbed[variables[4]] -= jet / 2
+    local = -(a**3) * b.xreplace(perturbed) ** sp.Rational(3, 2) / (12 * a0)
+    partial = [sp.diff(local, j).subs(dict.fromkeys(jets, 0)) for j in jets]
+    raw = (partial[0] - dt(partial[1]) - dz(partial[2])).subs(origin)
+    positive = {v: sp.Symbol(str(v), positive=True) for v in (a, w, k)}
+    require_zero((raw - a**3 * rate * expected / (8 * a0)).subs(positive), "direct action variation")
     # For positive D and W, normalize the magnitude by rho*D/2.
     ratio = result * rate / (8 * a0) / (3 * h**2 * d / 2)
-    require_zero(ratio - rate**2 / (2 * h * a0 * d), "relative source normalization")
+    require_zero(ratio - rate * expected / (12 * h**2 * a0 * d), "relative source normalization")
     return {
         "B": str(wave),
         "B_at_crest": str(peak),

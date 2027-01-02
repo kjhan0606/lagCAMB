@@ -138,15 +138,14 @@ contribution to the lapse equation, in the convention
 -\partial_z(\partial L/\partial f_z)\) divided by \(a^3\), is
 
 \[
-\frac{6H\dot D|\dot D|}{8a_0}.
+\frac{(4H\dot D + k^2D/a^2)|\dot D|}{8a_0}.
 \]
 
 Divide its magnitude by the explicit matter source \(\rho |D|/2\).
 Along the regular branch this gives
 
 \[
-R=\frac{\dot D^2}{2a_0 H |D|}
-  =\frac{H}{8a_0}(x\coth x-1)^2 |D|.
+R=\frac{|\dot D|\,|4H\dot D+k^2D/a^2|}{12a_0 H^2 |D|}.
 \]
 
 The [check](../verify_bimond_dust_growth.py) separately differentiates
@@ -183,8 +182,12 @@ in Slurm. The first job includes the pinned lagRamses unit conversion.
 The second requires success of the first through `afterok:1924782`
 and checks its completion marker, revision, source and output digests.
 Each requests one CPU and 2 GiB for ten minutes without snapshots.
-Both were pending at 11:46:52 KST. The algebraic tests alone do not
-establish that the ten equations vanish or confirm the crest coefficient.
+Job 1924782 passed. Job 1924783 rejected the earlier expression
+\(6H\dot D\) for the scaled variation. The residual was
+\(k^2D/a^2-2H\dot D\). The dust equation
+\(\ddot D+2H\dot D=k^2D/a^2\) identifies this term as \(\ddot D\).
+The revised check also varies the action directly before evaluating
+the crest and tests the resulting ratio at three wavenumbers.
 
 ## Relative growth with positive vacuum density
 

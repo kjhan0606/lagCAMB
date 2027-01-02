@@ -48,6 +48,17 @@ class RegularModeTest(unittest.TestCase):
             end = RegularMatterMode.at(model, 3)
             self.assertGreater(end.log_gain_from(start), 0)
 
+    def test_crest_source(self):
+        with mp.workdps(50):
+            for k in ("0.0001", "2", "500"):
+                mode = RegularMatterMode.at(SharedDust(3, 0, k), 1)
+                y, ratio = mode.crest_scales(5)
+                # At a=H=1, x=2k and the regular count is sinh(x)/x.
+                x = 2 * mp.mpf(k)
+                r = (x * mp.coth(x) - 1) / 2
+                self.assertAlmostEqual(float(y / (r / 5)), 1.0, places=13)
+                self.assertAlmostEqual(float(ratio / (r * (4 * r + x**2 / 4) / 60)), 1.0, places=13)
+
     def test_domain(self):
         with self.assertRaises(ValueError):
             RegularMatterMode.at(SharedDust(1, 1, 3), 1)

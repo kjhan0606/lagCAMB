@@ -67,7 +67,9 @@ class RegularMatterMode:
         if not mp.isfinite(a0) or a0 <= 0:
             raise ValueError("Require positive finite a0 in inverse time units")
         rate = self.k * self.slope / self.a
-        return rate / a0, rate**2 / (2 * a0 * self.h)
+        # The local variation involves both the expansion and the spatial curvature of D.
+        response = 4 * self.h * rate + (self.k / self.a) ** 2
+        return rate / a0, rate * response / (12 * a0 * self.h**2)
 
     def log_initial_ceiling(self, earlier, a0, ratio):
         """Log initial |D| giving the specified leading lapse ratio at this epoch."""

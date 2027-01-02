@@ -185,3 +185,38 @@ and checks its completion marker, revision, source and output digests.
 Each requests one CPU and 2 GiB for ten minutes without snapshots.
 Both were pending at 11:46:52 KST. The algebraic tests alone do not
 establish that the ten equations vanish or confirm the crest coefficient.
+
+## Relative growth with positive vacuum density
+
+The matter solution fixes the regular branch at early times. For finite
+vacuum density define \(u=\Lambda a^3/\mathrm{mass}\),
+\(x=2k\sqrt{3a/\mathrm{mass}}\), \(r=W/(aD)\),
+\(s=4u-1\) and \(\mu=(2u-1)/(2u+1)\). With primes denoting
+derivatives with respect to \(\ln a\), the equations above give
+
+\[
+(\ln |D|)'=-\frac{x\mu r}{2\sqrt{1+u}},\qquad
+r'=\frac{x}{2\sqrt{1+u}}\left[\frac{2s}{s^2-3}+\mu r^2\right]-r.
+\]
+
+The [lagCAMB calculation](../../../camb/bimond_early_growth.py) starts
+with \(r=\coth x-1/x\) at \(u\le10^{-20}\). It integrates up to the
+requested initial epoch and resets the logarithm there. It stops short
+of \(u=1/4\), where the relative lapse coefficient changes sign.
+This restriction keeps the calculation on the early growing branch.
+Three [unit tests](../test_bimond_early_growth.py) passed, including
+a comparison with direct integration of both relative variables.
+
+Grammar job 1924827 depends on successful scalar variation in job
+1924782. The submitted [script](../bimond_early_growth.sbatch) matched
+lagCAMB revision 6452e35d618cf2066a5dffa9490971818784e4f7 and pins
+lagRamses revision fb25aebd4f33ddfb547a1bb0228d632a1dccba68.
+The [comparison](../verify_bimond_early_growth.py) uses the same five
+wavelengths and epochs as the matter test with a vacuum density of
+0.9506983 in units of three times the squared reference Hubble rate.
+The native solver advances the linear equations twice with different
+step sizes. At each segment boundary it divides both amplitudes by the
+current count difference. Summing the logarithmic gains avoids overflow.
+This tests propagation from the supplied momentum ratio. It does not
+independently select that ratio, fix the primordial amplitude or account
+for radiation. The cross-code results were pending on 2 January 2027.

@@ -30,9 +30,16 @@ printf '%s\n' "$revision" >revision.txt
 echo "Symbolic contraction of the ten scalar equations with two dust fluids. Zero simulation snapshots and backups. Free bytes $free." >policy.txt
 sources=($runner camb/bimond_symbolic.py camb/bimond_shared_dust.py camb/bimond_scalar.py fortran/tests/test_bimond_shared_dust.py fortran/tests/verify_bimond_shared_dust.py)
 git -C "$repo" archive "$revision" "${sources[@]}" | tar -xf -
-sha256sum revision.txt policy.txt "${sources[@]}" >source.sha256
+lag=/home/kjhan/BackUP/rar/build/rar_qumond_amr_history_20261107
+pin=c82f9ca789f09f567d593880977b413bfc9d45bd
+export BIMOND_LAGRAMSES="$root/lagRamses"
+mkdir -p "$BIMOND_LAGRAMSES/tests/bimond"
+git -C "$lag" show "$pin:tests/bimond/current_units.py" >lagRamses/tests/bimond/current_units.py
+printf '%s\n' "$pin" >lagRamses/revision.txt
+sha256sum revision.txt policy.txt "${sources[@]}" lagRamses/{revision.txt,tests/bimond/current_units.py} >source.sha256
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 /home/kjhan/miniconda3/bin/python -IsB fortran/tests/test_bimond_shared_dust.py -v >tests.txt 2>&1
+grep -Fxq OK tests.txt
 srun --ntasks=1 --cpus-per-task=1 /home/kjhan/miniconda3/bin/python -B \
     fortran/tests/verify_bimond_shared_dust.py >constraint.json
 sha256sum --strict --status -c source.sha256

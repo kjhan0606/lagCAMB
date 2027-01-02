@@ -23,7 +23,9 @@ def crest():
     action = quadratic_action("scalar")
     sy = action.symbols
     a, h, a0 = sy["a"], sy["U"], sy["a0bar"]
-    k, d, w, c, s = sp.symbols("k D W cosine sine", real=True)
+    k, d, w, c, s = sp.symbols("k D W_relative cosine sine", real=True)
+    if set(sy.values()).intersection((k, d, w, c, s)):
+        raise AssertionError("Wave variables must be independent of the metric background")
     b = sp.expand(a0**2 * action.Z2.subs({sy["b"]: a, sy["X"]: 1, sy["V"]: h, sy["W"]: 0}))
     # The dust-only solution has relative lapse and spatial amplitudes D,
     # and a contravariant shift difference 2 W/a^2.

@@ -83,7 +83,11 @@ def verify():
 
     # Substitute the runtime reconstruction only after variation. The state
     # variables, H, rho, k and a remain independent symbolic quantities.
-    state = sp.symbols("Psi U D W", real=True)
+    # The metric already names the background rates U and W. SymPy otherwise
+    # treats equal names with equal assumptions as the same differentiation variable.
+    state = sp.symbols("Psi U D W", cls=sp.Dummy, real=True)
+    if set(state).intersection(sy.values()) or len(set(state)) != len(state):
+        raise AssertionError("Dust amplitudes must be independent of each other and the background")
     rates, sectors = _response(a, h, rho, vacuum, k, *state)
     flow = background + list(zip(state, rates, strict=True))
 
